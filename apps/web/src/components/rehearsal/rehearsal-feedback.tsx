@@ -7,11 +7,12 @@ import type { ActivityResponse } from "@rehearsal/shared/contracts/activity-resp
 import type { RehearsalReview } from "@rehearsal/shared/contracts/review";
 import {
 	CheckCircle2,
+	ChevronDown,
 	CircleAlert,
 	CircleDot,
 	MessageSquareText,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 /** The dashboard links here; the card scrolls itself into view when it is the URL hash. */
@@ -66,7 +67,7 @@ export function RehearsalActivityResponseFeedback({
 			<div className="flex flex-wrap items-center gap-2">
 				<span
 					className={cn(
-						"inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium",
+						"inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
 						judgment.className,
 					)}
 				>
@@ -78,7 +79,7 @@ export function RehearsalActivityResponseFeedback({
 				</span>
 			</div>
 			{feedback.message ? (
-				<p className="whitespace-pre-wrap text-sm leading-relaxed">
+				<p className="whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">
 					{feedback.message}
 				</p>
 			) : null}
@@ -88,7 +89,9 @@ export function RehearsalActivityResponseFeedback({
 
 /**
  * The Instructor's overall review of the Rehearsal. Strengths and improvements
- * are each optional, but a review always has at least one.
+ * are each optional, but a review always has at least one. It opens expanded
+ * and can be collapsed, since a review can arrive while the Student is still
+ * practicing and the card sits above the conversation.
  */
 export function RehearsalInstructorReviewCard({
 	review,
@@ -96,6 +99,7 @@ export function RehearsalInstructorReviewCard({
 	review: RehearsalReview;
 }) {
 	const cardRef = useRef<HTMLElement | null>(null);
+	const [expanded, setExpanded] = useState(true);
 	useEffect(() => {
 		if (window.location.hash !== `#${REHEARSAL_INSTRUCTOR_REVIEW_ANCHOR_ID}`) {
 			return;
@@ -110,47 +114,72 @@ export function RehearsalInstructorReviewCard({
 			id={REHEARSAL_INSTRUCTOR_REVIEW_ANCHOR_ID}
 			tabIndex={-1}
 			aria-labelledby={`${REHEARSAL_INSTRUCTOR_REVIEW_ANCHOR_ID}-title`}
-			className="max-h-[40vh] shrink-0 overflow-y-auto border-b border-border bg-card px-5 py-4 outline-none"
+			// Arrives live after an Instructor review: a short fade-and-settle
+			// bridges the stage moving down. Reduced motion keeps only the fade.
+			className="max-h-[40vh] shrink-0 overflow-y-auto border-b border-border bg-card px-5 py-3 outline-none transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] starting:-translate-y-1 starting:opacity-0 motion-reduce:starting:translate-y-0"
 		>
-			<div className="mx-auto max-w-5xl space-y-3">
-				<div className="flex flex-wrap items-baseline justify-between gap-2">
+			<details
+				open={expanded}
+				onToggle={(event) => setExpanded(event.currentTarget.open)}
+				className="group mx-auto max-w-5xl"
+			>
+				<summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-2 py-1 [&::-webkit-details-marker]:hidden">
 					<h2
 						id={`${REHEARSAL_INSTRUCTOR_REVIEW_ANCHOR_ID}-title`}
 						className="flex items-center gap-2 text-sm font-semibold"
 					>
 						<MessageSquareText className="size-4" aria-hidden="true" />
 						Parecer do instrutor
+						<ChevronDown
+							className="size-4 text-muted-foreground transition-transform duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] group-open:rotate-180 motion-reduce:transition-none"
+							aria-hidden="true"
+						/>
 					</h2>
 					<span className="text-xs text-muted-foreground">
-						{new Intl.DateTimeFormat("pt-BR", {
-							dateStyle: "short",
-							timeStyle: "short",
-						}).format(new Date(review.reviewedAt))}
+						{formatRehearsalInstructorReviewInstant(review.reviewedAt)}
 					</span>
-				</div>
-				<div className="grid gap-4 sm:grid-cols-2">
+				</summary>
+				<div className="mt-2 grid gap-4 pb-1 sm:grid-cols-2">
 					{review.strengths ? (
-						<div>
-							<h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-								Pontos fortes
-							</h3>
-							<p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">
-								{review.strengths}
-							</p>
-						</div>
+						<RehearsalInstructorReviewSection
+							title="Pontos fortes"
+							text={review.strengths}
+						/>
 					) : null}
 					{review.improvements ? (
-						<div>
-							<h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-								O que melhorar
-							</h3>
-							<p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">
-								{review.improvements}
-							</p>
-						</div>
+						<RehearsalInstructorReviewSection
+							title="O que melhorar"
+							text={review.improvements}
+						/>
 					) : null}
 				</div>
-			</div>
+			</details>
 		</section>
 	);
+}
+
+function RehearsalInstructorReviewSection({
+	title,
+	text,
+}: {
+	title: string;
+	text: string;
+}) {
+	return (
+		<div className="min-w-0">
+			<h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+				{title}
+			</h3>
+			<p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">
+				{text}
+			</p>
+		</div>
+	);
+}
+
+function formatRehearsalInstructorReviewInstant(value: string) {
+	return new Intl.DateTimeFormat("pt-BR", {
+		dateStyle: "short",
+		timeStyle: "short",
+	}).format(new Date(value));
 }

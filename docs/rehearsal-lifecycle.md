@@ -94,7 +94,7 @@ Workspace:
 - The timer and phase stay visible during conversation and Activity work.
 - At conversation end, voice and chat lock immediately while the transcript and Activities remain available.
 - Finalizing during conversation requires confirming that interaction ends and responses lock permanently.
-- Completed, Expired, and Archived Rehearsals reopen the same workspace read-only.
+- Completed, Expired, and Archived Rehearsals reopen the same workspace read-only, with the feedback the Student may see.
 
 Sheets: mobile navigation and Activities share one bottom Sheet built on Base UI Drawer, with Content and Full detents, an accessible handle, swipe dismissal, focus trapping, scroll arbitration, safe-area and keyboard handling, and reduced motion. Desktop Activities use a resizable panel beside the conversation. Both layouts share one Activity controller. See [web presentation ownership](../apps/web/README.md#presentation-ownership).
 

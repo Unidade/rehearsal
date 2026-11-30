@@ -21,9 +21,9 @@ The SPA calls Fastify directly on its own origin through `apps/web/src/api/`, so
 | `/instructor/:roomId/evidence` | Review Student transcripts, Activity Responses, provenance, and qualitative feedback. | `GET /api/instructor/rooms/:roomId/evidence`; review commands below. |
 | `/instructor/students` | Search Students represented in owned Room Evidence and inspect their Rehearsals. Account provisioning remains a separate API/CLI capability. | Owned Room list and per-Room Evidence. |
 | `/instructor/settings` | Instructor preferences. | User preference/session interface. |
-| `/student` | Resume or review Rehearsals using server-computed summaries and counters. | `GET /api/student/rehearsals`. |
+| `/student` | Resume or review Rehearsals using server-computed summaries and counters; a reviewed Rehearsal links straight to its Instructor review. | `GET /api/student/rehearsals`. |
 | `/student/join` | Enter an Invitation code to create or resume a Ready Rehearsal. | `POST /api/rehearsals/entry`. |
-| `/student/rehearsal/:rehearsalId` | Ready ceremony, explicit Start, conversation, Activity work, Finalize, and read-only Evidence in one workspace. | `/api/rehearsals/:rehearsalId/*`; entry returns the cohesive snapshot. |
+| `/student/rehearsal/:rehearsalId` | Ready ceremony, explicit Start, conversation, Activity work, Finalize, read-only Evidence, and the feedback the Student may see, in one workspace. | `/api/rehearsals/:rehearsalId/*`; entry returns the cohesive snapshot. |
 | `/student/settings` | Student preferences. | User preference/session interface. |
 
 There is no separate Student Activity or review route and no standalone Instructor Room-detail route. Room management lives in the collection and Draft editor; read-only Student Evidence uses the same Rehearsal workspace. Workspace URLs use the real Rehearsal ID.
