@@ -21,9 +21,9 @@ The SPA calls Fastify directly on its own origin through `apps/web/src/api/`, so
 | `/instructor/:roomId/evidence` | Review Student transcripts, Activity Responses, provenance, and qualitative feedback. | `GET /api/instructor/rooms/:roomId/evidence`; review commands below. |
 | `/instructor/students` | Search Students represented in owned Room Evidence and inspect their Rehearsals. Account provisioning remains a separate API/CLI capability. | Owned Room list and per-Room Evidence. |
 | `/instructor/settings` | Instructor preferences. | User preference/session interface. |
-| `/student` | Resume or review Rehearsals using server-computed summaries and counters. | `GET /api/student/rehearsals`. |
+| `/student` | Resume or review Rehearsals using server-computed summaries and counters; a Rehearsal with Instructor feedback says so, and links straight to the overall review when there is one. | `GET /api/student/rehearsals`. |
 | `/student/join` | Enter an Invitation code to create or resume a Ready Rehearsal. | `POST /api/rehearsals/entry`. |
-| `/student/rehearsal/:rehearsalId` | Ready ceremony, explicit Start, conversation, Activity work, Finalize, and read-only Evidence in one workspace. | `/api/rehearsals/:rehearsalId/*`; entry returns the cohesive snapshot. |
+| `/student/rehearsal/:rehearsalId` | Ready ceremony, explicit Start, conversation, Activity work, Finalize, read-only Evidence, and the feedback the Student may see, in one workspace. | `/api/rehearsals/:rehearsalId/*`; entry returns the cohesive snapshot. |
 | `/student/settings` | Student preferences. | User preference/session interface. |
 
 There is no separate Student Activity or review route and no standalone Instructor Room-detail route. Room management lives in the collection and Draft editor; read-only Student Evidence uses the same Rehearsal workspace. Workspace URLs use the real Rehearsal ID.
@@ -67,7 +67,7 @@ The API snapshot decides Start, conversation, Activity editing, and confirmation
 | `PUT /api/instructor/rooms/:roomId/activity-responses/:activityResponseId/review` | Review a free-text response with a qualitative judgment and optional feedback. |
 | `PUT /api/instructor/rooms/:roomId/rehearsals/:rehearsalId/review` | Record strengths and improvements for the conversation. |
 
-Single-choice Activities are automatically graded from the authored correct option. Free-text responses are Instructor reviewed. Feedback uses `correct`, `partial`, or `incorrect`, not numeric scores. Fastify controls automatic-feedback visibility according to the Room configuration and Rehearsal access; the browser renders the returned feedback.
+Single-choice Activities are automatically graded from the authored correct option. Free-text responses are Instructor reviewed. Feedback uses `correct`, `partial`, or `incorrect`, not numeric scores. Fastify decides what feedback the Student sees. None of it appears until the Rehearsal is read-only (finalized, expired, or archived): practice stays focused on the interview, editable answers cannot be steered toward the correct option, and a re-save cannot replace an answer the Instructor already rated. From then on the Student sees Instructor ratings, comments, and the overall review, plus automatic feedback when the Room shows it. The browser renders what it receives. In the Student workspace, each answer shows its verdict, message, and source (automatic correction or Instructor review); the overall review appears as the "Parecer do instrutor" card above the conversation, which the dashboard's "feedback disponível" link opens directly. Recording either kind of Instructor review invalidates the Student's open workspace, so a read-only Rehearsal shows new feedback without a reload.
 
 ## Shared workspace behavior
 

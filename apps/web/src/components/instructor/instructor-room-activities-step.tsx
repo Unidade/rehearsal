@@ -27,6 +27,9 @@ export function InstructorRoomActivitiesStep() {
 	const activities = useInstructorRoomAuthoring(
 		(state) => state.editor.draft.activities,
 	);
+	const automaticFeedbackVisible = useInstructorRoomAuthoring(
+		(state) => state.editor.draft.stakeholder.automaticFeedbackVisible,
+	);
 	const dispatch = useInstructorRoomAuthoring(
 		(state) => state.applyDraftCommand,
 	);
@@ -76,6 +79,29 @@ export function InstructorRoomActivitiesStep() {
 					onClick={() => addActivity(ACTIVITY_TYPE.FREE_TEXT)}
 				/>
 			</div>
+			<label className="flex items-start gap-3 rounded-2xl border border-border bg-muted/35 px-5 py-4 text-sm">
+				<input
+					type="checkbox"
+					className="mt-1"
+					checked={automaticFeedbackVisible}
+					onChange={(event) =>
+						dispatch({
+							type: INSTRUCTOR_ROOM_DRAFT_COMMAND.UPDATE_STAKEHOLDER,
+							change: { automaticFeedbackVisible: event.target.checked },
+						})
+					}
+				/>
+				<span>
+					<span className="font-medium">
+						Mostrar a correção automática ao aluno
+					</span>
+					<span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
+						{automaticFeedbackVisible
+							? "Depois de finalizar a rehearsal, o aluno vê se acertou cada atividade de escolha única e a mensagem que você escreveu. Antes disso, a correção fica oculta para não revelar o gabarito."
+							: "O aluno nunca vê a correção automática; ela aparece somente na sua revisão das evidências. Suas avaliações das respostas em texto e o parecer geral aparecem para ele depois que a rehearsal termina."}
+					</span>
+				</span>
+			</label>
 		</div>
 	);
 }

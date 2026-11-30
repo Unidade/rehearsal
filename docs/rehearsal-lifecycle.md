@@ -44,6 +44,7 @@ Conversing --------------------> Completed
 - Saving creates or updates an editable server-persisted Activity Response and never changes lifecycle state.
 - Responses are editable during Conversing and Completing; finalization, expiry and archival lock them. Saves and reviews require the current response revision.
 - Single-choice Activities are graded automatically from the authored correct option. Free-text responses are reviewed by the Instructor as `correct`, `partial`, or `incorrect`, with optional feedback; there are no numeric scores.
+- The Student sees feedback only once the Rehearsal is read-only, so practice stays on the interview and switching options can never reveal the correct one. Instructor feedback, per response and overall, then appears; automatic feedback appears only when the Room shows it. The Instructor may review earlier, and the Student's dashboard and workspace stay silent until then.
 - Offline queues and offline finalization are out of scope.
 
 ## Server authority
@@ -66,7 +67,7 @@ Snapshots carry the decisions the browser renders:
 
 The browser anchors the server clock to monotonic elapsed time and renders the countdown locally. At zero it locks interaction and requests a fresh snapshot; it never performs a transition itself. The lock holds against snapshots carrying the same or an earlier deadline, so stale data cannot re-enable interaction. Scene loading never pauses an established clock, and Ready snapshots have no countdown. Changing Rehearsals clears the previous clock and permissions.
 
-Lifecycle changes append a typed journal event in the same transaction. Authenticated SSE delivers event ids and invalidations for extension, archival, and lifecycle changes; the browser refetches the snapshot after an invalidation, a reconnect, or regaining visibility, coalescing requests that arrive during a refresh into one follow-up. The stream polls the journal one query at a time, revalidates the browser session every 30 seconds, disconnects a client that leaves its socket buffer full for 30 seconds, and is ended before server shutdown. Any end of the stream is safe: the cursor advances only past written events, and the browser reconnects with `Last-Event-ID`. Relational state, not the journal, is the source of truth.
+Lifecycle changes append a typed journal event in the same transaction, and so does each Instructor review of a Rehearsal or of one of its Activity Responses, in a separate feedback journal. Authenticated SSE delivers event ids (`room:rehearsal:feedback` versions) and invalidations for extension, archival, lifecycle, and feedback changes; the browser refetches the snapshot after an invalidation, a reconnect, or regaining visibility, coalescing requests that arrive during a refresh into one follow-up. The stream polls the journal one query at a time, revalidates the browser session every 30 seconds, disconnects a client that leaves its socket buffer full for 30 seconds, and is ended before server shutdown. Any end of the stream is safe: the cursor advances only past written events, and the browser reconnects with `Last-Event-ID`. Relational state, not the journal, is the source of truth.
 
 ## Tab coordination
 
@@ -93,7 +94,7 @@ Workspace:
 - The timer and phase stay visible during conversation and Activity work.
 - At conversation end, voice and chat lock immediately while the transcript and Activities remain available.
 - Finalizing during conversation requires confirming that interaction ends and responses lock permanently.
-- Completed, Expired, and Archived Rehearsals reopen the same workspace read-only.
+- Completed, Expired, and Archived Rehearsals reopen the same workspace read-only, with the feedback the Student may see.
 
 Sheets: mobile navigation and Activities share one bottom Sheet built on Base UI Drawer, with Content and Full detents, an accessible handle, swipe dismissal, focus trapping, scroll arbitration, safe-area and keyboard handling, and reduced motion. Desktop Activities use a resizable panel beside the conversation. Both layouts share one Activity controller. See [web presentation ownership](../apps/web/README.md#presentation-ownership).
 

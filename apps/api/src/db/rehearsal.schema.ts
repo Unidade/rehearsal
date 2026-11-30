@@ -226,3 +226,48 @@ export const rehearsalLifecycleJournalEvents = sqliteTable(
     ),
   ],
 )
+
+/**
+ * One row per Instructor feedback write on a Rehearsal: the overall review or
+ * an Activity Response assessment. It is a notification journal only — the
+ * feedback itself lives in its own tables — so a Student's open workspace can
+ * be invalidated without polling the feedback tables.
+ */
+export const rehearsalFeedbackJournalEvents = sqliteTable(
+  'eventos_feedback_ensaio',
+  {
+    id: text('id_evento_feedback_ensaio').primaryKey().notNull(),
+    rehearsalId: text('id_ensaio')
+      .notNull()
+      .references(() => rehearsals.id, { onDelete: 'cascade' }),
+    eventType: text('tipo_evento', {
+      enum: ['rehearsal_review_recorded', 'activity_response_review_recorded'],
+    }).notNull(),
+    feedbackVersion: integer('versao_feedback').notNull(),
+    occurredAt: integer('ocorrido_em', { mode: 'timestamp' }).notNull(),
+  },
+  (table) => [
+    check(
+      'ck_eventos_feedback_ensaio_tipo_evento_1',
+      sql.raw(
+        "tipo_evento IN ('rehearsal_review_recorded', 'activity_response_review_recorded')",
+      ),
+    ),
+    check(
+      'ck_eventos_feedback_ensaio_versao_feedback_2',
+      sql.raw("versao_feedback IS NULL OR typeof(versao_feedback) = 'integer'"),
+    ),
+    check(
+      'ck_eventos_feedback_ensaio_versao_feedback_3',
+      sql.raw('versao_feedback > 0'),
+    ),
+    check(
+      'ck_eventos_feedback_ensaio_ocorrido_em_4',
+      sql.raw("ocorrido_em IS NULL OR typeof(ocorrido_em) = 'integer'"),
+    ),
+    unique('uq_eventos_feedback_ensaio_id_ensaio_versao_feedback').on(
+      table.rehearsalId,
+      table.feedbackVersion,
+    ),
+  ],
+)

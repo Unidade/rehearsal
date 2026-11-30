@@ -15,7 +15,9 @@ import {
   listRoomActivityDefinitions,
   presentStudentRoomActivity,
 } from '../activities/activity.repository.js'
+import { REHEARSAL_FEEDBACK_JOURNAL_EVENT_TYPE } from '@rehearsal/shared'
 import { RehearsalNotFoundInRoomError } from './rehearsal-error.js'
+import { appendRehearsalFeedbackJournalEvent } from './rehearsal-feedback-journal.repository.js'
 
 export function presentRehearsalReview(
   row: typeof rehearsalReviews.$inferSelect | null,
@@ -138,6 +140,12 @@ export async function recordRehearsalReview(
       .onConflictDoUpdate({ target: rehearsalReviews.rehearsalId, set: values })
       .returning()
       .get()
+    await appendRehearsalFeedbackJournalEvent(
+      transaction,
+      rehearsalId,
+      REHEARSAL_FEEDBACK_JOURNAL_EVENT_TYPE.REHEARSAL_REVIEW_RECORDED,
+      values.reviewedAt,
+    )
     return Result.ok({ rehearsalId, review: presentRehearsalReview(review) })
   })
 }

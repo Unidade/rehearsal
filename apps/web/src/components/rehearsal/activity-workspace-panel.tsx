@@ -8,6 +8,8 @@ import { CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import type { ActivityResponse } from "@rehearsal/shared/contracts/activity-response";
+import { RehearsalActivityResponseFeedback } from "./rehearsal-feedback";
 import {
 	finalizeRehearsal,
 	listRehearsalActivityResponses,
@@ -42,9 +44,12 @@ export function useRehearsalActivityWorkspaceController({
 	activities,
 	activityResponseEditingAllowed,
 	finalizationRequiresConversationEndConfirmation,
+	snapshotActivityResponses,
 	reloadRehearsalWorkspace,
 }: RehearsalActivityWorkspaceInputs & {
 	rehearsalId: string;
+	/** The Responses in the latest workspace snapshot, which carry new feedback. */
+	snapshotActivityResponses: readonly ActivityResponse[];
 	reloadRehearsalWorkspace: () => void;
 }) {
 	const reloadRehearsalWorkspaceRef = useRef(reloadRehearsalWorkspace);
@@ -89,6 +94,11 @@ export function useRehearsalActivityWorkspaceController({
 	useEffect(() => {
 		activityWorkspace.updateInputs(inputs);
 	}, [activityWorkspace, inputs]);
+	useEffect(() => {
+		activityWorkspace.mergeRehearsalSnapshotActivityResponses(
+			snapshotActivityResponses,
+		);
+	}, [activityWorkspace, snapshotActivityResponses]);
 
 	const snapshot = useSyncExternalStore(
 		activityWorkspace.subscribe,
@@ -301,6 +311,9 @@ export function ActivityWorkspacePanel({
 									</span>
 								) : null}
 							</div>
+							{entry?.feedback ? (
+								<RehearsalActivityResponseFeedback feedback={entry.feedback} />
+							) : null}
 						</article>
 					);
 				})}

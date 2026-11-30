@@ -100,6 +100,14 @@ _Avoid_: Invitation record, share link
 The conversation, transcripts, Activity Responses, qualitative assessments, and feedback produced by one Rehearsal.
 _Avoid_: Room messages, logs
 
+**Automatic feedback**:
+The verdict and authored message the server records when a Student saves a single-choice Activity Response. The Student sees it only when the Room shows it and the Rehearsal is read-only, so changing answers can never reveal the correct option.
+_Avoid_: Grade, score, answer key
+
+**Instructor review**:
+The Instructor's qualitative feedback on a Rehearsal: a `correct`, `partial`, or `incorrect` rating with an optional comment on each free-text Activity Response, and an overall review of strengths and improvements. The Student sees it once the Rehearsal is read-only, and recording it refreshes the Student's open workspace.
+_Avoid_: Grade, score, evaluation
+
 **Attested Evidence**:
 Evidence accepted through authenticated server-owned paths, such as Student text and server-generated Stakeholder replies. Agent transcript writes also use the repository's `server_attested` default through the session-token API; that authenticates the reporting path, not the acoustic accuracy or spoken authorship.
 _Avoid_: Trusted Evidence

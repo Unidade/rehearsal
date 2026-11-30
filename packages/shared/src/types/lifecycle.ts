@@ -44,6 +44,14 @@ export const REHEARSAL_LIFECYCLE_JOURNAL_EVENT_TYPE = {
 	ARCHIVED: "rehearsal_archived",
 } as const;
 
+/** Instructor feedback writes that invalidate the Student's open workspace. */
+export const REHEARSAL_FEEDBACK_JOURNAL_EVENT_TYPE = {
+	REHEARSAL_REVIEW_RECORDED: "rehearsal_review_recorded",
+	ACTIVITY_RESPONSE_REVIEW_RECORDED: "activity_response_review_recorded",
+} as const;
+export type RehearsalFeedbackJournalEventType =
+	(typeof REHEARSAL_FEEDBACK_JOURNAL_EVENT_TYPE)[keyof typeof REHEARSAL_FEEDBACK_JOURNAL_EVENT_TYPE];
+
 export const ROOM_LIFECYCLE_JOURNAL_EVENT_TYPE = {
 	PUBLISHED: "room_published",
 	DUE_DATE_EXTENDED: "room_due_date_extended",

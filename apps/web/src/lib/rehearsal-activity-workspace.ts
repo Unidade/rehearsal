@@ -76,6 +76,12 @@ export type RehearsalActivityWorkspaceEntry = {
 	unsaved: boolean;
 	/** The draft is a valid answer and no save of this Activity is in flight. */
 	saveAvailable: boolean;
+	/**
+	 * Feedback on the persisted Response, as far as the API lets the Student
+	 * see it: nothing until the Rehearsal is read-only, then Instructor
+	 * feedback, plus automatic feedback when the Room shows it.
+	 */
+	feedback: ActivityResponse["feedback"];
 };
 
 export type RehearsalActivityWorkspaceSnapshot = {
@@ -189,12 +195,27 @@ function isRehearsalActivityDraftPendingSave(
 	);
 }
 
+function readActivityResponseFeedbackInstant(response: ActivityResponse) {
+	return response.feedback
+		? Date.parse(response.feedback.assessedAt)
+		: Number.NEGATIVE_INFINITY;
+}
+
+/**
+ * Responses arrive from the list, from saves, and from refreshed workspace
+ * snapshots, in any order. A later revision wins; within one revision the
+ * read carrying newer feedback wins, so a stale read never hides feedback.
+ */
 function selectNewerActivityResponse(
 	current: ActivityResponse | null,
 	candidate: ActivityResponse,
 ) {
 	if (current === null) return candidate;
-	return Date.parse(candidate.savedAt) >= Date.parse(current.savedAt)
+	if (candidate.revision !== current.revision) {
+		return candidate.revision > current.revision ? candidate : current;
+	}
+	return readActivityResponseFeedbackInstant(candidate) >=
+		readActivityResponseFeedbackInstant(current)
 		? candidate
 		: current;
 }
@@ -304,6 +325,7 @@ export function createRehearsalActivityWorkspace(dependencies: {
 					unsaved &&
 					buildRehearsalActivityAnswerFromDraft(activity, entry.draftValue) !==
 						null,
+				feedback: entry.persistedResponse?.feedback ?? null,
 			};
 		}
 		const finalizationBlockers: RehearsalActivityFinalizationBlocker[] = [];
@@ -349,7 +371,9 @@ export function createRehearsalActivityWorkspace(dependencies: {
 		for (const listener of listeners) listener();
 	}
 
-	function mergeLoadedActivityResponses(responses: ActivityResponse[]) {
+	function mergeLoadedActivityResponses(
+		responses: readonly ActivityResponse[],
+	) {
 		for (const response of responses) {
 			const entry = readEntryState(response.activityId);
 			const persistedResponse = selectNewerActivityResponse(
@@ -563,6 +587,18 @@ export function createRehearsalActivityWorkspace(dependencies: {
 		updateActivityDraft(activityId: string, draftValue: string) {
 			if (isEditingLocked() || !findActivity(activityId)) return;
 			writeEntryState(activityId, { draftValue, draftEditedLocally: true });
+			publish();
+		},
+		/**
+		 * Takes the Responses of a refreshed workspace snapshot, such as the one
+		 * read after an Instructor review invalidates the page. Local edits are
+		 * kept exactly as a load keeps them.
+		 */
+		mergeRehearsalSnapshotActivityResponses(
+			responses: readonly ActivityResponse[],
+		) {
+			if (!connected) return;
+			mergeLoadedActivityResponses(responses);
 			publish();
 		},
 		saveActivityResponse,

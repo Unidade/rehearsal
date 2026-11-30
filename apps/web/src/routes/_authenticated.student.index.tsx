@@ -13,6 +13,7 @@ import {
 	RehearsalStatusBadge,
 	rehearsalStatusHint,
 } from "@/components/student/rehearsal-status";
+import { REHEARSAL_INSTRUCTOR_REVIEW_ANCHOR_ID } from "@/components/rehearsal/rehearsal-feedback";
 import { buttonVariants } from "@/components/ui/button";
 import { formatDueDateForViewer } from "@/lib/room-due-date";
 import { cn } from "@/lib/utils";
@@ -198,7 +199,25 @@ function RehearsalCard({ rehearsal }: { rehearsal: StudentRehearsalSummary }) {
 					{rehearsal.startedAt
 						? `Iniciada em ${formatDateTime(rehearsal.startedAt)}`
 						: "Ainda não iniciada"}
-					{rehearsal.reviewedAt ? " · feedback disponível" : ""}
+					{rehearsal.reviewedAt || rehearsal.activityResponsesReviewedAt ? (
+						<>
+							{" · "}
+							<Link
+								to="/student/rehearsal/$rehearsalId"
+								params={{ rehearsalId: rehearsal.rehearsalId }}
+								// Only the overall review has a card to land on; per-answer
+								// feedback sits under each answer in Atividades.
+								hash={
+									rehearsal.reviewedAt
+										? REHEARSAL_INSTRUCTOR_REVIEW_ANCHOR_ID
+										: undefined
+								}
+								className="font-medium text-foreground underline underline-offset-2"
+							>
+								feedback disponível
+							</Link>
+						</>
+					) : null}
 				</span>
 				<Link
 					to="/student/rehearsal/$rehearsalId"

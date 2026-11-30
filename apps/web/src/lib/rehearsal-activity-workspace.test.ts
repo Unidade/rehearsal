@@ -2,7 +2,9 @@ import {
 	ACTIVITY_TYPE,
 	ANSWER_TYPE,
 	type ActivityAnswer,
+	FEEDBACK_SOURCE,
 	REHEARSAL_LIFECYCLE_STATE,
+	SUBMISSION_JUDGMENT,
 } from "@rehearsal/shared";
 import type {
 	ActivityResponse,
@@ -379,6 +381,74 @@ describe("Rehearsal Activity workspace loading", () => {
 		);
 		await settleMicrotasks();
 		expect(entry(ESSAY)?.status).toBe(REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVED);
+	});
+});
+
+describe("Rehearsal Activity workspace feedback", () => {
+	const instructorFeedback = (assessedAt: string) => ({
+		source: FEEDBACK_SOURCE.INSTRUCTOR,
+		judgment: SUBMISSION_JUDGMENT.PARTIAL,
+		message: "Mention the exceptions.",
+		reviewerId: "instructor-1",
+		assessedAt,
+	});
+
+	it("exposes the feedback of each persisted Response", async () => {
+		const { listings, entry } = createControlledActivityWorkspace();
+		const reviewed = {
+			...buildActivityResponse(ESSAY, freeText("Essay")),
+			feedback: instructorFeedback("2026-01-02T00:00:00.000Z"),
+		};
+		listings[0]?.resolve(ok([reviewed]));
+		await settleMicrotasks();
+		expect(entry(ESSAY)?.feedback).toEqual(reviewed.feedback);
+		expect(entry(CHOICE)?.feedback).toBeNull();
+	});
+
+	it("takes feedback from a refreshed snapshot without replacing local edits", async () => {
+		const { workspace, listings, entry } = createControlledActivityWorkspace();
+		const essay = buildActivityResponse(ESSAY, freeText("Essay"));
+		listings[0]?.resolve(ok([essay]));
+		await settleMicrotasks();
+		workspace.updateActivityDraft(ESSAY, "Editing after the review");
+
+		workspace.mergeRehearsalSnapshotActivityResponses([
+			{ ...essay, feedback: instructorFeedback("2026-01-02T00:00:00.000Z") },
+		]);
+
+		expect(entry(ESSAY)).toMatchObject({
+			draftValue: "Editing after the review",
+			status: REHEARSAL_ACTIVITY_DRAFT_STATUS.UNSAVED,
+			feedback: { message: "Mention the exceptions." },
+		});
+	});
+
+	it("never lets a stale read of the same revision hide feedback", async () => {
+		const { workspace, listings, entry } = createControlledActivityWorkspace();
+		const essay = buildActivityResponse(ESSAY, freeText("Essay"));
+		workspace.mergeRehearsalSnapshotActivityResponses([
+			{ ...essay, feedback: instructorFeedback("2026-01-02T00:00:00.000Z") },
+		]);
+		listings[0]?.resolve(ok([essay]));
+		await settleMicrotasks();
+		expect(entry(ESSAY)?.feedback?.message).toBe("Mention the exceptions.");
+	});
+
+	it("drops feedback when a newer revision replaces the answer", async () => {
+		const { workspace, listings, saves, entry } =
+			createControlledActivityWorkspace();
+		const essay = buildActivityResponse(ESSAY, freeText("Essay"));
+		listings[0]?.resolve(
+			ok([
+				{ ...essay, feedback: instructorFeedback("2026-01-02T00:00:00.000Z") },
+			]),
+		);
+		await settleMicrotasks();
+		workspace.updateActivityDraft(ESSAY, "Revised");
+		void workspace.saveActivityResponse(ESSAY);
+		saves[0]?.resolve(ok(buildActivityResponse(ESSAY, freeText("Revised"))));
+		await settleMicrotasks();
+		expect(entry(ESSAY)?.feedback).toBeNull();
 	});
 });
 

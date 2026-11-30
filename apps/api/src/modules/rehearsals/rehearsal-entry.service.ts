@@ -23,6 +23,10 @@ import {
 import { resolveRehearsalInteractionAccess } from './rehearsal-lifecycle.js'
 import { REHEARSAL_ROOM_LIFECYCLE_STATE } from '../rooms/room-lifecycle.js'
 import {
+  resolveRehearsalStudentFeedbackVisibility,
+  presentRehearsalActivityResponseForStudent,
+} from './rehearsal-student-feedback.js'
+import {
   RehearsalEntryInvitationRequiredError,
   RehearsalEntryRoomUnavailableError,
 } from './rehearsal-error.js'
@@ -103,22 +107,24 @@ export function enterRoom(
       .where(eq(messages.rehearsalId, rehearsal.id))
       .orderBy(asc(messages.sequence))
       .all()
-    const hideAuto =
-      readOnlyReason === null &&
-      configuration?.automaticFeedbackVisible !== true
+    const studentFeedbackVisibility = resolveRehearsalStudentFeedbackVisibility(
+      {
+        roomAutomaticFeedbackVisible: configuration?.automaticFeedbackVisible,
+        readOnlyReason,
+      },
+    )
     const responses = (
       await listActivityResponsesForRehearsal(
         transaction,
         room.id,
         rehearsal.id,
       )
-    ).map((response) => ({
-      ...response,
-      feedback:
-        hideAuto && response.feedback?.source === 'auto'
-          ? null
-          : response.feedback,
-    }))
+    ).map((response) =>
+      presentRehearsalActivityResponseForStudent(
+        response,
+        studentFeedbackVisibility,
+      ),
+    )
     const review = await transaction
       .select()
       .from(rehearsalReviews)
@@ -134,14 +140,15 @@ export function enterRoom(
       messages: transcript,
       activityResponses: responses,
       readOnlyReason,
-      review: review
-        ? {
-            strengths: review.strengths,
-            improvements: review.improvements,
-            reviewedAt: review.reviewedAt.toISOString(),
-            reviewerId: review.reviewerId,
-          }
-        : null,
+      review:
+        review && studentFeedbackVisibility.instructor
+          ? {
+              strengths: review.strengths,
+              improvements: review.improvements,
+              reviewedAt: review.reviewedAt.toISOString(),
+              reviewerId: review.reviewerId,
+            }
+          : null,
       onboarding: {
         brief: {
           roomName: room.name,

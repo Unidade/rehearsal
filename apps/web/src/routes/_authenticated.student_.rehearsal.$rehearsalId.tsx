@@ -10,6 +10,7 @@ import {
 	ActivityWorkspacePanel,
 	useRehearsalActivityWorkspaceController,
 } from "@/components/rehearsal/activity-workspace-panel";
+import { RehearsalInstructorReviewCard } from "@/components/rehearsal/rehearsal-feedback";
 import { RehearsalOnboarding } from "@/components/rehearsal/rehearsal-onboarding";
 import { RehearsalHeader } from "@/components/rehearsal/rehearsal-header";
 import { RehearsalTimer } from "@/components/rehearsal/rehearsal-timer";
@@ -124,6 +125,7 @@ function RehearsalWorkspaceRoute({
 		finalizationRequiresConversationEndConfirmation:
 			interactionAccess?.finalizationRequiresConversationEndConfirmation ===
 			true,
+		snapshotActivityResponses: rehearsal.activityResponses,
 		reloadRehearsalWorkspace,
 	});
 	const renderRehearsalActivityWorkspacePanel = (className?: string) => (
@@ -181,6 +183,9 @@ function RehearsalWorkspaceRoute({
 					</Sheet>
 				}
 			/>
+			{rehearsal.review ? (
+				<RehearsalInstructorReviewCard review={rehearsal.review} />
+			) : null}
 			{/*
 			 * v4 sizes: strings are percentages, bare numbers are pixels. The
 			 * transcript opens at 35% of the stage and can be dragged shut, but it
