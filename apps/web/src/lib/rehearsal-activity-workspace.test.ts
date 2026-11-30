@@ -1,0 +1,526 @@
+import {
+	ACTIVITY_TYPE,
+	ANSWER_TYPE,
+	type ActivityAnswer,
+	REHEARSAL_LIFECYCLE_STATE,
+} from "@rehearsal/shared";
+import type {
+	ActivityResponse,
+	ActivityResponseSaveCommand,
+} from "@rehearsal/shared/contracts/activity-response";
+import {
+	REHEARSAL_LIFECYCLE_HTTP_ERROR_CODE,
+	type RehearsalFinalizationCommand,
+	type RehearsalFinalizationResult,
+} from "@rehearsal/shared/contracts/rehearsal";
+import { describe, expect, it, vi } from "vitest";
+import type { RehearsalWorkspace } from "@/api/rehearsals";
+import {
+	REHEARSAL_API_FAILURE_KIND,
+	REHEARSAL_API_NETWORK_FAILURE_MESSAGE,
+	type RehearsalApiResult,
+} from "@/lib/api-client";
+import {
+	createRehearsalActivityWorkspace,
+	REHEARSAL_ACTIVITY_DRAFT_STATUS,
+	REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER,
+	REHEARSAL_ACTIVITY_FINALIZATION_PHASE,
+	REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS,
+} from "./rehearsal-activity-workspace";
+
+type Deferred<Value> = {
+	resolve: (value: Value) => void;
+	reject: (error: Error) => void;
+};
+
+const TEST_ACTIVITIES: RehearsalWorkspace["activities"] = [
+	{
+		id: "activity-essay",
+
+		required: true,
+		title: "Essay",
+		type: ACTIVITY_TYPE.FREE_TEXT,
+		configuration: { prompt: "Explain the requirement." },
+	},
+	{
+		id: "activity-choice",
+		required: true,
+
+		title: "Choice",
+		type: ACTIVITY_TYPE.SINGLE_CHOICE,
+		configuration: {
+			prompt: "Pick one.",
+			options: [
+				{ id: "option-a", label: "A" },
+				{ id: "option-b", label: "B" },
+			],
+		},
+	},
+];
+const ESSAY = "activity-essay";
+const CHOICE = "activity-choice";
+
+let savedAtCounter = 0;
+function buildActivityResponse(
+	activityId: string,
+	answer: ActivityAnswer,
+): ActivityResponse {
+	savedAtCounter += 1;
+	return {
+		id: `response-${activityId}`,
+		activityId,
+		rehearsalId: "rehearsal-1",
+		answer,
+		feedback: null,
+		revision: savedAtCounter,
+		savedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, savedAtCounter)).toISOString(),
+	};
+}
+
+const freeText = (value: string): ActivityAnswer => ({
+	type: ANSWER_TYPE.FREE_TEXT,
+	value,
+});
+const singleChoice = (optionId: string): ActivityAnswer => ({
+	type: ANSWER_TYPE.SINGLE_CHOICE,
+	optionId,
+});
+
+function ok<Data>(data: Data): RehearsalApiResult<Data> {
+	return { ok: true, data };
+}
+
+function createControlledActivityWorkspace({
+	confirmConversationEnd = (): boolean => true,
+	finalizationRequiresConversationEndConfirmation = false,
+} = {}) {
+	const listings: Array<
+		Deferred<RehearsalApiResult<ActivityResponse[]>> & { signal: AbortSignal }
+	> = [];
+	const saves: Array<
+		Deferred<RehearsalApiResult<ActivityResponse>> & {
+			command: ActivityResponseSaveCommand;
+		}
+	> = [];
+	const finalizations: Array<
+		Deferred<RehearsalApiResult<RehearsalFinalizationResult>> & {
+			command: RehearsalFinalizationCommand;
+		}
+	> = [];
+	const reloadRehearsalWorkspace = vi.fn();
+	const confirm = vi.fn(confirmConversationEnd);
+	const workspace = createRehearsalActivityWorkspace({
+		listActivityResponses: (signal) =>
+			new Promise((resolve, reject) => {
+				listings.push({ resolve, reject, signal });
+				signal.addEventListener("abort", () => reject(signal.reason));
+			}),
+		saveActivityResponse: (command) =>
+			new Promise((resolve, reject) =>
+				saves.push({ resolve, reject, command }),
+			),
+		finalizeRehearsal: (command) =>
+			new Promise((resolve, reject) =>
+				finalizations.push({ resolve, reject, command }),
+			),
+		confirmConversationEnd: confirm,
+		reloadRehearsalWorkspace,
+	});
+	workspace.updateInputs({
+		activities: TEST_ACTIVITIES,
+		activityResponseEditingAllowed: true,
+		finalizationRequiresConversationEndConfirmation,
+	});
+	workspace.connect();
+	return {
+		workspace,
+		listings,
+		saves,
+		finalizations,
+		reloadRehearsalWorkspace,
+		confirm,
+		entry: (activityId: string) => workspace.getSnapshot().entries[activityId],
+	};
+}
+
+async function createLoadedActivityWorkspace(
+	responses: ActivityResponse[] = [],
+	options?: Parameters<typeof createControlledActivityWorkspace>[0],
+) {
+	const controlled = createControlledActivityWorkspace(options);
+	controlled.listings[0]?.resolve(ok(responses));
+	await settleMicrotasks();
+	return controlled;
+}
+
+const settleMicrotasks = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+const finalizationResult: RehearsalFinalizationResult = {
+	id: "rehearsal-1",
+	lifecycleState: REHEARSAL_LIFECYCLE_STATE.COMPLETED,
+	completedAt: "2026-01-01T00:10:00.000Z",
+};
+
+describe("Rehearsal Activity workspace saves", () => {
+	it.each([
+		["first-started first", [0, 1]],
+		["last-started first", [1, 0]],
+	])(
+		"saves two Activities independently when they complete %s",
+		async (_, completionOrder) => {
+			const { workspace, saves, entry } = await createLoadedActivityWorkspace();
+			workspace.updateActivityDraft(ESSAY, "Because");
+			workspace.updateActivityDraft(CHOICE, "option-b");
+			void workspace.saveActivityResponse(ESSAY);
+			void workspace.saveActivityResponse(CHOICE);
+			expect(saves).toHaveLength(2);
+
+			const [firstIndex, secondIndex] = completionOrder as [number, number];
+			const first = saves[firstIndex];
+			first?.resolve(
+				ok(
+					buildActivityResponse(first.command.activityId, first.command.answer),
+				),
+			);
+			await settleMicrotasks();
+			const second = saves[secondIndex];
+			if (!first || !second) throw new Error("missing saves");
+			expect(entry(first.command.activityId)?.status).toBe(
+				REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVED,
+			);
+			expect(entry(second.command.activityId)?.status).toBe(
+				REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVING,
+			);
+
+			second.resolve(
+				ok(
+					buildActivityResponse(
+						second.command.activityId,
+						second.command.answer,
+					),
+				),
+			);
+			await settleMicrotasks();
+			expect(entry(ESSAY)?.status).toBe(REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVED);
+			expect(entry(CHOICE)?.status).toBe(REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVED);
+			expect(workspace.getSnapshot().persistedResponseCount).toBe(2);
+		},
+	);
+
+	it("refuses an overlapping save of the same Activity", async () => {
+		const { workspace, saves } = await createLoadedActivityWorkspace();
+		workspace.updateActivityDraft(ESSAY, "First");
+		void workspace.saveActivityResponse(ESSAY);
+		workspace.updateActivityDraft(ESSAY, "Second");
+		void workspace.saveActivityResponse(ESSAY);
+		expect(saves).toHaveLength(1);
+		expect(saves[0]?.command.answer).toEqual(freeText("First"));
+	});
+
+	it("keeps edits made during a save and reports them as unsaved", async () => {
+		const { workspace, saves, entry } = await createLoadedActivityWorkspace();
+		workspace.updateActivityDraft(ESSAY, "Submitted");
+		void workspace.saveActivityResponse(ESSAY);
+		workspace.updateActivityDraft(ESSAY, "Submitted and extended");
+		saves[0]?.resolve(ok(buildActivityResponse(ESSAY, freeText("Submitted"))));
+		await settleMicrotasks();
+
+		expect(entry(ESSAY)?.draftValue).toBe("Submitted and extended");
+		expect(entry(ESSAY)?.status).toBe(REHEARSAL_ACTIVITY_DRAFT_STATUS.UNSAVED);
+		expect(entry(ESSAY)?.saveAvailable).toBe(true);
+	});
+
+	it("compares free text the way the API stores it", async () => {
+		const { workspace, saves, entry } = await createLoadedActivityWorkspace();
+		workspace.updateActivityDraft(ESSAY, "  Padded  ");
+		void workspace.saveActivityResponse(ESSAY);
+		expect(saves[0]?.command.answer).toEqual(freeText("Padded"));
+		saves[0]?.resolve(ok(buildActivityResponse(ESSAY, freeText("Padded"))));
+		await settleMicrotasks();
+		expect(entry(ESSAY)?.status).toBe(REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVED);
+	});
+
+	it("retains the draft after a failed save and recovers on retry", async () => {
+		const { workspace, saves, entry } = await createLoadedActivityWorkspace();
+		workspace.updateActivityDraft(ESSAY, "Keep me");
+		void workspace.saveActivityResponse(ESSAY);
+		saves[0]?.resolve({
+			ok: false,
+			failure: {
+				kind: REHEARSAL_API_FAILURE_KIND.NETWORK,
+				message: REHEARSAL_API_NETWORK_FAILURE_MESSAGE,
+			},
+		});
+		await settleMicrotasks();
+		expect(entry(ESSAY)).toMatchObject({
+			draftValue: "Keep me",
+			status: REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVE_FAILED,
+			saveError: REHEARSAL_API_NETWORK_FAILURE_MESSAGE,
+			saveAvailable: true,
+		});
+
+		void workspace.saveActivityResponse(ESSAY);
+		expect(entry(ESSAY)?.saveError).toBeNull();
+		saves[1]?.resolve(ok(buildActivityResponse(ESSAY, freeText("Keep me"))));
+		await settleMicrotasks();
+		expect(entry(ESSAY)?.status).toBe(REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVED);
+	});
+
+	it("distinguishes an absent Response from an empty draft", async () => {
+		const { workspace, entry } = await createLoadedActivityWorkspace([
+			buildActivityResponse(CHOICE, singleChoice("option-a")),
+		]);
+		expect(entry(ESSAY)?.status).toBe(
+			REHEARSAL_ACTIVITY_DRAFT_STATUS.UNANSWERED,
+		);
+		expect(entry(ESSAY)?.saveAvailable).toBe(false);
+		workspace.updateActivityDraft(ESSAY, "   ");
+		expect(entry(ESSAY)?.status).toBe(
+			REHEARSAL_ACTIVITY_DRAFT_STATUS.UNANSWERED,
+		);
+		expect(entry(CHOICE)?.status).toBe(REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVED);
+	});
+});
+
+describe("Rehearsal Activity workspace loading", () => {
+	it("merges loaded Responses without replacing edits made while loading", async () => {
+		const { workspace, listings, entry } = createControlledActivityWorkspace();
+		expect(workspace.getSnapshot().responsesLoadStatus).toBe(
+			REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.LOADING,
+		);
+		workspace.updateActivityDraft(ESSAY, "Typed while loading");
+		listings[0]?.resolve(
+			ok([
+				buildActivityResponse(ESSAY, freeText("Persisted essay")),
+				buildActivityResponse(CHOICE, singleChoice("option-b")),
+			]),
+		);
+		await settleMicrotasks();
+
+		expect(entry(ESSAY)).toMatchObject({
+			draftValue: "Typed while loading",
+			status: REHEARSAL_ACTIVITY_DRAFT_STATUS.UNSAVED,
+		});
+		expect(entry(CHOICE)).toMatchObject({
+			draftValue: "option-b",
+			status: REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVED,
+		});
+	});
+
+	it("keeps a newer saved Response over an older loaded one", async () => {
+		const { workspace, listings, saves, entry } =
+			createControlledActivityWorkspace();
+		const olderLoadedResponse = buildActivityResponse(ESSAY, freeText("Old"));
+		workspace.updateActivityDraft(ESSAY, "New");
+		void workspace.saveActivityResponse(ESSAY);
+		saves[0]?.resolve(ok(buildActivityResponse(ESSAY, freeText("New"))));
+		await settleMicrotasks();
+		listings[0]?.resolve(ok([olderLoadedResponse]));
+		await settleMicrotasks();
+		expect(entry(ESSAY)?.status).toBe(REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVED);
+	});
+
+	it("shows a recoverable failure instead of an empty workspace", async () => {
+		const { workspace, listings } = createControlledActivityWorkspace();
+		listings[0]?.resolve({
+			ok: false,
+			failure: {
+				kind: REHEARSAL_API_FAILURE_KIND.NETWORK,
+				message: REHEARSAL_API_NETWORK_FAILURE_MESSAGE,
+			},
+		});
+		await settleMicrotasks();
+		expect(workspace.getSnapshot()).toMatchObject({
+			responsesLoadStatus: REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.FAILED,
+			responsesLoadError: REHEARSAL_API_NETWORK_FAILURE_MESSAGE,
+		});
+		expect(workspace.getSnapshot().finalizationBlockers).toContain(
+			REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER.RESPONSES_NOT_LOADED,
+		);
+
+		workspace.retryActivityResponsesLoad();
+		listings[1]?.resolve(ok([]));
+		await settleMicrotasks();
+		expect(workspace.getSnapshot().responsesLoadStatus).toBe(
+			REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.LOADED,
+		);
+	});
+
+	it("ignores load and save completions after disconnecting", async () => {
+		const { workspace, listings, saves, entry } =
+			createControlledActivityWorkspace();
+		workspace.updateActivityDraft(ESSAY, "Before leaving");
+		void workspace.saveActivityResponse(ESSAY);
+		workspace.disconnect();
+		expect(listings[0]?.signal.aborted).toBe(true);
+
+		const published = vi.fn();
+		workspace.subscribe(published);
+		saves[0]?.resolve(
+			ok(buildActivityResponse(ESSAY, freeText("Before leaving"))),
+		);
+		listings[0]?.resolve(
+			ok([buildActivityResponse(CHOICE, singleChoice("option-a"))]),
+		);
+		await settleMicrotasks();
+		expect(published).not.toHaveBeenCalled();
+		expect(entry(CHOICE)?.status).toBe(
+			REHEARSAL_ACTIVITY_DRAFT_STATUS.UNANSWERED,
+		);
+	});
+
+	it("reloads cleanly when reconnected, as StrictMode remounts do", async () => {
+		const { workspace, listings, entry } = createControlledActivityWorkspace();
+		workspace.disconnect();
+		workspace.connect();
+		expect(listings).toHaveLength(2);
+		listings[1]?.resolve(
+			ok([buildActivityResponse(ESSAY, freeText("Loaded"))]),
+		);
+		await settleMicrotasks();
+		expect(entry(ESSAY)?.status).toBe(REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVED);
+	});
+});
+
+describe("Rehearsal Activity workspace finalization", () => {
+	it("refuses Finalize while a save is pending", async () => {
+		const { workspace, saves, finalizations } =
+			await createLoadedActivityWorkspace();
+		workspace.updateActivityDraft(ESSAY, "Pending");
+		void workspace.saveActivityResponse(ESSAY);
+		await workspace.finalizeRehearsal();
+		expect(finalizations).toHaveLength(0);
+		expect(workspace.getSnapshot()).toMatchObject({
+			finalizationAttemptBlocked: true,
+			finalizationBlockers: [
+				REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER.SAVE_PENDING,
+			],
+		});
+
+		saves[0]?.resolve(ok(buildActivityResponse(ESSAY, freeText("Pending"))));
+		await settleMicrotasks();
+		expect(workspace.getSnapshot().finalizationAttemptBlocked).toBe(false);
+		void workspace.finalizeRehearsal();
+		expect(finalizations).toHaveLength(1);
+	});
+
+	it("requires saving or discarding unsaved answers before Finalize", async () => {
+		const { workspace, finalizations, entry } =
+			await createLoadedActivityWorkspace([
+				buildActivityResponse(ESSAY, freeText("Persisted")),
+			]);
+		workspace.updateActivityDraft(ESSAY, "Edited but not saved");
+		await workspace.finalizeRehearsal();
+		expect(finalizations).toHaveLength(0);
+		expect(workspace.getSnapshot()).toMatchObject({
+			finalizationAttemptBlocked: true,
+			unsavedActivityIds: [ESSAY],
+		});
+
+		workspace.discardUnsavedActivityDrafts(
+			workspace.getSnapshot().unsavedActivityIds,
+		);
+		expect(entry(ESSAY)).toMatchObject({
+			draftValue: "Persisted",
+			status: REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVED,
+		});
+		void workspace.finalizeRehearsal();
+		expect(finalizations).toHaveLength(1);
+	});
+
+	it("treats clearing a saved free-text answer as an unsaved change", async () => {
+		const { workspace, finalizations, entry } =
+			await createLoadedActivityWorkspace([
+				buildActivityResponse(ESSAY, freeText("Persisted")),
+			]);
+		workspace.updateActivityDraft(ESSAY, "");
+		expect(entry(ESSAY)).toMatchObject({
+			status: REHEARSAL_ACTIVITY_DRAFT_STATUS.UNSAVED,
+			saveAvailable: false,
+		});
+		await workspace.finalizeRehearsal();
+		expect(finalizations).toHaveLength(0);
+	});
+
+	it("sends one Finalize for repeated clicks and locks edits meanwhile", async () => {
+		const { workspace, finalizations, saves, reloadRehearsalWorkspace, entry } =
+			await createLoadedActivityWorkspace();
+		void workspace.finalizeRehearsal();
+		void workspace.finalizeRehearsal();
+		expect(finalizations).toHaveLength(1);
+		expect(workspace.getSnapshot().editingLocked).toBe(true);
+
+		workspace.updateActivityDraft(ESSAY, "Too late");
+		void workspace.saveActivityResponse(ESSAY);
+		expect(entry(ESSAY)?.draftValue).toBe("");
+		expect(saves).toHaveLength(0);
+
+		finalizations[0]?.resolve(ok(finalizationResult));
+		await settleMicrotasks();
+		expect(workspace.getSnapshot()).toMatchObject({
+			finalizationPhase: REHEARSAL_ACTIVITY_FINALIZATION_PHASE.FINALIZED,
+			editingLocked: true,
+		});
+		expect(reloadRehearsalWorkspace).toHaveBeenCalledTimes(1);
+	});
+
+	it("maps missing required Activities and unlocks editing", async () => {
+		const { workspace, finalizations } = await createLoadedActivityWorkspace();
+		void workspace.finalizeRehearsal();
+		finalizations[0]?.resolve({
+			ok: false,
+			failure: {
+				kind: REHEARSAL_API_FAILURE_KIND.HTTP,
+				status: 409,
+				message: "missing",
+				httpErrorResponse: {
+					code: REHEARSAL_LIFECYCLE_HTTP_ERROR_CODE.REQUIRED_ACTIVITY_RESPONSES_MISSING,
+					message: "missing",
+					details: { missingActivityIds: [CHOICE] },
+				},
+			},
+		});
+		await settleMicrotasks();
+		expect(workspace.getSnapshot()).toMatchObject({
+			finalizationPhase: REHEARSAL_ACTIVITY_FINALIZATION_PHASE.IDLE,
+			editingLocked: false,
+			missingActivityIds: [CHOICE],
+		});
+	});
+
+	it("reloads the workspace when a Finalize answer is lost", async () => {
+		const { workspace, finalizations, reloadRehearsalWorkspace } =
+			await createLoadedActivityWorkspace();
+		void workspace.finalizeRehearsal();
+		finalizations[0]?.resolve({
+			ok: false,
+			failure: {
+				kind: REHEARSAL_API_FAILURE_KIND.NETWORK,
+				message: REHEARSAL_API_NETWORK_FAILURE_MESSAGE,
+			},
+		});
+		await settleMicrotasks();
+		expect(workspace.getSnapshot().finalizationError).toBe(
+			REHEARSAL_API_NETWORK_FAILURE_MESSAGE,
+		);
+		expect(reloadRehearsalWorkspace).toHaveBeenCalledTimes(1);
+	});
+
+	it("confirms the conversation end only when the API requires it", async () => {
+		const declined = await createLoadedActivityWorkspace([], {
+			finalizationRequiresConversationEndConfirmation: true,
+			confirmConversationEnd: () => false,
+		});
+		await declined.workspace.finalizeRehearsal();
+		expect(declined.confirm).toHaveBeenCalledTimes(1);
+		expect(declined.finalizations).toHaveLength(0);
+
+		const accepted = await createLoadedActivityWorkspace([], {
+			finalizationRequiresConversationEndConfirmation: true,
+		});
+		void accepted.workspace.finalizeRehearsal();
+		expect(accepted.finalizations[0]?.command).toEqual({
+			confirmConversationEnd: true,
+		});
+	});
+});

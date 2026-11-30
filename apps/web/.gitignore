@@ -1,0 +1,19 @@
+node_modules
+.DS_Store
+dist
+dist-ssr
+*.local
+count.txt
+# .env is committed — it holds no secrets, only the API origins the browser and
+# the server functions call. Personal overrides go in .env.local, which the
+# root .gitignore covers.
+.nitro
+.tanstack
+.wrangler
+.output
+public/**/*.wasm
+public/**/*.mjs
+public/**/*.onnx
+!public/vad/
+!public/vad/silero-vad-v6-16k-op15.onnx
+public/**/vad.worklet.bundle.min.js

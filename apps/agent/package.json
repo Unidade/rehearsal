@@ -1,0 +1,42 @@
+{
+  "name": "@rehearsal/agent",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "src",
+    "package.json"
+  ],
+  "scripts": {
+    "lint": "oxlint",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "verify:livekit-output": "dotenvx run -q --ignore=MISSING_ENV_FILE -f .env.local -f .env -f ../../.env -fk ../../.env.keys -- node scripts/verify-livekit-output.ts",
+    "dev": "dotenvx run -q --ignore=MISSING_ENV_FILE -f .env.local -f .env -f ../../.env -fk ../../.env.keys -- node src/main.ts dev",
+    "start": "dotenvx run -q --ignore=MISSING_ENV_FILE -f .env.local -f .env -f ../../.env -fk ../../.env.keys -- node src/main.ts start",
+    "check-types": "tsc --noEmit",
+    "measure:performance": "dotenvx run -q --ignore=MISSING_ENV_FILE -f .env.local -f .env -f ../../.env -fk ../../.env.keys -- node scripts/measure-live-agent-performance.mjs",
+    "measure:hops": "dotenvx run -q --ignore=MISSING_ENV_FILE -f .env.local -f .env -f ../../.env -fk ../../.env.keys -- node scripts/measure-live-agent-hops.mjs",
+    "measure:sdk-baseline": "dotenvx run -q --ignore=MISSING_ENV_FILE -f .env.local -f .env -f ../../.env -fk ../../.env.keys -- node scripts/measure-live-agent-sdk-baseline.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@types/node": "catalog:",
+    "livekit-server-sdk": "2.19.1",
+    "oxlint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "dependencies": {
+    "@livekit/agents": "^1.9.2",
+    "@livekit/agents-plugin-deepgram": "^1.9.2",
+    "@livekit/agents-plugin-fishaudio": "^1.9.2",
+    "@livekit/agents-plugin-openai": "^1.9.2",
+    "@livekit/agents-plugin-silero": "^1.9.2",
+    "@livekit/rtc-node": "^1.1.0",
+    "@rehearsal/shared": "workspace:*",
+    "zod": "catalog:"
+  }
+}

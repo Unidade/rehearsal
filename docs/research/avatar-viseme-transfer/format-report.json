@@ -1,0 +1,285 @@
+{
+  "validator": "Khronos glTF Validator",
+  "version": "2.0.0-dev.3.10",
+  "assets": [
+    {
+      "file": "apps/api/public/rehearsal/avatars/001-formal-masculino-visemes.glb",
+      "errors": 0,
+      "warnings": 14,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/002-formal-masculino-visemes.glb",
+      "errors": 0,
+      "warnings": 12,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/003-formal-masculino-visemes.glb",
+      "errors": 0,
+      "warnings": 12,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/004-formal-masculino-visemes.glb",
+      "errors": 0,
+      "warnings": 10,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/005-formal-masculino-visemes.glb",
+      "errors": 0,
+      "warnings": 10,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/006-formal-feminino-visemes.glb",
+      "errors": 0,
+      "warnings": 10,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/007-formal-feminino-visemes.glb",
+      "errors": 0,
+      "warnings": 11,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/008-formal-feminino-visemes.glb",
+      "errors": 0,
+      "warnings": 10,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/009-formal-feminino-visemes.glb",
+      "errors": 0,
+      "warnings": 10,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/010-formal-feminino-visemes.glb",
+      "errors": 0,
+      "warnings": 10,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/011-informal-masculino-visemes.glb",
+      "errors": 0,
+      "warnings": 14,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/012-informal-masculino-visemes.glb",
+      "errors": 0,
+      "warnings": 10,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/013-informal-masculino-visemes.glb",
+      "errors": 0,
+      "warnings": 12,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/014-informal-feminino-visemes.glb",
+      "errors": 0,
+      "warnings": 10,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/015-informal-feminino-visemes.glb",
+      "errors": 0,
+      "warnings": 14,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/016-informal-feminino-visemes.glb",
+      "errors": 0,
+      "warnings": 14,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/017-exotic-feminino-visemes.glb",
+      "errors": 0,
+      "warnings": 10,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/018-exotic-feminino-visemes.glb",
+      "errors": 0,
+      "warnings": 15,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/formal-masculino-02-visemes.glb",
+      "errors": 0,
+      "warnings": 69,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/formal-masculino-03-visemes.glb",
+      "errors": 0,
+      "warnings": 12,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/formal-masculino-04-visemes.glb",
+      "errors": 0,
+      "warnings": 15,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/formal-masculino-05-visemes.glb",
+      "errors": 0,
+      "warnings": 14,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/formal-masculino-06-visemes.glb",
+      "errors": 0,
+      "warnings": 12,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/formal-masculino-terno-azul-barba-visemes.glb",
+      "errors": 0,
+      "warnings": 14,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/formal-masculino-visemes.glb",
+      "errors": 0,
+      "warnings": 14,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/informal-feminino-visemes.glb",
+      "errors": 0,
+      "warnings": 14,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/informal-masculino-jaqueta-colorida-visemes.glb",
+      "errors": 0,
+      "warnings": 10,
+      "inheritedWarningCodes": [
+        "MESH_PRIMITIVE_GENERATED_TANGENT_SPACE",
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    },
+    {
+      "file": "apps/api/public/rehearsal/avatars/mecanico-visemes.glb",
+      "errors": 0,
+      "warnings": 8,
+      "inheritedWarningCodes": [
+        "NODE_SKINNED_MESH_NON_ROOT"
+      ],
+      "introducedIssues": []
+    }
+  ]
+}

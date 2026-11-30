@@ -1,0 +1,76 @@
+# Git hooks, installed by `pnpm exec lefthook install` (the `prepare` script
+# does it on `pnpm install`).
+#
+# The gate runs here rather than on a hosted runner: this repository has no CI
+# service behind it, so a check that only exists in a workflow file is a check
+# that never runs. Lefthook runs each command in parallel against the files
+# actually staged, which is what keeps a pre-commit hook fast enough not to be
+# reflexively skipped.
+#
+# The environment checks are dotenvx's own subcommands, not anything written
+# here. The root script passes each .env explicitly; `dotenvx check` holds it
+# to the Envfile beside it and uses the one root .env.keys for decryption.
+#
+# Skip a single run with `LEFTHOOK=0 git commit`, or `git commit --no-verify`.
+
+pre-commit:
+  parallel: true
+  jobs:
+    # The one mistake a later commit cannot undo: the value stays in the
+    # history and has to be rotated.
+    #
+    # secretlint rather than `dotenvx precommit`, which insists a committed env
+    # file be encrypted in FULL. The root .env is deliberately half plaintext —
+    # six encrypted credentials, the rest readable configuration — so precommit
+    # rejects it on principle while saying nothing about what is inside the app
+    # env files, which are committed in the clear. secretlint reads content
+    # instead: the recommended preset covers the well-known providers, and the
+    # pattern rule in .secretlintrc.json covers this project's six by name,
+    # since Deepgram, Fish Audio and LiveKit have no upstream rule.
+    #
+    # Docker's separate boundary is enforced by .dockerignore: no env or key
+    # file enters the build context or an image layer.
+    - name: no secrets in staged files
+      glob: "*"
+      run: pnpm exec secretlint --maskSecrets {staged_files}
+
+    - name: lint api
+      glob: "apps/api/**/*.{ts,js,mjs}"
+      root: apps/api/
+      run: pnpm lint
+
+    - name: lint web
+      glob: "apps/web/**/*.{ts,tsx,js,jsx}"
+      root: apps/web/
+      run: pnpm lint
+
+    - name: lint agent
+      glob: "apps/agent/**/*.{ts,js}"
+      root: apps/agent/
+      run: pnpm lint
+
+    - name: lint shared
+      glob: "packages/shared/**/*.ts"
+      root: packages/shared/
+      run: pnpm lint
+
+    - name: lint oxlint tooling
+      glob: "tooling/oxlint-anti-slop/**/*.ts"
+      root: tooling/oxlint-anti-slop/
+      run: pnpm lint
+
+pre-push:
+  parallel: false
+  jobs:
+    # Turbo skips whatever is already cached, so a push that changed one app
+    # does not re-run the whole workspace.
+    - name: verify
+      run: pnpm verify
+
+# Commit messages follow Conventional Commits, which is what the existing
+# history uses. Warns rather than blocks: a rejected commit message loses the
+# message the author just wrote.
+commit-msg:
+  jobs:
+    - name: conventional commit
+      run: node scripts/commit-message.ts {1}

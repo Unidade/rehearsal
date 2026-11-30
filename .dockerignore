@@ -1,0 +1,81 @@
+# Build context for every image in this repo. Keeping it small matters twice:
+# the context is uploaded to the daemon on every build, and each image's
+# pruner stage does a `COPY . .`, so anything left here lands in a layer.
+
+# Dependencies — always reinstalled inside the image from the lockfile.
+node_modules
+**/node_modules
+.pnpm-store
+**/.pnpm-store
+.pnpm
+**/.pnpm
+
+# Build outputs — rebuilt inside the image.
+dist
+**/dist
+.output
+**/.output
+.turbo
+**/.turbo
+*.tsbuildinfo
+**/*.tsbuildinfo
+
+# Local state. apps/api/data holds a developer's SQLite database; the deployed
+# one lives on a volume.
+**/data/*.sqlite*
+**/data/*.db*
+**/*.log
+logs
+
+# Secrets. Configuration is injected at runtime, never baked into an image.
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Version control and CI
+.git
+.gitignore
+.gitattributes
+.github
+
+# Tests and fixtures — images ship runtime code only.
+**/test
+**/tests
+**/__tests__
+**/*.test.ts
+**/*.test.tsx
+**/*.spec.ts
+**/evals
+
+# Editor, OS, and tooling metadata
+.vscode
+.idea
+.direnv
+**/.DS_Store
+Thumbs.db
+*.swp
+
+# Coding agent configuration
+.claude
+.codex
+.cursor
+.gemini
+.windsurf
+**/CLAUDE.md
+**/AGENTS.md
+**/GEMINI.md
+
+# Documentation
+docs
+**/README.md
+**/LICENSE
+**/CONTRIBUTING.md
+CONTEXT.md
+**/CONTEXT.md
+
+# Deployment descriptors — not needed to build an application image.
+docker-compose.yml
+**/Dockerfile
+**/.dockerignore
+deploy

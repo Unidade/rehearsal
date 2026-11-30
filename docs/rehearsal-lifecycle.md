@@ -1,0 +1,102 @@
+# Rehearsal lifecycle
+
+How Rooms and Rehearsals move through their states, who decides each transition, and how the browser reflects it. Terms are defined in [CONTEXT.md](../CONTEXT.md); remaining architecture work is in [the plan](architecture-plan.md).
+
+## Room
+
+```text
+Draft -> Published -> Archived -> deleted
+```
+
+- Publication requires a future due date, its IANA authoring timezone, and a positive conversation duration. Draft saving validates only that the date converts.
+- Publication pins the current Speech Profile version and freezes the Scenario, Simulated Stakeholder, Room Activities, required choices, and conversation duration. Every voice attempt uses that pinned version.
+- Before the current due date, the Instructor may only extend it. A due date is never shortened or extended after it elapses.
+- Only a Published Room may be archived. Archival is irreversible and makes every unfinished Rehearsal Archived.
+- A Draft without Evidence may be deleted directly. An Archived Room may be deleted by its owner after explicit data-loss confirmation, which removes its Rehearsals and Evidence. Published Rooms cannot be deleted.
+- Duplicating a Room creates a new Draft with independent Room Activities.
+- There is no unpublish, unarchive, or pause.
+
+Due dates are stored as UTC instants. Authoring and extension interpret wall time in the Room's timezone; display uses the viewer's timezone.
+
+## Rehearsal
+
+```text
+Ready -> Conversing -> Completing -> Completed
+  |          |             |
+  +----------+-------------+-> Expired
+  +----------+-------------+-> Archived
+
+Conversing --------------------> Completed
+```
+
+- Invitation entry creates or resumes a Ready Rehearsal without consuming conversation time.
+- The Student's explicit Start is the only transition to Conversing and sets `startedAt`. Start is idempotent.
+- The effective conversation end is `min(startedAt + conversationDuration, currentRoomDueAt)`.
+- Conversation timeout closes text and voice and moves to Completing; Activity Responses stay editable.
+- The Room due date moves every unfinished Rehearsal to Expired and expires the Invitation code.
+- Room archival moves Ready, Conversing, and Completing Rehearsals to Archived. Completed and Expired Rehearsals keep their state.
+- Finalize is the only way to complete. It validates required Activity Responses, ends any running conversation (after confirmation), locks responses as Evidence, and moves to Completed. It is idempotent.
+- There is no Student-facing End Conversation action and no pause.
+
+## Activities
+
+- Room Activities belong to one Room, are ordered, and are required unless explicitly optional.
+- Saving creates or updates an editable server-persisted Activity Response and never changes lifecycle state.
+- Responses are editable during Conversing and Completing; finalization, expiry and archival lock them. Saves and reviews require the current response revision.
+- Single-choice Activities are graded automatically from the authored correct option. Free-text responses are reviewed by the Instructor as `correct`, `partial`, or `incorrect`, with optional feedback; there are no numeric scores.
+- Offline queues and offline finalization are out of scope.
+
+## Server authority
+
+Two Fastify modules own the lifecycle:
+
+- **Rooms** own authoring, publication, due-date extension, archival, duplication, deletion, and Room-level fanout.
+- **Rehearsals** own entry, Start, clock snapshots, interaction authorization, Activity Responses, Finalize, expiry, and archival propagation.
+
+Routes validate input, call one module operation, and map its Result. Expected failures are domain-qualified tagged errors (for example `RehearsalRequiredActivityResponsesMissingError`) that map to equally explicit HTTP codes (`REHEARSAL_REQUIRED_ACTIVITY_RESPONSES_MISSING`). The browser receives plain JSON, never Result instances.
+
+Every Student read and command first synchronizes due transitions, in the same transaction that authorizes it, scoped to that Student's own Rehearsal. A background reconciler also materializes overdue records every 30 seconds, each Rehearsal in its own transaction so a corrupted record is logged and skipped without blocking the rest; command correctness never depends on it.
+
+Snapshots carry the decisions the browser renders:
+
+- Room snapshots expose `allowedCommands` (`publish`, `editDraft`, `extendDueDate`, `archive`, `duplicate`, `delete`).
+- Rehearsal snapshots expose `onboarding.interactionAccess` and the clock: state, server time, Room due date, effective conversation end, and a monotonic version.
+
+## Time and live updates
+
+The browser anchors the server clock to monotonic elapsed time and renders the countdown locally. At zero it locks interaction and requests a fresh snapshot; it never performs a transition itself. The lock holds against snapshots carrying the same or an earlier deadline, so stale data cannot re-enable interaction. Scene loading never pauses an established clock, and Ready snapshots have no countdown. Changing Rehearsals clears the previous clock and permissions.
+
+Lifecycle changes append a typed journal event in the same transaction. Authenticated SSE delivers event ids and invalidations for extension, archival, and lifecycle changes; the browser refetches the snapshot after an invalidation, a reconnect, or regaining visibility, coalescing requests that arrive during a refresh into one follow-up. The stream polls the journal one query at a time, revalidates the browser session every 30 seconds, disconnects a client that leaves its socket buffer full for 30 seconds, and is ended before server shutdown. Any end of the stream is safe: the cursor advances only past written events, and the browser reconnects with `Last-Event-ID`. Relational state, not the journal, is the source of truth.
+
+## Tab coordination
+
+Same-browser tabs coordinate through Web Locks with a targeted BroadcastChannel takeover. Takeover releases the previous tab's local runtime, including voice, before the lock moves, and never pauses or resets time. Pagehide cancels pending claims and releases ownership; pageshow and focus can reclaim a lock left by a closed or crashed document. Unsupported APIs keep the workspace gated.
+
+This is a client affordance, not authorization, and gives no exclusivity across devices or browser profiles. Fastify independently enforces ownership, lifecycle capabilities, and command version checks.
+
+## Browser experience
+
+Entry ceremony:
+
+```text
+Invitation -> Brief and goals -> Assets -> Device setup -> Start
+```
+
+- Microphone setup is recommended, not required.
+- When less than the full conversation duration remains before the due date, the brief shows the shortened time before Start.
+- Start records the initial mode from the Room's voice availability. Typed turns use the live channel while it is connected and the Fastify typed endpoint otherwise. Initial mode and actual message modality are recorded separately.
+- Each typed message carries a browser-generated client id on every send: a LiveKit stream attribute that the Agent keeps on the conversation item, or a field of the typed-turn command. The API stores at most one message per client id in a Rehearsal, so a resend never duplicates Evidence; resending a stored fallback message returns its stored reply or generates the one it never got.
+- The browser shows transport delivery and persistence separately. A typed message is shown as stored only after the typed-turn response, the Agent's acknowledgement on `rehearsal.typed_message_persisted` (sent after the API accepted the write), or a snapshot containing its client id. A failed fallback turn is reconciled against Evidence before its state is shown. Retrying is the Student's explicit command, reads Evidence first, and reuses the client id. A reload shows only stored Evidence, so a typed message that was never stored must be sent again.
+
+Workspace:
+
+- The timer and phase stay visible during conversation and Activity work.
+- At conversation end, voice and chat lock immediately while the transcript and Activities remain available.
+- Finalizing during conversation requires confirming that interaction ends and responses lock permanently.
+- Completed, Expired, and Archived Rehearsals reopen the same workspace read-only.
+
+Sheets: mobile navigation and Activities share one bottom Sheet built on Base UI Drawer, with Content and Full detents, an accessible handle, swipe dismissal, focus trapping, scroll arbitration, safe-area and keyboard handling, and reduced motion. Desktop Activities use a resizable panel beside the conversation. Both layouts share one Activity controller. See [web presentation ownership](../apps/web/README.md#presentation-ownership).
+
+## Deferred
+
+Instructor metrics and BI. The lifecycle already records the facts they need: outcome, Ready-to-Start delay, working duration, remaining time at Finalize, turn count, text/voice split, Activity completion, and review status.

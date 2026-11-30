@@ -1,0 +1,129 @@
+{
+  "startedAt": "2026-10-13T16:40:58.532Z",
+  "finishedAt": "2026-10-13T16:41:29.476Z",
+  "node": "v24.19.0",
+  "protocol": "Unmodified production DeepSeek LiveKit adapter; default OpenAI fetch transport; serial requests; same persona and five questions as instrumented trials",
+  "samples": [
+    {
+      "index": 0,
+      "condition": "first-request",
+      "firstTextMs": 1558.613745,
+      "totalMs": 2019.378717
+    },
+    {
+      "index": 1,
+      "condition": "warm",
+      "firstTextMs": 1004.511395,
+      "totalMs": 1540.8666239999998
+    },
+    {
+      "index": 2,
+      "condition": "warm",
+      "firstTextMs": 777.2662579999997,
+      "totalMs": 1230.6148219999995
+    },
+    {
+      "index": 3,
+      "condition": "warm",
+      "firstTextMs": 1007.2812690000001,
+      "totalMs": 1523.1523980000002
+    },
+    {
+      "index": 4,
+      "condition": "warm",
+      "firstTextMs": 996.9559320000008,
+      "totalMs": 1679.0381130000005
+    },
+    {
+      "index": 5,
+      "condition": "warm",
+      "firstTextMs": 1178.7777729999998,
+      "totalMs": 1629.5068350000001
+    },
+    {
+      "index": 6,
+      "condition": "warm",
+      "firstTextMs": 1086.3983509999998,
+      "totalMs": 1519.9438480000008
+    },
+    {
+      "index": 7,
+      "condition": "warm",
+      "firstTextMs": 1082.5084879999995,
+      "totalMs": 1376.7162709999993
+    },
+    {
+      "index": 8,
+      "condition": "warm",
+      "firstTextMs": 1071.2152080000014,
+      "totalMs": 1596.3793370000003
+    },
+    {
+      "index": 9,
+      "condition": "warm",
+      "firstTextMs": 1040.1210240000019,
+      "totalMs": 1542.9370330000002
+    },
+    {
+      "index": 10,
+      "condition": "warm",
+      "firstTextMs": 969.9973200000022,
+      "totalMs": 1432.2688610000005
+    },
+    {
+      "index": 11,
+      "condition": "warm",
+      "firstTextMs": 1100.051324,
+      "totalMs": 1648.9227739999988
+    },
+    {
+      "index": 12,
+      "condition": "warm",
+      "firstTextMs": 1078.3362549999983,
+      "totalMs": 1491.8840339999988
+    },
+    {
+      "index": 13,
+      "condition": "warm",
+      "firstTextMs": 1026.6126289999993,
+      "totalMs": 1606.3509970000014
+    },
+    {
+      "index": 14,
+      "condition": "warm",
+      "firstTextMs": 1090.3029549999992,
+      "totalMs": 1557.6493039999987
+    },
+    {
+      "index": 15,
+      "condition": "warm",
+      "firstTextMs": 1157.2045590000016,
+      "totalMs": 1506.74395
+    },
+    {
+      "index": 16,
+      "condition": "warm",
+      "firstTextMs": 1178.668966000001,
+      "totalMs": 1473.4491080000007
+    },
+    {
+      "index": 17,
+      "condition": "warm",
+      "firstTextMs": 1076.387799,
+      "totalMs": 1532.3242320000027
+    },
+    {
+      "index": 18,
+      "condition": "warm",
+      "firstTextMs": 1125.4174710000007,
+      "totalMs": 1622.206865
+    },
+    {
+      "index": 19,
+      "condition": "warm",
+      "firstTextMs": 980.3522049999992,
+      "totalMs": 1394.0716570000004
+    }
+  ],
+  "failures": []
+}

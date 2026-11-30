@@ -1,0 +1,10 @@
+{
+  "provider": "fish",
+  "model": "s2.1-pro-free",
+  "voiceId": "7f9e39457c094a1888826499ec7daa29",
+  "profileId": "male-pt-br",
+  "text": "Olá! Podemos começar? Primeiro, preciso entender melhor o problema. Você prefere uma solução simples, ou uma opção mais completa? Muito bem. Vamos conversar com calma, passo a passo. Obrigado.",
+  "format": "mp3",
+  "latency": "low",
+  "bytes": 188916
+}

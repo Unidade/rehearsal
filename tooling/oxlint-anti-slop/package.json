@@ -1,0 +1,17 @@
+{
+	"name": "@rehearsal/oxlint-anti-slop",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"check-types": "tsc --noEmit",
+		"lint": "oxlint",
+		"format:check": "biome format ."
+	},
+	"devDependencies": {
+		"@biomejs/biome": "catalog:",
+		"@oxlint/plugins": "catalog:",
+		"@types/node": "catalog:",
+		"oxlint": "catalog:",
+		"typescript": "catalog:"
+	}
+}

@@ -1,0 +1,7 @@
+# Rehearsal live agent worker - host-native configuration contract.
+# Credentials come from the root .env and are declared in the root Envfile.
+# https://dotenvx.com/docs/envfile-spec/
+strict true
+
+env "LIVEKIT_URL", type: "url", encrypted: false, redacted: false
+env "REHEARSAL_API_URL", type: "url", encrypted: false, redacted: false

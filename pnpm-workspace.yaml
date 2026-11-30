@@ -1,0 +1,34 @@
+packages:
+  - apps/*
+  - packages/*
+  - tooling/*
+
+# Shared versions, referenced as `catalog:`. @types/node tracks the Node 24
+# runtime, not the registry's latest major.
+catalog:
+  '@biomejs/biome': 2.5.15
+  '@oxlint/plugins': 1.87.0
+  '@types/node': 24.13.3
+  oxlint: 1.87.0
+  typescript: 7.0.2
+  vite: ^8.3.4
+  vitest: ^5.0.4
+  zod: ^4.6.6
+
+injectWorkspacePackages: true
+syncInjectedDepsAfterScripts:
+  - build
+
+# pnpm 11 blocks dependency lifecycle scripts unless each package is reviewed.
+# These reviewed scripts prepare generated/native artifacts used by the
+# toolchain and production Agent deployment.
+allowBuilds:
+  '@livekit/local-inference': true
+  esbuild: true
+  lefthook: true
+  # Silero VAD runs on onnxruntime-node. The CPU binaries this needs are
+  # already bundled in the published package; the postinstall only reaches
+  # the network for the CUDA execution provider, which is not used here and
+  # would put a large download inside the Agent image build.
+  onnxruntime-node: false
+  protobufjs: true

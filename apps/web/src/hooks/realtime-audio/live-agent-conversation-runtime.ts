@@ -1,0 +1,728 @@
+import {
+	ConnectionState,
+	DisconnectReason,
+	type LocalParticipant,
+	ParticipantKind,
+	type RemoteAudioTrack,
+	type RemoteParticipant,
+	Room,
+	RoomEvent,
+	type RoomEventCallbacks,
+	Track,
+} from "livekit-client";
+import {
+	LIVE_AGENT_FAILURE_ATTRIBUTE,
+	LIVE_AGENT_FAILURE_CODE,
+	parseLiveAgentFailure,
+	REHEARSAL_TYPED_MESSAGE_CLIENT_ID_ATTRIBUTE,
+	REHEARSAL_TYPED_MESSAGE_PERSISTED_TOPIC,
+	RehearsalTypedMessageClientIdSchema,
+	type LiveAgentFailure,
+} from "@rehearsal/shared";
+import { LiveAgentHttpErrorResponseSchema } from "@rehearsal/shared/contracts/live-agent";
+import { getSharedAudioContext } from "@/lib/browser-audio";
+import {
+	connectFrequencySourceToLipsync,
+	disconnectLipsyncInput,
+	frequencySourceFromAnalyser,
+} from "@/lib/lipsync";
+import { acquireRehearsalLiveAttachment } from "@/api/rehearsals";
+import {
+	narrowRehearsalApiDomainFailure,
+	type RehearsalApiFailure,
+} from "@/lib/api-client";
+import { useAudioStore } from "@/stores/audio-store";
+import { useAvatarStore } from "@/stores/avatar-store";
+import { useChatStore } from "@/stores/chat-store";
+import {
+	REHEARSAL_TYPED_MESSAGE_LIVE_SEND_FAILURE_MESSAGE,
+	type RehearsalLiveTypedMessageSendResult,
+} from "@/lib/rehearsal-typed-message";
+import { openLiveAgentAudioPlayback } from "./live-agent-audio-playback";
+import { hasConnectedLiveAgentParticipant } from "./live-agent-participant-readiness";
+import {
+	streamLiveAgentTranscript,
+	type LiveAgentTranscriptTurn,
+} from "./live-agent-transcript";
+
+/** Backoff for automatic reconnection after an interrupted Live conversation. */
+export const LIVE_AGENT_RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000];
+export const LIVE_AGENT_READY_TIMEOUT_MS = 20_000;
+
+/**
+ * LiveKit Agents protocol topics. The Agent publishes both sides of the
+ * conversation on `lk.transcription` and reads typed input from `lk.chat`;
+ * `lk.agent.state` is the participant attribute it reports its turn state on.
+ */
+const TOPIC_TRANSCRIPTION = "lk.transcription";
+const TOPIC_CHAT = "lk.chat";
+const ATTRIBUTE_AGENT_STATE = "lk.agent.state";
+
+/** Only an unconfigured LiveKit project is reported as such; every other refusal is a failed connection. */
+function mapSessionFailure(failure: RehearsalApiFailure): LiveAgentFailure {
+	const liveAgentFailure = narrowRehearsalApiDomainFailure(
+		failure,
+		LiveAgentHttpErrorResponseSchema,
+	);
+	return {
+		code:
+			liveAgentFailure?.code === LIVE_AGENT_FAILURE_CODE.SERVICE_UNAVAILABLE
+				? LIVE_AGENT_FAILURE_CODE.SERVICE_UNAVAILABLE
+				: LIVE_AGENT_FAILURE_CODE.CONNECTION_FAILED,
+	};
+}
+
+function mapLiveKitDisconnectFailure(
+	reason?: DisconnectReason,
+): LiveAgentFailure {
+	return {
+		code:
+			reason === DisconnectReason.JOIN_FAILURE
+				? LIVE_AGENT_FAILURE_CODE.CONNECTION_FAILED
+				: LIVE_AGENT_FAILURE_CODE.CONNECTION_LOST,
+	};
+}
+
+/** The Agent playback this runtime holds open; the default also feeds lipsync. */
+interface LiveAgentConversationPlayback {
+	readonly trackSid: string | undefined;
+	setVolume(volume: number): void;
+	close(): void;
+}
+
+/** The part of a LiveKit Room this runtime uses. */
+export type LiveAgentConversationRoom = Pick<
+	Room,
+	"state" | "canPlaybackAudio" | "connect" | "disconnect" | "startAudio" | "registerTextStreamHandler"
+> & {
+	on<Event extends keyof RoomEventCallbacks>(
+		event: Event,
+		listener: RoomEventCallbacks[Event],
+	): LiveAgentConversationRoom;
+	readonly remoteParticipants: ReadonlyMap<
+		string,
+		Pick<RemoteParticipant, "kind" | "attributes">
+	>;
+	readonly localParticipant: Pick<LocalParticipant, "identity"> & {
+		readonly audioTrackPublications: ReadonlyMap<
+			string,
+			{ readonly track?: { stop(): void } }
+		>;
+		setMicrophoneEnabled(enabled: boolean): Promise<unknown>;
+		sendText(
+			text: string,
+			options: Parameters<LocalParticipant["sendText"]>[1],
+		): Promise<unknown>;
+	};
+};
+
+/** Browser boundaries, injected so the runtime can be driven by fakes in tests. */
+export interface LiveAgentConversationRuntimeDependencies {
+	acquireAttachment: typeof acquireRehearsalLiveAttachment;
+	createRoom(preferredMicDeviceId: string | null): LiveAgentConversationRoom;
+	openPlayback(
+		track: RemoteAudioTrack,
+		volume: number,
+	): LiveAgentConversationPlayback;
+	/** Where a pointer or key press can unblock autoplay. */
+	gestureTarget: Pick<EventTarget, "addEventListener" | "removeEventListener">;
+}
+
+const BROWSER_LIVE_AGENT_CONVERSATION_DEPENDENCIES: LiveAgentConversationRuntimeDependencies =
+	{
+		acquireAttachment: acquireRehearsalLiveAttachment,
+		createRoom: (preferredMicDeviceId) =>
+			// The Agent's audio is rendered through this context rather than by the
+			// audio element directly, which is what lets the lipsync analyser sit in
+			// the playback chain instead of diverting it. It is the shared context,
+			// so the first user gesture resumes it, and passing it in (rather than
+			// `true`) keeps ownership here: LiveKit only closes one it created.
+			new Room({
+				adaptiveStream: false,
+				dynacast: false,
+				webAudioMix: { audioContext: getSharedAudioContext() },
+				// Stated as a preference rather than `exact`: a Student returning to a
+				// Rehearsal on a machine that no longer has that device still gets a
+				// working microphone instead of a failed publication.
+				audioCaptureDefaults: preferredMicDeviceId
+					? { deviceId: preferredMicDeviceId }
+					: undefined,
+			}),
+		// The playback module owns one LiveKit-managed graph and exposes the
+		// analyser inside it. Playback and lipsync therefore share one context, one
+		// autoplay lifecycle, and the spectrum of the rendered path.
+		openPlayback: (track, volume) => {
+			const playback = openLiveAgentAudioPlayback(
+				track,
+				volume,
+				getSharedAudioContext(),
+			);
+			connectFrequencySourceToLipsync(
+				frequencySourceFromAnalyser(playback.analyser),
+			);
+			return {
+				trackSid: track.sid,
+				setVolume: (nextVolume) => playback.setVolume(nextVolume),
+				close: () => {
+					playback.close();
+					disconnectLipsyncInput();
+				},
+			};
+		},
+		gestureTarget: globalThis,
+	};
+
+interface LiveAgentConversationRuntimeOptions {
+	getRehearsalId(): string;
+	/**
+	 * Whether the Instructor allowed voice in this Room. Text-only Rooms join
+	 * the session as listeners: nothing here ever publishes a microphone track,
+	 * so the browser never has a reason to prompt for a device the Student
+	 * cannot use.
+	 */
+	isVoiceEnabled(): boolean;
+	dependencies?: LiveAgentConversationRuntimeDependencies;
+}
+
+/**
+ * The Rehearsal's voice channel, on LiveKit: the one owner of its Room,
+ * listeners, timers, playback, and autoplay recovery.
+ *
+ * The Agent worker owns speech recognition, turn-taking, barge-in, the language
+ * model and text-to-speech, and it is the Agent — not this browser — that
+ * persists every turn to the Rehearsal API. The browser's whole job is to ask
+ * the server for a join token, publish the microphone, play what comes back,
+ * and mirror the Agent's transcription stream into the local transcript so the
+ * Student sees the conversation as it happens.
+ *
+ * Nothing here is authoritative: the transcript rendered from these events is a
+ * live view, and the stored `messages` rows the Agent writes are the record.
+ * The runtime publishes its state to the audio and chat stores; React binds
+ * its commands. It has no terminal state, so a StrictMode remount reuses it.
+ */
+export class LiveAgentConversationRuntime {
+	readonly #options: LiveAgentConversationRuntimeOptions;
+	readonly #dependencies: LiveAgentConversationRuntimeDependencies;
+	#room: LiveAgentConversationRoom | null = null;
+	#isConnecting = false;
+	/** The live-session attempt this browser last attached to. */
+	#attachedLiveSessionId: string | null = null;
+	/**
+	 * Which attempt owns the shared state.
+	 *
+	 * `disconnect()` is asynchronous, so a torn-down room keeps emitting events
+	 * for a while — sometimes after its replacement has already connected. Every
+	 * attempt captures the generation it was created under and ignores its own
+	 * callbacks once superseded.
+	 */
+	#generation = 0;
+	#shouldStayConnected = false;
+	#reconnectAttempts = 0;
+	#reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+	#agentReadyTimer: ReturnType<typeof setTimeout> | null = null;
+	#playback: LiveAgentConversationPlayback | null = null;
+	#playbackGestureCleanup: (() => void) | null = null;
+	#greetingSeen = false;
+
+	constructor(options: LiveAgentConversationRuntimeOptions) {
+		this.#options = options;
+		this.#dependencies =
+			options.dependencies ?? BROWSER_LIVE_AGENT_CONVERSATION_DEPENDENCIES;
+	}
+
+	#setConnectionFailure(failure: LiveAgentFailure) {
+		useAudioStore
+			.getState()
+			.setLiveAgentConnection({ status: "failed", failure });
+	}
+
+	#clearAgentReadyTimer() {
+		if (!this.#agentReadyTimer) return;
+		clearTimeout(this.#agentReadyTimer);
+		this.#agentReadyTimer = null;
+	}
+
+	#clearReconnectTimer() {
+		if (!this.#reconnectTimer) return;
+		clearTimeout(this.#reconnectTimer);
+		this.#reconnectTimer = null;
+	}
+
+	#detachAgentAudioPlayback() {
+		this.#playback?.close();
+		this.#playback = null;
+	}
+
+	#clearAudioPlaybackGesture() {
+		this.#playbackGestureCleanup?.();
+		this.#playbackGestureCleanup = null;
+	}
+
+	#recoverBlockedRoomAudioPlayback(room: LiveAgentConversationRoom) {
+		if (room.canPlaybackAudio) {
+			this.#clearAudioPlaybackGesture();
+			return;
+		}
+		if (this.#playbackGestureCleanup) return;
+
+		const { gestureTarget } = this.#dependencies;
+		const resumePlayback = () => {
+			this.#clearAudioPlaybackGesture();
+			void room.startAudio().catch((error) => {
+				console.error("[Audio] Browser still blocked Agent playback:", error);
+			});
+		};
+		gestureTarget.addEventListener("pointerdown", resumePlayback, {
+			once: true,
+		});
+		gestureTarget.addEventListener("keydown", resumePlayback, { once: true });
+		this.#playbackGestureCleanup = () => {
+			gestureTarget.removeEventListener("pointerdown", resumePlayback);
+			gestureTarget.removeEventListener("keydown", resumePlayback);
+		};
+	}
+
+	/** Invalidates the current attempt, then releases what it held. Idempotent. */
+	#teardown() {
+		this.#generation += 1;
+		this.#isConnecting = false;
+		this.#clearAgentReadyTimer();
+		const room = this.#room;
+		this.#room = null;
+		if (room) {
+			// MediaStreamTrack.stop() is synchronous. Do it before the asynchronous
+			// LiveKit disconnect so a tab handoff cannot overlap microphone capture.
+			for (const publication of room.localParticipant.audioTrackPublications.values()) {
+				publication.track?.stop();
+			}
+			void room.disconnect().catch(() => {});
+		}
+		this.#clearAudioPlaybackGesture();
+		this.#detachAgentAudioPlayback();
+		const audio = useAudioStore.getState();
+		audio.resetReadiness();
+		audio.setLeiaGenerating(false);
+		audio.setLeiaSpeaking(false);
+		audio.setMuted(false);
+	}
+
+	/**
+	 * Stops the conversation without reporting it as a Student Stop: used for an
+	 * active-tab handoff and when the Rehearsal view unmounts. No reconnect or
+	 * timer survives it.
+	 */
+	release = () => {
+		this.#shouldStayConnected = false;
+		this.#reconnectAttempts = 0;
+		this.#clearReconnectTimer();
+		this.#teardown();
+	};
+
+	/**
+	 * Stop, as the Student issues it.
+	 *
+	 * The server is asked to end the session, and it is the server that ends it
+	 * at LiveKit. Dropping this browser's own connection first would only hide
+	 * an Agent that is still running.
+	 */
+	disconnect = () => {
+		this.#shouldStayConnected = false;
+		this.#reconnectAttempts = 0;
+		this.#clearReconnectTimer();
+		useAudioStore.getState().setLiveAgentConnection({ status: "idle" });
+		this.#teardown();
+	};
+
+	/**
+	 * `replaceAttempt` is the Student's deliberate retry: the API ends the
+	 * attempt this browser was attached to and records a new one, rather than
+	 * reattaching to a room whose Agent has failed or left.
+	 */
+	connect = async (options: { replaceAttempt?: boolean } = {}) => {
+		if (this.#room || this.#isConnecting) return;
+		this.#shouldStayConnected = true;
+		this.#isConnecting = true;
+		useAudioStore.getState().setLiveAgentConnection({ status: "connecting" });
+
+		const generation = ++this.#generation;
+		const isCurrent = () => this.#generation === generation;
+
+		try {
+			const replaceLiveSessionId = options.replaceAttempt
+				? this.#attachedLiveSessionId
+				: null;
+			const session = await this.#dependencies.acquireAttachment(
+				this.#options.getRehearsalId(),
+				replaceLiveSessionId ? { replaceLiveSessionId } : {},
+			);
+			if (!isCurrent()) return;
+			if (!session.ok) {
+				// A refused session is a settled answer, not a blip. Retrying a
+				// read-only Rehearsal just leaves the Student watching
+				// "Reconectando" forever, so stop and say why.
+				this.#shouldStayConnected = false;
+				this.#isConnecting = false;
+				this.#setConnectionFailure(mapSessionFailure(session.failure));
+				return;
+			}
+
+			// The capture device is the one the Student confirmed on the preparation
+			// screen; without it the SDK would silently reopen the browser default.
+			const room = this.#dependencies.createRoom(
+				useAudioStore.getState().preferredMicDeviceId,
+			);
+			// The attempt owns the room before any fallible join/publication step so
+			// every failure and route cleanup can dispose the exact local attachment.
+			this.#room = room;
+			this.#listenToRoom(room, isCurrent);
+
+			this.#attachedLiveSessionId = session.data.liveSessionId;
+			await room.connect(session.data.url, session.data.token);
+			if (!isCurrent()) {
+				void room.disconnect().catch(() => {});
+				return;
+			}
+			// The Agent may have failed before this browser finished joining. That
+			// does not produce a local attribute-change event, so the initial
+			// participant snapshot is part of the handshake too.
+			for (const participant of room.remoteParticipants.values()) {
+				if (participant.kind !== ParticipantKind.AGENT) continue;
+				const failure = parseLiveAgentFailure(
+					participant.attributes[LIVE_AGENT_FAILURE_ATTRIBUTE],
+				);
+				if (!failure) continue;
+				this.#shouldStayConnected = false;
+				this.#teardown();
+				this.#setConnectionFailure(failure);
+				return;
+			}
+			const agentIsReady = hasConnectedLiveAgentParticipant(
+				room.remoteParticipants.values(),
+			);
+
+			// The microphone permission gesture is also what unlocks playback, so
+			// both are settled by this one call — but only where voice is allowed.
+			// In a text-only Room publishing is skipped entirely, which is what
+			// keeps `getUserMedia` (and its permission prompt) out of the boot.
+			const isVoiceEnabled = this.#options.isVoiceEnabled();
+			if (isVoiceEnabled) {
+				await room.localParticipant.setMicrophoneEnabled(
+					!useAudioStore.getState().isMuted,
+				);
+			}
+			if (!isCurrent()) {
+				void room.disconnect().catch(() => {});
+				return;
+			}
+
+			this.#isConnecting = false;
+			this.#reconnectAttempts = 0;
+			useAudioStore.getState().setLiveAgentConnection({
+				status: agentIsReady ? "connected" : "connecting",
+			});
+			if (!agentIsReady) {
+				this.#agentReadyTimer = setTimeout(() => {
+					this.#agentReadyTimer = null;
+					if (!isCurrent()) return;
+					// Readiness is observational. Never turn a delayed participant update
+					// into CLIENT_REQUEST_LEAVE by disconnecting a healthy room.
+					this.#setConnectionFailure({
+						code: LIVE_AGENT_FAILURE_CODE.SERVICE_UNAVAILABLE,
+					});
+				}, LIVE_AGENT_READY_TIMEOUT_MS);
+			}
+			useAudioStore.getState().setMicReady(isVoiceEnabled);
+			console.log("[Audio] Live agent session connected", {
+				room: session.data.roomName,
+			});
+		} catch (error) {
+			if (!isCurrent()) return;
+			console.error("[Audio] Connect failed:", error);
+			this.#teardown();
+			this.#setConnectionFailure({
+				code: LIVE_AGENT_FAILURE_CODE.CONNECTION_FAILED,
+			});
+		}
+	};
+
+	/** The Student's explicit retry, which replaces the attached attempt. */
+	retryWithReplacementAttempt = () => {
+		this.disconnect();
+		void this.connect({ replaceAttempt: true });
+	};
+
+	#listenToRoom(room: LiveAgentConversationRoom, isCurrent: () => boolean) {
+		const markLiveAgentParticipantConnected = () => {
+			if (!isCurrent()) return;
+			this.#clearAgentReadyTimer();
+			useAudioStore.getState().setLiveAgentConnection({ status: "connected" });
+		};
+
+		// The Agent publishes both sides on this topic, but in two shapes:
+		// Student STT uses final snapshots while Stakeholder speech uses a delta
+		// stream paced to the reply being spoken. The transcript module owns that
+		// protocol distinction; this runtime renders each revision as it arrives, so
+		// a long reply appears in the transcript while it is still being said
+		// rather than all at once when the Stakeholder stops talking.
+		room.registerTextStreamHandler(TOPIC_TRANSCRIPTION, (reader, info) => {
+			if (!isCurrent()) return;
+			const startedAt = new Date().toISOString();
+			const projectLiveAgentTranscriptTurn = (turn: LiveAgentTranscriptTurn) => {
+				if (!isCurrent()) return;
+				useChatStore.getState().upsertLiveAgentTranscriptMessage({
+					...turn,
+					createdAt: startedAt,
+				});
+				if (turn.role === "assistant" && !this.#greetingSeen) {
+					this.#greetingSeen = true;
+					useAvatarStore.getState().setGreetingUnlocked(true);
+				}
+			};
+			void streamLiveAgentTranscript({
+				reader,
+				senderIdentity: info.identity,
+				studentIdentity: room.localParticipant.identity,
+				onTurnProgress: projectLiveAgentTranscriptTurn,
+			})
+				.then((turn) => {
+					if (!turn) return;
+					projectLiveAgentTranscriptTurn(turn);
+				})
+				.catch((error) => {
+					console.error("[Audio] Failed to read live transcript:", error);
+				});
+		});
+
+		// The Agent acknowledges each typed message the API stored, by client id.
+		room.registerTextStreamHandler(
+			REHEARSAL_TYPED_MESSAGE_PERSISTED_TOPIC,
+			(reader, info) => {
+				if (!isCurrent()) return;
+				const sender = room.remoteParticipants.get(info.identity);
+				if (sender?.kind !== ParticipantKind.AGENT) return;
+				void reader.readAll().then(
+					(text) => {
+						const clientMessageId =
+							RehearsalTypedMessageClientIdSchema.safeParse(text);
+						if (!isCurrent() || !clientMessageId.success) return;
+						useChatStore
+							.getState()
+							.confirmRehearsalTypedMessages([clientMessageId.data]);
+					},
+					(error) => {
+						console.error(
+							"[Audio] Failed to read a typed message acknowledgement:",
+							error,
+						);
+					},
+				);
+			},
+		);
+
+		room
+			.on(RoomEvent.ParticipantConnected, (participant) => {
+				if (participant.kind !== ParticipantKind.AGENT) return;
+				markLiveAgentParticipantConnected();
+			})
+			.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
+				if (!isCurrent()) return;
+				if (participant.kind !== ParticipantKind.AGENT) return;
+				if (track.kind !== Track.Kind.Audio) return;
+				// Receiving the dispatched Agent's only remote audio track is stronger
+				// readiness evidence than participant-kind metadata, which can arrive
+				// one update later in some browsers.
+				markLiveAgentParticipantConnected();
+				this.#detachAgentAudioPlayback();
+				this.#playback = this.#dependencies.openPlayback(
+					track as RemoteAudioTrack,
+					useAudioStore.getState().outputVolume,
+				);
+				void room.startAudio().catch(() => {
+					this.#recoverBlockedRoomAudioPlayback(room);
+				});
+			})
+			.on(RoomEvent.TrackUnsubscribed, (track) => {
+				if (!isCurrent()) return;
+				if (track.sid !== this.#playback?.trackSid) return;
+				this.#detachAgentAudioPlayback();
+			})
+			// `lk.agent.state` is the Agent's own turn state, derived from the
+			// audio it is actually playing — which is exactly what the avatar's
+			// mouth should follow.
+			.on(
+				RoomEvent.ParticipantAttributesChanged,
+				(changed: Record<string, string>, participant) => {
+					if (!isCurrent()) return;
+					if (participant === room.localParticipant) return;
+					if (participant.kind !== ParticipantKind.AGENT) return;
+					const pipelineFailure = parseLiveAgentFailure(
+						changed[LIVE_AGENT_FAILURE_ATTRIBUTE],
+					);
+					if (pipelineFailure) {
+						this.#shouldStayConnected = false;
+						this.#teardown();
+						this.#setConnectionFailure(pipelineFailure);
+						return;
+					}
+					const agentState = changed[ATTRIBUTE_AGENT_STATE];
+					if (!agentState) return;
+					markLiveAgentParticipantConnected();
+					const audio = useAudioStore.getState();
+					audio.setLeiaSpeaking(agentState === "speaking");
+					audio.setLeiaGenerating(agentState === "thinking");
+				},
+			)
+			.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
+				if (!isCurrent()) return;
+				useAudioStore
+					.getState()
+					.setUserSpeaking(
+						speakers.some(
+							(speaker) => speaker.identity === room.localParticipant.identity,
+						),
+					);
+			})
+			.on(RoomEvent.ConnectionStateChanged, (state) => {
+				if (!isCurrent()) return;
+				// A transport blip is a reconnection, not a dead rehearsal: report
+				// it so the dock says "Reconectando" rather than implying the
+				// Rehearsal restarted.
+				if (state === ConnectionState.Reconnecting && this.#shouldStayConnected) {
+					useAudioStore
+						.getState()
+						.setLiveAgentConnection({ status: "reconnecting" });
+				}
+			})
+			.on(RoomEvent.AudioPlaybackStatusChanged, () => {
+				if (!isCurrent()) return;
+				this.#recoverBlockedRoomAudioPlayback(room);
+			})
+			.on(RoomEvent.Reconnected, () => {
+				if (!isCurrent()) return;
+				const agentIsPresent = hasConnectedLiveAgentParticipant(
+					room.remoteParticipants.values(),
+				);
+				useAudioStore.getState().setLiveAgentConnection({
+					status: agentIsPresent ? "connected" : "connecting",
+				});
+			})
+			// The Agent leaving is the end of the conversation: the API deletes
+			// the room on Stop, and the Rehearsal's own lifecycle does the same
+			// when its conversation window closes.
+			.on(RoomEvent.ParticipantDisconnected, (participant: RemoteParticipant) => {
+				if (!isCurrent()) return;
+				if (participant.kind !== ParticipantKind.AGENT) return;
+				console.log("[Audio] Agent left the room", participant.identity);
+				if (this.#shouldStayConnected) {
+					// The room itself can remain connected after the Agent leaves.
+					// Drop that stale room before the reconnect policy evaluates it.
+					this.#teardown();
+					this.scheduleReconnect("agente desconectado");
+				}
+			})
+			.on(RoomEvent.Disconnected, (reason) => {
+				if (!isCurrent()) return;
+				console.warn("[Audio] Room disconnected", reason);
+				if (
+					reason === DisconnectReason.CLIENT_INITIATED ||
+					!this.#shouldStayConnected
+				) {
+					this.#shouldStayConnected = false;
+					this.#teardown();
+					return;
+				}
+				this.scheduleReconnect("conexão encerrada");
+			});
+	}
+
+	scheduleReconnect = (reason: string) => {
+		if (!this.#shouldStayConnected) return;
+		if (this.#reconnectTimer) return;
+		// LiveKit recovers from ICE failures by itself. Rebuilding on top of
+		// that is what turns one blip into a reconnect loop.
+		const state = this.#room?.state;
+		if (state && state !== ConnectionState.Disconnected) {
+			console.log(`[Audio] Ignoring reconnect (${reason}): room is ${state}`);
+			return;
+		}
+
+		const attempt = this.#reconnectAttempts;
+		if (attempt >= LIVE_AGENT_RECONNECT_DELAYS_MS.length) {
+			console.error("[Audio] Reconnection gave up after", attempt, "tries");
+			this.#setConnectionFailure(mapLiveKitDisconnectFailure());
+			return;
+		}
+		const delay = LIVE_AGENT_RECONNECT_DELAYS_MS[attempt];
+		this.#reconnectAttempts = attempt + 1;
+		console.warn(`[Audio] Reconnecting in ${delay}ms (${reason})`);
+
+		useAudioStore.getState().setLiveAgentConnection({ status: "reconnecting" });
+		this.#teardown();
+
+		this.#reconnectTimer = setTimeout(() => {
+			this.#reconnectTimer = null;
+			if (!this.#shouldStayConnected) return;
+			void this.connect();
+		}, delay);
+	};
+
+	/** Mute is a client-side gate on capture; the session stays open. */
+	setMicMuted = (muted: boolean) => {
+		// Unmuting a text-only Room would publish the track the join step
+		// deliberately never published.
+		if (!this.#options.isVoiceEnabled()) return;
+		void this.#room?.localParticipant
+			.setMicrophoneEnabled(!muted)
+			.catch(() => {});
+	};
+
+	setOutputVolume = (volume: number) => {
+		this.#playback?.setVolume(volume);
+	};
+
+	/**
+	 * Typed input. It reaches the Agent on the same session as speech, so the
+	 * Agent answers it in the conversation it is already holding and persists
+	 * both sides of the turn exactly as it does for a spoken one. The client id
+	 * rides along as a stream attribute so the stored turn carries it.
+	 *
+	 * Resolving means LiveKit accepted the stream, never that the turn is
+	 * stored; a Room that is not connected refuses the send outright.
+	 */
+	sendTextMessage = async (
+		text: string,
+		clientMessageId: string,
+	): Promise<RehearsalLiveTypedMessageSendResult> => {
+		const room = this.#room;
+		if (!room || room.state !== ConnectionState.Connected) {
+			return {
+				ok: false,
+				message:
+					"A conversa ao vivo está desconectada. Tente novamente quando ela voltar.",
+			};
+		}
+		try {
+			await room.localParticipant.sendText(text, {
+				topic: TOPIC_CHAT,
+				attributes: {
+					[REHEARSAL_TYPED_MESSAGE_CLIENT_ID_ATTRIBUTE]: clientMessageId,
+				},
+			});
+			return { ok: true };
+		} catch (error) {
+			console.error("[Audio] Failed to send a typed message:", error);
+			return {
+				ok: false,
+				message: REHEARSAL_TYPED_MESSAGE_LIVE_SEND_FAILURE_MESSAGE,
+			};
+		}
+	};
+
+	/**
+	 * Whether the rehearsal is up *or on its way back*. The visibility handler
+	 * uses this to decide whether to intervene, and must not count an in-flight
+	 * LiveKit reconnect as a dead rehearsal.
+	 */
+	isConnected = () =>
+		this.#room !== null && this.#room.state !== ConnectionState.Disconnected;
+}

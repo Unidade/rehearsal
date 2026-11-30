@@ -1,0 +1,34 @@
+# Rehearsal - root environment contract, checked by `pnpm env:check` and
+# enforced by `dotenvx run` (so `pnpm compose`) before anything starts.
+# https://dotenvx.com/docs/envfile-spec/
+strict true
+
+# Shared credentials, encrypted in .env and redacted in dotenvx output.
+env "BETTER_AUTH_SECRET"
+env "LIVEKIT_API_KEY"
+env "LIVEKIT_API_SECRET"
+
+# Provider keys may stay empty: the stack still boots and the API and voice
+# worker refuse each job that needs a missing key, naming it.
+env "DEEPSEEK_API_KEY", optional: true
+# Not read by any process; Gemini is not part of the provider set.
+env "GEMINI_API_KEY", optional: true
+env "DEEPGRAM_API_KEY", optional: true
+env "FISH_API_KEY", optional: true
+
+# Local development Instructor, read by `pnpm --filter @rehearsal/api user:provision`.
+env "INSTRUCTOR_EMAIL", optional: true
+env "INSTRUCTOR_NAME", optional: true
+env "INSTRUCTOR_PASSWORD", optional: true
+
+# Local development Student, read by `pnpm --filter @rehearsal/api user:provision --role student`.
+env "STUDENT_EMAIL", optional: true
+env "STUDENT_NAME", optional: true
+env "STUDENT_PASSWORD", optional: true
+
+# Docker Compose plane configuration, plaintext by design.
+env "PUBLIC_URL", type: "url", encrypted: false, redacted: false
+env "LIVEKIT_URL", type: "url", encrypted: false, redacted: false
+env "LIVEKIT_NODE_IP", type: "ip", encrypted: false, redacted: false
+env "AI_DEBUG", type: "boolean", encrypted: false, redacted: false
+env "LOG_LEVEL", enum: ["fatal", "error", "warn", "info", "debug", "trace", "silent"], encrypted: false, redacted: false

@@ -1,0 +1,40 @@
+# Environment. The .env files are COMMITTED: the six credentials inside the
+# root one are encrypted with dotenvx, and everything else in them is
+# configuration that is meant to be read and diffed.
+#
+# .env.keys holds the private keys that decrypt them, and is the one thing that
+# must never be committed. Share it out of band, or keep it in the OS secret
+# store with `dotenvx native up`.
+.env.keys
+**/.env.keys
+
+# Personal, machine-specific overrides layered on top of the committed files.
+.env.local
+**/.env.local
+.env.*.local
+
+# Personal lefthook overrides, layered over lefthook.yml
+lefthook-local.yml
+
+# Docker volumes
+volumes/
+
+# Logs
+*.log
+logs/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.codex
+node_modules/
+.turbo
+packages/shared/dist/
+elevenlabs-js/

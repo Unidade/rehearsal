@@ -1,0 +1,27 @@
+# Self-hosted LiveKit server — single node.
+#
+# API keys are NOT here: they come from the LIVEKIT_KEYS environment variable in
+# docker-compose.yml, so the one secret pair lives in the root .env alongside
+# every other credential instead of being split across two files.
+
+port: 7880
+# Signalling is proxied by Traefik over HTTP; WebRTC media is not, and must
+# reach these ports on the host directly.
+rtc:
+  tcp_port: 7881
+  # A single multiplexed UDP port rather than a 10k range: one published port,
+  # and one thing to forward when this runs behind a home or campus NAT.
+  udp_port: 7882
+  # The address peers are told to send media to. Externally reachable only if it
+  # matches how clients actually reach this host — see LIVEKIT_NODE_IP in
+  # .env.example.
+  use_external_ip: false
+
+# Single node, so no Redis: it exists to share room state between nodes.
+
+logging:
+  level: info
+  json: false
+
+turn:
+  enabled: false

@@ -1,0 +1,11 @@
+export { instructorPageDictionary } from "./dictionaries/instructor";
+export { instructorRoomsPageDictionary } from "./dictionaries/instructor-rooms";
+export { instructorStudentsPageDictionary } from "./dictionaries/instructor-students";
+export { instructorRoomAuthoringPageDictionary } from "./dictionaries/instructor-room-authoring";
+export { instructorSettingsPageDictionary } from "./dictionaries/instructor-settings";
+export { studentSettingsPageDictionary } from "./dictionaries/student-settings";
+export { sharedPageDictionary } from "./dictionaries/shared";
+export { studentPageDictionary } from "./dictionaries/student";
+export { studentJoinPageDictionary } from "./dictionaries/student-join";
+export { studentActiveTabDictionary } from "./dictionaries/student-active-tab";
+export * from "./use-locale";

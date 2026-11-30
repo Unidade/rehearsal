@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rehearsal avatar viseme inspection</title>
+    <script type="importmap">
+      {"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}
+    </script>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #171c24; color: #e9edf3; font: 15px system-ui, sans-serif; }
+      main { max-width: 1080px; margin: 24px auto; padding: 0 24px; }
+      h1 { font-size: 24px; font-weight: 550; margin-bottom: 8px; }
+      p { color: #b8c2d1; line-height: 1.5; }
+      .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 20px 0; }
+      select, button { font: inherit; padding: 9px; background: #293342; color: inherit; border: 1px solid #596779; border-radius: 4px; }
+      input { width: 180px; }
+      label { display: flex; gap: 8px; align-items: center; }
+      #stage { display: flex; justify-content: center; background: #202936; }
+      canvas { max-width: 100%; height: auto; }
+      #status { min-height: 44px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Rehearsal avatar viseme inspection</h1>
+      <p>Select a transferred avatar, scrub an individual mouth shape, or play a smooth sequence. Original shows the unmodified model for comparison.</p>
+      <div class="controls">
+        <select id="avatar" aria-label="Avatar"></select>
+        <select id="character" aria-label="Character within the asset"></select>
+        <select id="viseme" aria-label="Viseme"></select>
+        <label>Weight <input id="weight" type="range" min="0" max="1" step="0.01" value="1" /><output id="weight-value">1.00</output></label>
+        <button id="play" type="button">Play sequence</button>
+        <button id="original" type="button">Show original</button>
+        <button id="body" type="button">Play body animation</button>
+      </div>
+      <fieldset>
+        <legend>Audio lip sync test</legend>
+        <div class="controls">
+          <select id="speech-sample" aria-label="Speech sample">
+            <option value="/speech/avatar-lipsync-fish-pt-br.mp3">Fish · Português · questions and pauses</option>
+            <option value="/audio/welcome-message.mp3">Welcome message</option>
+            <option value="/audio/ElevenLabs_Liam_vowels.mp3">Vowels</option>
+            <option value="/audio/ElevenLabs_Liam_consonants.mp3">Consonants</option>
+          </select>
+          <label>Local audio <input id="speech-file" type="file" accept="audio/*" /></label>
+          <label>Expression <input id="speech-strength" type="range" min="0" max="1" step="0.01" value="0.85" /><output id="speech-strength-value">0.85</output></label>
+          <button id="speech-play" type="button">Play audio test</button>
+          <button id="speech-stop" type="button">Interrupt</button>
+        </div>
+        <audio id="speech-audio" controls preload="metadata" src="/speech/avatar-lipsync-fish-pt-br.mp3"></audio>
+        <p>Listen for speech onset, short pauses, and a gentle return to rest. Expression changes only the mouth movement. Uploaded audio stays in your browser.</p>
+        <p id="speech-metrics" role="status">Ready for an audio test.</p>
+      </fieldset>
+      <div class="controls"><label>Subtle head and eye motion <input id="presence-enabled" type="checkbox" checked /></label></div>
+      <p id="presence-capabilities" role="status"></p>
+      <div id="stage"></div>
+      <p id="status" role="status">Loading…</p>
+    </main>
+    <script type="module" src="/preview.mjs"></script>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+# Rehearsal API - host-native configuration contract. Credentials come from the
+# root .env and are declared in the root Envfile.
+# https://dotenvx.com/docs/envfile-spec/
+strict true
+
+env "DATABASE_PATH", encrypted: false, redacted: false
+env "PUBLIC_URL", type: "url", encrypted: false, redacted: false
+env "LIVEKIT_URL", type: "url", encrypted: false, redacted: false
+env "PORT", type: "port", encrypted: false, redacted: false
+env "HOST", type: "ip", encrypted: false, redacted: false
+env "LOG_LEVEL", enum: ["fatal", "error", "warn", "info", "debug", "trace", "silent"], encrypted: false, redacted: false
+env "LOG_HEALTH_ENDPOINTS", type: "boolean", encrypted: false, redacted: false
+env "AI_DEBUG", type: "boolean", encrypted: false, redacted: false
+# Web SPA build to serve; unset, the workspace apps/web/dist. The image sets it.
+env "WEB_CLIENT_ROOT", optional: true, encrypted: false, redacted: false

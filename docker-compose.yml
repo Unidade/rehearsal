@@ -1,0 +1,110 @@
+name: rehearsal
+
+# Development stack: three services. The API serves the web SPA and the API on
+# one origin (http://localhost:3001); the browser also talks to LiveKit
+# directly for WebRTC. There is no reverse proxy in front.
+#
+# RUN THIS WITH `pnpm compose up`, not `docker compose up`. Six credentials in
+# the root .env are dotenvx ciphertext; bare compose interpolates the
+# ciphertext and starts a stack whose tokens are all rejected. `pnpm compose`
+# decrypts with .env.keys first. Images contain no env files (.dockerignore)
+# and receive configuration only through the variables below.
+#
+# Images are built from apps/*/Dockerfile following Turborepo's Docker guide
+# (https://turborepo.dev/docs/guides/tools/docker) for `turbo prune`, and
+# pnpm's (https://pnpm.io/docker) for the install cache and `pnpm deploy`.
+#
+services:
+  # Self-hosted LiveKit.
+  livekit:
+    image: livekit/livekit-server:v1.9
+    restart: unless-stopped
+    command: --config /etc/livekit.yaml --node-ip ${LIVEKIT_NODE_IP:-127.0.0.1}
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY}: ${LIVEKIT_API_SECRET}"
+    volumes:
+      - ./deploy/livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      # Signalling. Also what `pnpm dev` points at.
+      - 7880:7880
+      # TCP fallback for peers that cannot get a UDP path out.
+      - 7881:7881
+      # Multiplexed WebRTC media.
+      - 7882:7882/udp
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:7880"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_PATH: /data/rehearsal.sqlite
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      # The origin the browser loads Rehearsal from: this service itself.
+      # Better Auth signs its cookies against it and refuses any other Origin.
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3001}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
+      # Authoring voice previews; the voice worker below speaks with the same key.
+      FISH_API_KEY: ${FISH_API_KEY}
+      # What the Student's browser is told to connect to.
+      LIVEKIT_URL: ${LIVEKIT_URL:-ws://localhost:7880}
+      # What this container itself calls to open rooms and dispatch the agent.
+      LIVEKIT_SERVER_URL: http://livekit:7880
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
+      AI_DEBUG: ${AI_DEBUG:-false}
+      HOST: 0.0.0.0
+      PORT: 3001
+      # Without this the server logs nothing at all: server.ts defaults to
+      # `silent` when stdout is not a TTY, so a boot failure exits with an empty
+      # log and a container that only says "Restarting".
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - 3001:3001
+    volumes:
+      - rehearsal_data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      livekit:
+        condition: service_started
+
+  # The voice worker. It publishes nothing and exposes no port: it dials out to
+  # LiveKit, registers under its agent name, and waits to be dispatched.
+  agent:
+    build:
+      context: .
+      dockerfile: apps/agent/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      # Workers reach LiveKit over the compose network, not through the
+      # published port.
+      LIVEKIT_URL: ws://livekit:7880
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
+      # Session context and transcript writes go straight to the API.
+      REHEARSAL_API_URL: http://api:3001
+      DEEPGRAM_API_KEY: ${DEEPGRAM_API_KEY}
+      FISH_API_KEY: ${FISH_API_KEY}
+      # Stakeholder replies; the API reads the same key for typed replies.
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
+    depends_on:
+      livekit:
+        condition: service_started
+      api:
+        condition: service_healthy
+
+volumes:
+  rehearsal_data:

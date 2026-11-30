@@ -1,0 +1,80 @@
+{
+  "name": "@rehearsal/api",
+  "type": "module",
+  "files": [
+    "dist",
+    "drizzle",
+    "public",
+    "scripts",
+    "package.json"
+  ],
+  "imports": {
+    "#db/database": {
+      "types": "./src/db/database.ts",
+      "development": "./src/db/database.ts",
+      "default": "./dist/db/database.js"
+    },
+    "#modules/users/user.service": {
+      "types": "./src/modules/users/user.service.ts",
+      "development": "./src/modules/users/user.service.ts",
+      "default": "./dist/modules/users/user.service.js"
+    }
+  },
+  "version": "1.0.0",
+  "scripts": {
+    "avatars:audio": "dotenvx run -q -f .env -f ../../.env -fk ../../.env.keys -- tsx scripts/avatar-lipsync-audio.ts",
+    "avatars:transfer": "node scripts/avatar-viseme-transfer.mjs",
+    "avatars:check": "node scripts/avatar-viseme-transfer.mjs --check && node scripts/avatar-viseme-validation.mjs",
+    "start": "dotenvx run -q -f .env -f ../../.env -fk ../../.env.keys -- node dist/server.js",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "pnpm clean && tsc -p tsconfig.build.json",
+    "build:production": "pnpm build",
+    "lint": "oxlint",
+    "watch": "tsc -w",
+    "check-types": "tsc --noEmit",
+    "test": "pnpm build && dotenvx run -q -f .env -f ../../.env -fk ../../.env.keys -- vitest run",
+    "dev": "dotenvx run -q -f .env -f ../../.env -fk ../../.env.keys -- tsx watch --conditions=development src/server.ts",
+    "db:generate": "drizzle-kit generate && node scripts/finalize-schema-migration.mjs",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "user:provision": "dotenvx run -q -f .env -f ../../.env -fk ../../.env.keys -- tsx --conditions=development scripts/provision-user.ts",
+    "rehearsal:reset": "dotenvx run -q -f .env -f ../../.env -fk ../../.env.keys -- tsx --conditions=development scripts/reset-rehearsal.ts",
+    "instructor:bootstrap": "pnpm user:provision --role instructor",
+    "student:create": "pnpm user:provision --role student",
+    "setup": "pnpm db:migrate && pnpm instructor:bootstrap",
+    "format": "biome format --write .",
+    "format:check": "biome format ."
+  },
+  "dependencies": {
+    "@better-auth/drizzle-adapter": "1.7.7",
+    "@fastify/autoload": "^6.5.1",
+    "@fastify/env": "^7.0.1",
+    "@fastify/static": "^10.1.6",
+    "@fastify/swagger": "^9.9.2",
+    "@fastify/swagger-ui": "^6.1.2",
+    "@libsql/client": "^0.18.0",
+    "@livekit/protocol": "^1.52.1",
+    "@rehearsal/shared": "workspace:*",
+    "better-auth": "1.7.7",
+    "better-result": "^3.0.1",
+    "close-with-grace": "^2.5.0",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.5",
+    "fastify-plugin": "^6.0.1",
+    "fastify-type-provider-zod": "^7.0.0",
+    "http-status-codes": "^2.3.0",
+    "livekit-server-sdk": "^2.19.1",
+    "openai": "^7.32.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@types/node": "catalog:",
+    "drizzle-kit": "^0.31.11",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "oxlint": "catalog:",
+    "tsx": "^4.23.15",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

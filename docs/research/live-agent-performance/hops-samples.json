@@ -1,0 +1,1029 @@
+{
+  "startedAt": "2026-10-13T16:39:16.942Z",
+  "finishedAt": "2026-10-13T16:40:25.225Z",
+  "node": "v24.19.0",
+  "samples": [
+    {
+      "stage": "livekit-join",
+      "index": 0,
+      "trial": 0,
+      "totalMs": 368.9656450000002
+    },
+    {
+      "stage": "livekit-join",
+      "index": 1,
+      "trial": 0,
+      "totalMs": 332.76808900000015
+    },
+    {
+      "stage": "livekit-join",
+      "index": 0,
+      "trial": 1,
+      "totalMs": 226.63722199999984
+    },
+    {
+      "stage": "livekit-join",
+      "index": 1,
+      "trial": 1,
+      "totalMs": 315.4146689999998
+    },
+    {
+      "stage": "livekit-join",
+      "index": 0,
+      "trial": 2,
+      "totalMs": 180.02597999999944
+    },
+    {
+      "stage": "livekit-join",
+      "index": 1,
+      "trial": 2,
+      "totalMs": 259.4604900000004
+    },
+    {
+      "stage": "livekit-join",
+      "index": 0,
+      "trial": 3,
+      "totalMs": 180.33489199999985
+    },
+    {
+      "stage": "livekit-join",
+      "index": 1,
+      "trial": 3,
+      "totalMs": 294.3637289999997
+    },
+    {
+      "stage": "livekit-join",
+      "index": 0,
+      "trial": 4,
+      "totalMs": 150.84233099999983
+    },
+    {
+      "stage": "livekit-join",
+      "index": 1,
+      "trial": 4,
+      "totalMs": 514.7432959999996
+    },
+    {
+      "stage": "livekit-join",
+      "index": 0,
+      "trial": 5,
+      "totalMs": 158.32886000000053
+    },
+    {
+      "stage": "livekit-join",
+      "index": 1,
+      "trial": 5,
+      "totalMs": 370.3776459999999
+    },
+    {
+      "stage": "livekit-join",
+      "index": 0,
+      "trial": 6,
+      "totalMs": 174.56676200000038
+    },
+    {
+      "stage": "livekit-join",
+      "index": 1,
+      "trial": 6,
+      "totalMs": 332.9290060000003
+    },
+    {
+      "stage": "livekit-join",
+      "index": 0,
+      "trial": 7,
+      "totalMs": 213.80378199999996
+    },
+    {
+      "stage": "livekit-join",
+      "index": 1,
+      "trial": 7,
+      "totalMs": 276.6275719999994
+    },
+    {
+      "stage": "livekit-join",
+      "index": 0,
+      "trial": 8,
+      "totalMs": 147.55059699999947
+    },
+    {
+      "stage": "livekit-join",
+      "index": 1,
+      "trial": 8,
+      "totalMs": 387.04801000000043
+    },
+    {
+      "stage": "livekit-join",
+      "index": 0,
+      "trial": 9,
+      "totalMs": 111.17550200000005
+    },
+    {
+      "stage": "livekit-join",
+      "index": 1,
+      "trial": 9,
+      "totalMs": 351.5166100000006
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 0,
+      "totalMs": 67.57166599999982
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 1,
+      "totalMs": 18.381359000000884
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 2,
+      "totalMs": 18.27177699999993
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 3,
+      "totalMs": 16.356143999999404
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 4,
+      "totalMs": 29.763059999999314
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 5,
+      "totalMs": 18.138237999999546
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 6,
+      "totalMs": 19.750127999999677
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 7,
+      "totalMs": 13.835677000000942
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 8,
+      "totalMs": 21.1399190000011
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 9,
+      "totalMs": 21.67351299999973
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 10,
+      "totalMs": 27.602489999999307
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 11,
+      "totalMs": 19.674698000000717
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 12,
+      "totalMs": 22.59899199999927
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 13,
+      "totalMs": 8.559933999998975
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 14,
+      "totalMs": 19.465032000000065
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 15,
+      "totalMs": 16.64487199999894
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 16,
+      "totalMs": 13.029978000000483
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 17,
+      "totalMs": 13.99847900000168
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 18,
+      "totalMs": 6.170421999999235
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 19,
+      "totalMs": 18.154930999999124
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 20,
+      "totalMs": 20.93507099999988
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 21,
+      "totalMs": 10.856697000001077
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 22,
+      "totalMs": 26.930537999998705
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 23,
+      "totalMs": 9.668330999998943
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 24,
+      "totalMs": 4.002727999999479
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 25,
+      "totalMs": 4.591498999998294
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 26,
+      "totalMs": 6.275115000000369
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 27,
+      "totalMs": 5.2603779999990365
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 28,
+      "totalMs": 5.4833140000009735
+    },
+    {
+      "stage": "livekit-text-roundtrip",
+      "index": 29,
+      "totalMs": 7.0443580000010115
+    },
+    {
+      "stage": "deepgram-stream",
+      "index": 0,
+      "started": 14129.451527,
+      "openMs": 1077.0752810000013,
+      "lastInputSpeechMs": 2761.4715640000013,
+      "lastWireAudioMs": 5762.035740000001,
+      "rawEndOfTurnMs": 3609.993711000001,
+      "finalAfterLastSpeechFrameMs": 849.0214489999998,
+      "endAfterLastSpeechFrameMs": 849.0323439999993,
+      "sdkEndDeliveryMs": 0.5101969999996072,
+      "events": [
+        {
+          "type": 0,
+          "atMs": 1813.9805219999998
+        },
+        {
+          "type": 1,
+          "atMs": 1814.0199830000001,
+          "text": "Ol"
+        },
+        {
+          "type": 1,
+          "atMs": 2088.81308,
+          "text": "Olá,"
+        },
+        {
+          "type": 1,
+          "atMs": 2300.5456209999993,
+          "text": "Olá, podemos"
+        },
+        {
+          "type": 1,
+          "atMs": 2487.5785240000023,
+          "text": "Olá, podemos começar"
+        },
+        {
+          "type": 1,
+          "atMs": 2770.2755970000017,
+          "text": "Olá, podemos começar"
+        },
+        {
+          "type": 1,
+          "atMs": 3009.3485100000016,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 1,
+          "atMs": 3247.871207000002,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 1,
+          "atMs": 3487.5686490000026,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 2,
+          "atMs": 3610.493013000001,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 3,
+          "atMs": 3610.5039080000006
+        },
+        {
+          "type": 4,
+          "atMs": 5021.662482000002
+        },
+        {
+          "type": 4,
+          "atMs": 5763.036649
+        }
+      ]
+    },
+    {
+      "stage": "deepgram-stream",
+      "index": 1,
+      "started": 20217.727065,
+      "openMs": 595.5859689999997,
+      "lastInputSpeechMs": 2275.027997000001,
+      "lastWireAudioMs": 5275.813789,
+      "rawEndOfTurnMs": 3092.522731000001,
+      "finalAfterLastSpeechFrameMs": 817.793869000001,
+      "endAfterLastSpeechFrameMs": 817.8081160000002,
+      "sdkEndDeliveryMs": 0.3133820000002743,
+      "events": [
+        {
+          "type": 0,
+          "atMs": 1292.435501
+        },
+        {
+          "type": 1,
+          "atMs": 1292.4463959999994,
+          "text": "Ol"
+        },
+        {
+          "type": 1,
+          "atMs": 1530.664091999999,
+          "text": "Olá,"
+        },
+        {
+          "type": 1,
+          "atMs": 1770.9162920000017,
+          "text": "Olá, podemos"
+        },
+        {
+          "type": 1,
+          "atMs": 1971.9399919999996,
+          "text": "Olá, podemos começar"
+        },
+        {
+          "type": 1,
+          "atMs": 2252.855531000001,
+          "text": "Olá, podemos começar"
+        },
+        {
+          "type": 1,
+          "atMs": 2491.353084000002,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 1,
+          "atMs": 2730.942481000002,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 1,
+          "atMs": 2970.942621000002,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 2,
+          "atMs": 3092.821866000002,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 3,
+          "atMs": 3092.836113000001
+        },
+        {
+          "type": 4,
+          "atMs": 5035.660625
+        },
+        {
+          "type": 4,
+          "atMs": 5276.3643550000015
+        }
+      ]
+    },
+    {
+      "stage": "deepgram-stream",
+      "index": 2,
+      "started": 25779.226617,
+      "openMs": 708.9660440000007,
+      "lastInputSpeechMs": 2390.010954000001,
+      "lastWireAudioMs": 5388.456480000001,
+      "rawEndOfTurnMs": 3170.7914420000016,
+      "finalAfterLastSpeechFrameMs": 780.9528589999973,
+      "endAfterLastSpeechFrameMs": 780.9580969999988,
+      "sdkEndDeliveryMs": 0.17760899999848334,
+      "events": [
+        {
+          "type": 0,
+          "atMs": 1405.7404969999989
+        },
+        {
+          "type": 1,
+          "atMs": 1405.7466429999986,
+          "text": "Ol"
+        },
+        {
+          "type": 1,
+          "atMs": 1646.2277160000012,
+          "text": "Olá,"
+        },
+        {
+          "type": 1,
+          "atMs": 1884.0483590000003,
+          "text": "Olá, podemos"
+        },
+        {
+          "type": 1,
+          "atMs": 2117.7162529999987,
+          "text": "Olá, podemos começar"
+        },
+        {
+          "type": 1,
+          "atMs": 2372.771026999999,
+          "text": "Olá, podemos começar"
+        },
+        {
+          "type": 1,
+          "atMs": 2613.1936419999984,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 1,
+          "atMs": 2891.3647999999994,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 1,
+          "atMs": 3131.700112999999,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 2,
+          "atMs": 3170.9638129999985,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 3,
+          "atMs": 3170.969051
+        },
+        {
+          "type": 4,
+          "atMs": 5049.68377
+        },
+        {
+          "type": 4,
+          "atMs": 5388.952358999999
+        }
+      ]
+    },
+    {
+      "stage": "deepgram-stream",
+      "index": 3,
+      "started": 31453.099828,
+      "openMs": 572.607387,
+      "lastInputSpeechMs": 2253.4818860000014,
+      "lastWireAudioMs": 5253.089033000004,
+      "rawEndOfTurnMs": 3029.769005000002,
+      "finalAfterLastSpeechFrameMs": 776.502582000001,
+      "endAfterLastSpeechFrameMs": 776.5097059999971,
+      "sdkEndDeliveryMs": 0.22258699999656528,
+      "events": [
+        {
+          "type": 0,
+          "atMs": 1262.9544690000002
+        },
+        {
+          "type": 1,
+          "atMs": 1262.961593,
+          "text": "Ol"
+        },
+        {
+          "type": 1,
+          "atMs": 1545.3171399999992,
+          "text": "Olá,"
+        },
+        {
+          "type": 1,
+          "atMs": 1823.005968000005,
+          "text": "Olá, podemos"
+        },
+        {
+          "type": 1,
+          "atMs": 1980.0705460000027,
+          "text": "Olá, podemos começar"
+        },
+        {
+          "type": 1,
+          "atMs": 2222.1341749999992,
+          "text": "Olá, podemos começar"
+        },
+        {
+          "type": 1,
+          "atMs": 2462.8717099999994,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 1,
+          "atMs": 2710.6277610000034,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 1,
+          "atMs": 2991.519693000002,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 2,
+          "atMs": 3029.9844680000024,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 3,
+          "atMs": 3029.9915919999985
+        },
+        {
+          "type": 4,
+          "atMs": 5014.063052000005
+        },
+        {
+          "type": 4,
+          "atMs": 5253.616133000003
+        }
+      ]
+    },
+    {
+      "stage": "deepgram-stream",
+      "index": 4,
+      "started": 36983.793669,
+      "openMs": 822.7662219999984,
+      "lastInputSpeechMs": 2503.3137229999993,
+      "lastWireAudioMs": 5504.261149999998,
+      "rawEndOfTurnMs": 3353.085076000003,
+      "finalAfterLastSpeechFrameMs": 850.0371720000039,
+      "endAfterLastSpeechFrameMs": 850.045134,
+      "sdkEndDeliveryMs": 0.27378099999623373,
+      "events": [
+        {
+          "type": 0,
+          "atMs": 1583.2399420000002
+        },
+        {
+          "type": 1,
+          "atMs": 1583.2475550000017,
+          "text": "Ol"
+        },
+        {
+          "type": 1,
+          "atMs": 1818.8056589999978,
+          "text": "Olá,"
+        },
+        {
+          "type": 1,
+          "atMs": 2066.1430069999988,
+          "text": "Olá, podemos"
+        },
+        {
+          "type": 1,
+          "atMs": 2261.685559999998,
+          "text": "Olá, podemos começar"
+        },
+        {
+          "type": 1,
+          "atMs": 2547.299177000001,
+          "text": "Olá, podemos começar"
+        },
+        {
+          "type": 1,
+          "atMs": 2778.790648000002,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 1,
+          "atMs": 3027.3079799999978,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 1,
+          "atMs": 3262.7602039999983,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 2,
+          "atMs": 3353.350895000003,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 3,
+          "atMs": 3353.3588569999993
+        },
+        {
+          "type": 4,
+          "atMs": 5003.686461000005
+        },
+        {
+          "type": 4,
+          "atMs": 5505.931706000003
+        }
+      ]
+    },
+    {
+      "stage": "deepgram-stream",
+      "index": 5,
+      "started": 42803.212961,
+      "openMs": 765.5810750000019,
+      "lastInputSpeechMs": 2445.955860000002,
+      "lastWireAudioMs": 5445.411113000002,
+      "rawEndOfTurnMs": 3343.6249510000052,
+      "finalAfterLastSpeechFrameMs": 897.9296729999987,
+      "endAfterLastSpeechFrameMs": 897.9446190000017,
+      "sdkEndDeliveryMs": 0.27552799999830313,
+      "events": [
+        {
+          "type": 0,
+          "atMs": 1495.848447000004
+        },
+        {
+          "type": 1,
+          "atMs": 1495.8622759999998,
+          "text": "Ol"
+        },
+        {
+          "type": 1,
+          "atMs": 1774.3586910000013,
+          "text": "Olá,"
+        },
+        {
+          "type": 1,
+          "atMs": 2015.1791990000056,
+          "text": "Olá, podemos"
+        },
+        {
+          "type": 1,
+          "atMs": 2215.2029700000057,
+          "text": "Olá, podemos começar"
+        },
+        {
+          "type": 1,
+          "atMs": 2501.291376000001,
+          "text": "Olá, podemos começar"
+        },
+        {
+          "type": 1,
+          "atMs": 2695.900069000003,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 1,
+          "atMs": 2980.468778000002,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 1,
+          "atMs": 3238.6191710000057,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 2,
+          "atMs": 3343.8855330000006,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 3,
+          "atMs": 3343.9004790000035
+        },
+        {
+          "type": 4,
+          "atMs": 5006.568302
+        },
+        {
+          "type": 4,
+          "atMs": 5445.819900000002
+        }
+      ]
+    },
+    {
+      "stage": "deepgram-stream",
+      "index": 6,
+      "started": 48569.563688,
+      "openMs": 970.515664999999,
+      "lastInputSpeechMs": 2653.761458000001,
+      "lastWireAudioMs": 5653.735088000001,
+      "rawEndOfTurnMs": 3473.887088999996,
+      "finalAfterLastSpeechFrameMs": 820.3794379999963,
+      "endAfterLastSpeechFrameMs": 820.3880279999939,
+      "sdkEndDeliveryMs": 0.2623969999986002,
+      "events": [
+        {
+          "type": 0,
+          "atMs": 1702.3381459999946
+        },
+        {
+          "type": 1,
+          "atMs": 1702.3457589999962,
+          "text": "Ol"
+        },
+        {
+          "type": 1,
+          "atMs": 1983.1330000000016,
+          "text": "Olá,"
+        },
+        {
+          "type": 1,
+          "atMs": 2224.6712780000016,
+          "text": "Olá, podemos"
+        },
+        {
+          "type": 1,
+          "atMs": 2422.5209299999988,
+          "text": "Olá, podemos começar"
+        },
+        {
+          "type": 1,
+          "atMs": 2662.9909009999974,
+          "text": "Olá, podemos começar"
+        },
+        {
+          "type": 1,
+          "atMs": 2901.5165329999945,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 1,
+          "atMs": 3182.553949000001,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 1,
+          "atMs": 3422.8378599999996,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 2,
+          "atMs": 3474.140895999997,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 3,
+          "atMs": 3474.149485999995
+        },
+        {
+          "type": 4,
+          "atMs": 5013.172594999996
+        },
+        {
+          "type": 4,
+          "atMs": 5654.228593
+        }
+      ]
+    },
+    {
+      "stage": "deepgram-stream",
+      "index": 7,
+      "started": 54535.899646,
+      "openMs": 702.6952660000024,
+      "lastInputSpeechMs": 2382.9962349999987,
+      "lastWireAudioMs": 5382.5337750000035,
+      "rawEndOfTurnMs": 3200.0267380000005,
+      "finalAfterLastSpeechFrameMs": 817.3054020000054,
+      "endAfterLastSpeechFrameMs": 817.3139230000015,
+      "sdkEndDeliveryMs": 0.28341999999975087,
+      "events": [
+        {
+          "type": 0,
+          "atMs": 1438.1792280000009
+        },
+        {
+          "type": 1,
+          "atMs": 1438.1883080000043,
+          "text": "Ol"
+        },
+        {
+          "type": 1,
+          "atMs": 1690.550596000001,
+          "text": "Olá,"
+        },
+        {
+          "type": 1,
+          "atMs": 1957.8146340000021,
+          "text": "Olá, podemos"
+        },
+        {
+          "type": 1,
+          "atMs": 2159.6467610000036,
+          "text": "Olá, podemos começar"
+        },
+        {
+          "type": 1,
+          "atMs": 2403.6980330000006,
+          "text": "Olá, podemos começar"
+        },
+        {
+          "type": 1,
+          "atMs": 2637.9265520000044,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 1,
+          "atMs": 2920.688933000005,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 1,
+          "atMs": 3120.791836000004,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 2,
+          "atMs": 3200.301637000004,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 3,
+          "atMs": 3200.3101580000002
+        },
+        {
+          "type": 4,
+          "atMs": 5042.360097000004
+        },
+        {
+          "type": 4,
+          "atMs": 5382.804344000004
+        }
+      ]
+    },
+    {
+      "stage": "deepgram-stream",
+      "index": 8,
+      "started": 60196.364954,
+      "openMs": 780.4131960000013,
+      "lastInputSpeechMs": 2460.9760770000066,
+      "lastWireAudioMs": 5461.174680000004,
+      "rawEndOfTurnMs": 3244.015692000001,
+      "finalAfterLastSpeechFrameMs": 783.3319739999934,
+      "endAfterLastSpeechFrameMs": 783.3456630000001,
+      "sdkEndDeliveryMs": 0.30604800000583054,
+      "events": [
+        {
+          "type": 0,
+          "atMs": 1474.6428159999996
+        },
+        {
+          "type": 1,
+          "atMs": 1474.6660740000007,
+          "text": "Ol"
+        },
+        {
+          "type": 1,
+          "atMs": 1754.2970080000014,
+          "text": "Olá,"
+        },
+        {
+          "type": 1,
+          "atMs": 1954.7873959999997,
+          "text": "Olá, podemos"
+        },
+        {
+          "type": 1,
+          "atMs": 2157.517276000006,
+          "text": "Olá, podemos começar"
+        },
+        {
+          "type": 1,
+          "atMs": 2435.0449810000064,
+          "text": "Olá, podemos começar"
+        },
+        {
+          "type": 1,
+          "atMs": 2674.0010519999996,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 1,
+          "atMs": 2914.5038490000006,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 1,
+          "atMs": 3154.8907090000066,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 2,
+          "atMs": 3244.308051,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 3,
+          "atMs": 3244.3217400000067
+        },
+        {
+          "type": 4,
+          "atMs": 5021.573660000002
+        },
+        {
+          "type": 4,
+          "atMs": 5461.57781000001
+        }
+      ]
+    },
+    {
+      "stage": "deepgram-stream",
+      "index": 9,
+      "started": 65896.735335,
+      "openMs": 565.1031240000011,
+      "lastInputSpeechMs": 2244.086316999994,
+      "lastWireAudioMs": 5245.378305999999,
+      "rawEndOfTurnMs": 3060.352748999998,
+      "finalAfterLastSpeechFrameMs": 816.8744790000055,
+      "endAfterLastSpeechFrameMs": 816.8863520000014,
+      "sdkEndDeliveryMs": 0.6199199999973644,
+      "events": [
+        {
+          "type": 0,
+          "atMs": 1255.3607479999919
+        },
+        {
+          "type": 1,
+          "atMs": 1255.3665449999971,
+          "text": "Ol"
+        },
+        {
+          "type": 1,
+          "atMs": 1535.8100239999912,
+          "text": "Olá,"
+        },
+        {
+          "type": 1,
+          "atMs": 1834.518155999991,
+          "text": "Olá, podemos"
+        },
+        {
+          "type": 1,
+          "atMs": 1980.813970999996,
+          "text": "Olá, podemos começar"
+        },
+        {
+          "type": 1,
+          "atMs": 2258.956288000001,
+          "text": "Olá, podemos começar"
+        },
+        {
+          "type": 1,
+          "atMs": 2455.174636999989,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 1,
+          "atMs": 2734.779171000002,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 1,
+          "atMs": 2935.9741280000017,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 2,
+          "atMs": 3060.9607959999994,
+          "text": "Olá, podemos começar?"
+        },
+        {
+          "type": 3,
+          "atMs": 3060.972668999995
+        },
+        {
+          "type": 4,
+          "atMs": 5004.708235999991
+        },
+        {
+          "type": 4,
+          "atMs": 5245.92663799999
+        }
+      ]
+    }
+  ],
+  "failures": [],
+  "speechFixture": "avatar-lipsync-fish-pt-br.mp3 first 1.7 seconds, PCM16 16kHz, 20ms frames; trailing silence 3 seconds; last input frame includes approximately 123ms silence"
+}

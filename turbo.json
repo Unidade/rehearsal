@@ -1,0 +1,58 @@
+{
+  "$schema": "https://v2-11-7.turborepo.dev/schema.json",
+
+  // Env files are build inputs: the web bundle bakes VITE_DEBUG_AI_MODE in,
+  // so editing .env must miss the cache instead of replaying a stale bundle.
+  "globalDependencies": [".env", "Envfile"],
+  "globalEnv": ["NODE_ENV"],
+
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", ".env"],
+      // Strict env mode: a build sees only the variables declared here.
+      "env": ["VITE_DEBUG_AI_MODE"],
+      "outputs": ["dist/**"]
+    },
+
+    // Fastify serves the web SPA, so a built API is only complete beside a
+    // built web client. This is a task dependency, not a package one: the API
+    // never imports the web package, so there is no runtime cycle. `turbo
+    // prune` follows packages only, so the API image prunes both.
+    "@rehearsal/api#build": {
+      "dependsOn": ["^build", "@rehearsal/web#build"],
+      "inputs": ["$TURBO_DEFAULT$", ".env"],
+      "outputs": ["dist/**"]
+    },
+
+    "check-types": {
+      "dependsOn": ["^build", "^check-types"],
+      "inputs": ["$TURBO_DEFAULT$", ".env"]
+    },
+
+    // Every oxlint config extends tooling/oxlint-anti-slop, which no manifest
+    // depends on, so it is hashed explicitly.
+    "lint": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tooling/oxlint-anti-slop/**"]
+    },
+
+    "format:check": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/biome.json"]
+    },
+
+    "test": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", ".env"]
+    },
+
+    "dev": {
+      "dependsOn": ["^build"],
+      "persistent": true,
+      "cache": false,
+      // Each app loads its own env file at runtime, so dev servers need the
+      // ambient environment rather than strict mode's filtered one.
+      "passThroughEnv": ["*"]
+    }
+  }
+}

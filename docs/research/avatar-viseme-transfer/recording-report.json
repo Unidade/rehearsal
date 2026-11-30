@@ -1,0 +1,154 @@
+{
+  "recordings": [
+    {
+      "file": "001-formal-masculino-visemes.glb",
+      "visemes": [
+        {
+          "viseme": "viseme_PP",
+          "maximumWeight": 0.9999998745165553,
+          "maximumChangedPixels": 8313
+        },
+        {
+          "viseme": "viseme_FF",
+          "maximumWeight": 0.9560526310274813,
+          "maximumChangedPixels": 8541
+        },
+        {
+          "viseme": "viseme_TH",
+          "maximumWeight": 0.8244737524273222,
+          "maximumChangedPixels": 10393
+        },
+        {
+          "viseme": "viseme_DD",
+          "maximumWeight": 0.9121054854486175,
+          "maximumChangedPixels": 6811
+        },
+        {
+          "viseme": "viseme_kk",
+          "maximumWeight": 0.912105038661441,
+          "maximumChangedPixels": 7103
+        },
+        {
+          "viseme": "viseme_CH",
+          "maximumWeight": 0.9118425231234897,
+          "maximumChangedPixels": 7262
+        },
+        {
+          "viseme": "viseme_SS",
+          "maximumWeight": 0.9994736843690329,
+          "maximumChangedPixels": 11568
+        },
+        {
+          "viseme": "viseme_nn",
+          "maximumWeight": 0.8689477453737338,
+          "maximumChangedPixels": 7074
+        },
+        {
+          "viseme": "viseme_RR",
+          "maximumWeight": 0.9131576699233774,
+          "maximumChangedPixels": 8918
+        },
+        {
+          "viseme": "viseme_aa",
+          "maximumWeight": 0.9992115284421472,
+          "maximumChangedPixels": 15196
+        },
+        {
+          "viseme": "viseme_E",
+          "maximumWeight": 0.825525866400309,
+          "maximumChangedPixels": 15027
+        },
+        {
+          "viseme": "viseme_I",
+          "maximumWeight": 0.867368460995983,
+          "maximumChangedPixels": 13281
+        },
+        {
+          "viseme": "viseme_O",
+          "maximumWeight": 0.869474225453563,
+          "maximumChangedPixels": 15944
+        },
+        {
+          "viseme": "viseme_U",
+          "maximumWeight": 0.9573693307701162,
+          "maximumChangedPixels": 6922
+        }
+      ]
+    },
+    {
+      "file": "006-formal-feminino-visemes.glb",
+      "visemes": [
+        {
+          "viseme": "viseme_PP",
+          "maximumWeight": 0.8247369653894683,
+          "maximumChangedPixels": 5049
+        },
+        {
+          "viseme": "viseme_FF",
+          "maximumWeight": 0.8247368948875584,
+          "maximumChangedPixels": 6858
+        },
+        {
+          "viseme": "viseme_TH",
+          "maximumWeight": 0.8247367694041328,
+          "maximumChangedPixels": 9047
+        },
+        {
+          "viseme": "viseme_DD",
+          "maximumWeight": 0.9563155516627843,
+          "maximumChangedPixels": 6045
+        },
+        {
+          "viseme": "viseme_kk",
+          "maximumWeight": 0.9121050386614387,
+          "maximumChangedPixels": 6071
+        },
+        {
+          "viseme": "viseme_CH",
+          "maximumWeight": 0.8249995507693395,
+          "maximumChangedPixels": 5818
+        },
+        {
+          "viseme": "viseme_SS",
+          "maximumWeight": 0.911578973997318,
+          "maximumChangedPixels": 8805
+        },
+        {
+          "viseme": "viseme_nn",
+          "maximumWeight": 0.8692109035194464,
+          "maximumChangedPixels": 6108
+        },
+        {
+          "viseme": "viseme_RR",
+          "maximumWeight": 0.9131576699233798,
+          "maximumChangedPixels": 7383
+        },
+        {
+          "viseme": "viseme_aa",
+          "maximumWeight": 0.8676322904797912,
+          "maximumChangedPixels": 11971
+        },
+        {
+          "viseme": "viseme_E",
+          "maximumWeight": 0.8673689629296807,
+          "maximumChangedPixels": 12232
+        },
+        {
+          "viseme": "viseme_I",
+          "maximumWeight": 0.9134210787057192,
+          "maximumChangedPixels": 10930
+        },
+        {
+          "viseme": "viseme_O",
+          "maximumWeight": 0.8255268702677091,
+          "maximumChangedPixels": 12965
+        },
+        {
+          "viseme": "viseme_U",
+          "maximumWeight": 0.8257900928077836,
+          "maximumChangedPixels": 4429
+        }
+      ]
+    }
+  ]
+}

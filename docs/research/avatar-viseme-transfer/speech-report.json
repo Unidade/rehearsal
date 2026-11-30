@@ -1,0 +1,104 @@
+{
+  "renderer": {
+    "threeRevision": "186",
+    "webglVersion": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "canvasWidth": 480,
+    "canvasHeight": 480
+  },
+  "results": [
+    {
+      "file": "informal-masculino-jaqueta-colorida-visemes.glb",
+      "presence": {
+        "capabilities": {
+          "headMotion": true,
+          "eyeGaze": true,
+          "blink": false,
+          "eyebrows": false
+        },
+        "maximumHeadRadians": 0.014769405430116365,
+        "maximumEyeRadians": 0.01507566009526422,
+        "maximumChangedPixels": 18892,
+        "reset": {
+          "changedPixels": 0,
+          "maximumChannelDifference": 0
+        }
+      },
+      "beforeInterruption": {
+        "frames": 49,
+        "meanCpuMilliseconds": 0.789795918428168,
+        "maximumCpuMilliseconds": 17.299999997019768,
+        "p95CpuMilliseconds": 1,
+        "maximumTotalWeight": 0.5314664777740452,
+        "maximumWeightStep": 0.5028437209901192,
+        "currentTotalWeight": 0.22155667166647625
+      },
+      "interruption": {
+        "frames": 80,
+        "meanCpuMilliseconds": 0.5162499995902181,
+        "maximumCpuMilliseconds": 17.299999997019768,
+        "p95CpuMilliseconds": 0.7000000029802322,
+        "maximumTotalWeight": 0.5314664777740452,
+        "maximumWeightStep": 0.5028437209901192,
+        "currentTotalWeight": 0.00010578141752494013,
+        "releaseMilliseconds": 321.20000000298023
+      },
+      "playback": {
+        "frames": 711,
+        "meanCpuMilliseconds": 0.2632911394752363,
+        "maximumCpuMilliseconds": 17.299999997019768,
+        "p95CpuMilliseconds": 0.3999999910593033,
+        "maximumTotalWeight": 0.5314664777740452,
+        "maximumWeightStep": 0.5028437209901192,
+        "currentTotalWeight": 0,
+        "releaseMilliseconds": 21.700000002980232
+      }
+    },
+    {
+      "file": "formal-masculino-terno-azul-barba-visemes.glb",
+      "presence": {
+        "capabilities": {
+          "headMotion": true,
+          "eyeGaze": true,
+          "blink": false,
+          "eyebrows": false
+        },
+        "maximumHeadRadians": 0.014769405430116365,
+        "maximumEyeRadians": 0.01507566009526422,
+        "maximumChangedPixels": 16327,
+        "reset": {
+          "changedPixels": 0,
+          "maximumChannelDifference": 0
+        }
+      },
+      "beforeInterruption": {
+        "frames": 40,
+        "meanCpuMilliseconds": 0.26999999955296516,
+        "maximumCpuMilliseconds": 2.2000000029802322,
+        "p95CpuMilliseconds": 0.30000001192092896,
+        "maximumTotalWeight": 0.5313926156349682,
+        "maximumWeightStep": 0.5138074492975421,
+        "currentTotalWeight": 0.1371541547381981
+      },
+      "interruption": {
+        "frames": 69,
+        "meanCpuMilliseconds": 0.18405797062576681,
+        "maximumCpuMilliseconds": 2.2000000029802322,
+        "p95CpuMilliseconds": 0.29999999701976776,
+        "maximumTotalWeight": 0.5313926156349682,
+        "maximumWeightStep": 0.5138074492975421,
+        "currentTotalWeight": 0,
+        "releaseMilliseconds": 277.1000000089407
+      },
+      "playback": {
+        "frames": 668,
+        "meanCpuMilliseconds": 0.24326347258544254,
+        "maximumCpuMilliseconds": 6.699999988079071,
+        "p95CpuMilliseconds": 0.30000001192092896,
+        "maximumTotalWeight": 0.5313926156349682,
+        "maximumWeightStep": 0.5138074492975421,
+        "currentTotalWeight": 0,
+        "releaseMilliseconds": 39.900000005960464
+      }
+    }
+  ]
+}
