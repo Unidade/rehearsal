@@ -4,32 +4,41 @@ import {
   type RehearsalReadOnlyReason,
 } from '@rehearsal/shared'
 
-/**
- * Automatic feedback grades a single-choice answer the instant it is saved.
- * While Responses are still editable, showing it would let a Student switch
- * options until one reads "correct", leaking the answer key. The Student
- * therefore sees it only when the Room enables it and the Rehearsal has become
- * read-only (finalized, expired, or archived). Instructor feedback arrives
- * after the practice and is always visible. Evidence review always sees the
- * stored feedback.
- */
-export function isRehearsalAutomaticFeedbackVisibleToStudent(input: {
-  roomAutomaticFeedbackVisible: boolean | null | undefined
-  readOnlyReason: RehearsalReadOnlyReason
-}) {
-  return (
-    input.roomAutomaticFeedbackVisible === true && input.readOnlyReason !== null
-  )
+/** Which stored feedback the Student may see on their own Rehearsal. */
+export type RehearsalStudentFeedbackVisibility = {
+  automatic: boolean
+  instructor: boolean
 }
 
-/** Drops automatic feedback the Student may not see yet; never touches Instructor feedback. */
+/**
+ * A Rehearsal is interview practice; answering Activities is the closing step.
+ * Feedback therefore reaches the Student only once the Rehearsal is read-only
+ * (finalized, expired, or archived). Before that, automatic feedback would let
+ * a Student switch options until one reads "correct", and Instructor feedback
+ * would pull attention away from the interview while a re-save could still
+ * replace the reviewed answer. Automatic feedback additionally requires the
+ * Room to show it. Evidence review always sees the stored feedback.
+ */
+export function resolveRehearsalStudentFeedbackVisibility(input: {
+  roomAutomaticFeedbackVisible: boolean | null | undefined
+  readOnlyReason: RehearsalReadOnlyReason
+}): RehearsalStudentFeedbackVisibility {
+  const readOnly = input.readOnlyReason !== null
+  return {
+    automatic: readOnly && input.roomAutomaticFeedbackVisible === true,
+    instructor: readOnly,
+  }
+}
+
+/** Drops the feedback on one Activity Response that the Student may not see yet. */
 export function presentRehearsalActivityResponseForStudent<
   T extends { feedback: ActivityResponseFeedback | null },
->(activityResponse: T, automaticFeedbackVisible: boolean): T {
-  if (
-    automaticFeedbackVisible ||
-    activityResponse.feedback?.source !== FEEDBACK_SOURCE.AUTO
-  )
-    return activityResponse
-  return { ...activityResponse, feedback: null }
+>(activityResponse: T, visibility: RehearsalStudentFeedbackVisibility): T {
+  const feedback = activityResponse.feedback
+  if (!feedback) return activityResponse
+  const visible =
+    feedback.source === FEEDBACK_SOURCE.AUTO
+      ? visibility.automatic
+      : visibility.instructor
+  return visible ? activityResponse : { ...activityResponse, feedback: null }
 }

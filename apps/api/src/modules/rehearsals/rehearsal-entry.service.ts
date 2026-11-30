@@ -23,7 +23,7 @@ import {
 import { resolveRehearsalInteractionAccess } from './rehearsal-lifecycle.js'
 import { REHEARSAL_ROOM_LIFECYCLE_STATE } from '../rooms/room-lifecycle.js'
 import {
-  isRehearsalAutomaticFeedbackVisibleToStudent,
+  resolveRehearsalStudentFeedbackVisibility,
   presentRehearsalActivityResponseForStudent,
 } from './rehearsal-student-feedback.js'
 import {
@@ -107,11 +107,12 @@ export function enterRoom(
       .where(eq(messages.rehearsalId, rehearsal.id))
       .orderBy(asc(messages.sequence))
       .all()
-    const automaticFeedbackVisible =
-      isRehearsalAutomaticFeedbackVisibleToStudent({
+    const studentFeedbackVisibility = resolveRehearsalStudentFeedbackVisibility(
+      {
         roomAutomaticFeedbackVisible: configuration?.automaticFeedbackVisible,
         readOnlyReason,
-      })
+      },
+    )
     const responses = (
       await listActivityResponsesForRehearsal(
         transaction,
@@ -121,7 +122,7 @@ export function enterRoom(
     ).map((response) =>
       presentRehearsalActivityResponseForStudent(
         response,
-        automaticFeedbackVisible,
+        studentFeedbackVisibility,
       ),
     )
     const review = await transaction
@@ -139,14 +140,15 @@ export function enterRoom(
       messages: transcript,
       activityResponses: responses,
       readOnlyReason,
-      review: review
-        ? {
-            strengths: review.strengths,
-            improvements: review.improvements,
-            reviewedAt: review.reviewedAt.toISOString(),
-            reviewerId: review.reviewerId,
-          }
-        : null,
+      review:
+        review && studentFeedbackVisibility.instructor
+          ? {
+              strengths: review.strengths,
+              improvements: review.improvements,
+              reviewedAt: review.reviewedAt.toISOString(),
+              reviewerId: review.reviewerId,
+            }
+          : null,
       onboarding: {
         brief: {
           roomName: room.name,

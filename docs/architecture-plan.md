@@ -45,7 +45,7 @@ Validate these boundaries in a running environment:
 - Send typed messages in a running LiveKit session and confirm each reaches "Registrada" through the Agent's acknowledgement, including identical text sent twice and a send during a dropped connection.
 - Author, edit, and publish a Room in a browser through the draft editor, including Activity reordering, a validation failure that keeps the draft, and AI generation while fields are being edited or the voice changes.
 - Mount the authoring preview beside a practice scene in a real browser: change and break preview assets, unmount either scene, and confirm the other keeps its configuration, readiness, and speech.
-- Review a Rehearsal while its Student has the workspace open in a browser. Confirm the per-response feedback and the "Parecer do instrutor" card appear without a reload, that automatic feedback stays hidden until the Rehearsal is read-only, and that the dashboard's "feedback disponível" link lands on the card.
+- Review a completed Rehearsal while its Student has the workspace open in a browser, and confirm the per-response feedback and the "Parecer do instrutor" card appear without a reload. Review one still in progress and confirm the Student sees nothing until it is read-only, and that the dashboard's "feedback disponível" link then lands on the card.
 - Exercise Sheet interactions on mobile browsers with screen readers, software keyboards, text zoom, reduced motion, detent gestures, and rotation.
 - Exercise durable acquisition with independent API processes against a file database before claiming multi-process concurrency validation.
 

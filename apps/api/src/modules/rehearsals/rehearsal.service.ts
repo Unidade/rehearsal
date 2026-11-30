@@ -31,7 +31,7 @@ import {
 } from './rehearsal-lifecycle.repository.js'
 import type { RehearsalInitialInteractionMode } from './rehearsal-lifecycle.js'
 import {
-  isRehearsalAutomaticFeedbackVisibleToStudent,
+  resolveRehearsalStudentFeedbackVisibility,
   presentRehearsalActivityResponseForStudent,
 } from './rehearsal-student-feedback.js'
 import {
@@ -132,15 +132,16 @@ export async function listActivityResponses(
       rehearsal.roomId,
       rehearsal.id,
     )
-  const automaticFeedbackVisible = isRehearsalAutomaticFeedbackVisibleToStudent(
-    {
-      roomAutomaticFeedbackVisible: configuration?.automaticFeedbackVisible,
-      readOnlyReason: getRehearsalLifecycleRecordReadOnlyReason(record),
-    },
-  )
+  const studentFeedbackVisibility = resolveRehearsalStudentFeedbackVisibility({
+    roomAutomaticFeedbackVisible: configuration?.automaticFeedbackVisible,
+    readOnlyReason: getRehearsalLifecycleRecordReadOnlyReason(record),
+  })
   return Result.ok(
     rows.map((row) =>
-      presentRehearsalActivityResponseForStudent(row, automaticFeedbackVisible),
+      presentRehearsalActivityResponseForStudent(
+        row,
+        studentFeedbackVisibility,
+      ),
     ),
   )
 }
@@ -211,7 +212,7 @@ export async function savePersistedRehearsalActivityResponse(
     return Result.ok(
       presentRehearsalActivityResponseForStudent(
         saved.value,
-        isRehearsalAutomaticFeedbackVisibleToStudent({
+        resolveRehearsalStudentFeedbackVisibility({
           roomAutomaticFeedbackVisible: configuration?.automaticFeedbackVisible,
           readOnlyReason: getRehearsalLifecycleRecordReadOnlyReason(record),
         }),

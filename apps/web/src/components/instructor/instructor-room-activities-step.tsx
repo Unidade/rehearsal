@@ -98,7 +98,7 @@ export function InstructorRoomActivitiesStep() {
 					<span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
 						{automaticFeedbackVisible
 							? "Depois de finalizar a rehearsal, o aluno vê se acertou cada atividade de escolha única e a mensagem que você escreveu. Antes disso, a correção fica oculta para não revelar o gabarito."
-							: "O aluno nunca vê a correção automática; ela aparece somente na sua revisão das evidências. Suas avaliações das respostas em texto continuam visíveis para ele."}
+							: "O aluno nunca vê a correção automática; ela aparece somente na sua revisão das evidências. Suas avaliações das respostas em texto e o parecer geral aparecem para ele depois que a rehearsal termina."}
 					</span>
 				</span>
 			</label>

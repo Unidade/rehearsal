@@ -16,7 +16,7 @@ import {
 } from '../../src/modules/rehearsals/rehearsal-live-events'
 import { recordRehearsalReview } from '../../src/modules/rehearsals/rehearsal-review.service'
 import { listStudentRehearsals } from '../../src/modules/students/student-workspace.service'
-import { isRehearsalAutomaticFeedbackVisibleToStudent } from '../../src/modules/rehearsals/rehearsal-student-feedback'
+import { resolveRehearsalStudentFeedbackVisibility } from '../../src/modules/rehearsals/rehearsal-student-feedback'
 import {
   finalizeRehearsal,
   listActivityResponses,
@@ -131,21 +131,27 @@ function findStudentFeedback(
     ?.feedback
 }
 
-test('automatic feedback is visible only for a read-only Rehearsal in a Room that shows it', () => {
-  for (const [roomAutomaticFeedbackVisible, readOnlyReason, visible] of [
-    [true, null, false],
-    [true, 'completed', true],
-    [true, 'expired', true],
-    [true, 'archived', true],
-    [false, 'completed', false],
-    [null, 'completed', false],
+test('feedback reaches the Student only once the Rehearsal is read-only', () => {
+  for (const [
+    roomAutomaticFeedbackVisible,
+    readOnlyReason,
+    automatic,
+    instructor,
+  ] of [
+    [true, null, false, false],
+    [false, null, false, false],
+    [true, 'completed', true, true],
+    [true, 'expired', true, true],
+    [true, 'archived', true, true],
+    [false, 'completed', false, true],
+    [null, 'completed', false, true],
   ] as const)
-    assert.equal(
-      isRehearsalAutomaticFeedbackVisibleToStudent({
+    assert.deepEqual(
+      resolveRehearsalStudentFeedbackVisibility({
         roomAutomaticFeedbackVisible,
         readOnlyReason,
       }),
-      visible,
+      { automatic, instructor },
     )
 })
 
@@ -216,7 +222,7 @@ test('a Room that hides automatic feedback hides it after finalization too', asy
   )
 })
 
-test('Instructor feedback reaches the Student and invalidates the open workspace', async () => {
+test('Instructor feedback invalidates the open workspace and reaches the Student once the Rehearsal is read-only', async () => {
   const { app, instructorId, studentId, roomId, rehearsalId, freeText } =
     await createStudentFeedbackFixture(false)
   const readInvalidation = async (cursor: string) =>
@@ -245,13 +251,6 @@ test('Instructor feedback reaches the Student and invalidates the open workspace
       instructorId,
     ),
   )
-  const [summaryAfterActivityReview] = await listStudentRehearsals(
-    app,
-    studentId,
-  )
-  assert.equal(summaryAfterActivityReview?.reviewedAt, null)
-  assert.ok(summaryAfterActivityReview?.activityResponsesReviewedAt)
-
   const afterActivityReview = await readInvalidation(cursor)
   assert.deepEqual(afterActivityReview.reasons, ['rehearsal_feedback_changed'])
   assert.equal(afterActivityReview.cursor.rehearsalFeedbackVersion, 1)
@@ -271,21 +270,41 @@ test('Instructor feedback reaches the Student and invalidates the open workspace
   assert.deepEqual(afterRehearsalReview.reasons, ['rehearsal_feedback_changed'])
   assert.equal(afterRehearsalReview.cursor.rehearsalFeedbackVersion, 2)
 
-  // Instructor feedback is visible while the Rehearsal is still open.
-  const entry = expectDomainResultValue(
+  // While the Student is still practicing, nothing reveals the feedback.
+  const openEntry = expectDomainResultValue(
     await enterRoom(app, studentId, rehearsalId),
   )
-  expect(entry.review).toMatchObject({
+  assert.equal(openEntry.review, null)
+  assert.equal(
+    findStudentFeedback(openEntry.activityResponses, freeText.activityId),
+    null,
+  )
+  const [openSummary] = await listStudentRehearsals(app, studentId)
+  assert.equal(openSummary?.reviewedAt, null)
+  assert.equal(openSummary?.activityResponsesReviewedAt, null)
+
+  expectDomainResultValue(
+    await finalizeRehearsal(app, rehearsalId, studentId, {
+      confirmConversationEnd: true,
+    }),
+  )
+  const completedEntry = expectDomainResultValue(
+    await enterRoom(app, studentId, rehearsalId),
+  )
+  expect(completedEntry.review).toMatchObject({
     strengths: 'Clear questions.',
     improvements: 'Probe exceptions.',
   })
   expect(
-    findStudentFeedback(entry.activityResponses, freeText.activityId),
+    findStudentFeedback(completedEntry.activityResponses, freeText.activityId),
   ).toMatchObject({
     source: FEEDBACK_SOURCE.INSTRUCTOR,
     judgment: SUBMISSION_JUDGMENT.PARTIAL,
     message: 'Add exceptions.',
   })
+  const [completedSummary] = await listStudentRehearsals(app, studentId)
+  assert.ok(completedSummary?.reviewedAt)
+  assert.ok(completedSummary?.activityResponsesReviewedAt)
 })
 
 test('a two-part cursor from an older browser keeps its lifecycle versions', () => {

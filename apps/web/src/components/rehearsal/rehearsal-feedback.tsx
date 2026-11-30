@@ -89,9 +89,9 @@ export function RehearsalActivityResponseFeedback({
 
 /**
  * The Instructor's overall review of the Rehearsal. Strengths and improvements
- * are each optional, but a review always has at least one. It opens expanded
- * and can be collapsed, since a review can arrive while the Student is still
- * practicing and the card sits above the conversation.
+ * are each optional, but a review always has at least one. The API sends it
+ * only for a read-only Rehearsal. It opens expanded and can be collapsed to
+ * give the transcript the full height.
  */
 export function RehearsalInstructorReviewCard({
 	review,
@@ -114,7 +114,7 @@ export function RehearsalInstructorReviewCard({
 			id={REHEARSAL_INSTRUCTOR_REVIEW_ANCHOR_ID}
 			tabIndex={-1}
 			aria-labelledby={`${REHEARSAL_INSTRUCTOR_REVIEW_ANCHOR_ID}-title`}
-			// Arrives live after an Instructor review: a short fade-and-settle
+			// May arrive live while the Student rereads a finished Rehearsal: a short fade-and-settle
 			// bridges the stage moving down. Reduced motion keeps only the fade.
 			className="max-h-[40vh] shrink-0 overflow-y-auto border-b border-border bg-card px-5 py-3 outline-none transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] starting:-translate-y-1 starting:opacity-0 motion-reduce:starting:translate-y-0"
 		>

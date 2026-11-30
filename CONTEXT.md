@@ -105,7 +105,7 @@ The verdict and authored message the server records when a Student saves a singl
 _Avoid_: Grade, score, answer key
 
 **Instructor review**:
-The Instructor's qualitative feedback on a Rehearsal: a `correct`, `partial`, or `incorrect` rating with an optional comment on each free-text Activity Response, and an overall review of strengths and improvements. The Student sees it whenever it exists, and recording it refreshes the Student's open workspace.
+The Instructor's qualitative feedback on a Rehearsal: a `correct`, `partial`, or `incorrect` rating with an optional comment on each free-text Activity Response, and an overall review of strengths and improvements. The Student sees it once the Rehearsal is read-only, and recording it refreshes the Student's open workspace.
 _Avoid_: Grade, score, evaluation
 
 **Attested Evidence**:

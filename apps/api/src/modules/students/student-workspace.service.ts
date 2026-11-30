@@ -124,17 +124,24 @@ export async function listStudentRehearsals(
           .get(),
       ])
 
+      const status = resolveStudentRehearsalStatus(rehearsal.lifecycleState)
+      const feedbackVisible = status !== STUDENT_REHEARSAL_STATUS.IN_PROGRESS
       return {
         rehearsalId: rehearsal.id,
         roomId: room.id,
         roomName: room.name,
-        status: resolveStudentRehearsalStatus(rehearsal.lifecycleState),
+        status,
         startedAt: rehearsal.startedAt?.toISOString() ?? null,
         completedAt: rehearsal.completedAt?.toISOString() ?? null,
         dueAt: room.dueAt?.toISOString() ?? null,
-        reviewedAt: review?.reviewedAt.toISOString() ?? null,
-        activityResponsesReviewedAt:
-          activityResponseReview?.assessedAt?.toISOString() ?? null,
+        // Feedback reaches the Student only once the Rehearsal is read-only, so
+        // the dashboard never announces feedback the workspace would hide.
+        reviewedAt: feedbackVisible
+          ? (review?.reviewedAt.toISOString() ?? null)
+          : null,
+        activityResponsesReviewedAt: feedbackVisible
+          ? (activityResponseReview?.assessedAt?.toISOString() ?? null)
+          : null,
         messageCount: messageRow?.value ?? 0,
         activityCount: activityRow?.value ?? 0,
         activityResponseCount: activityResponseRow?.value ?? 0,

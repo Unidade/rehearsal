@@ -44,7 +44,7 @@ Conversing --------------------> Completed
 - Saving creates or updates an editable server-persisted Activity Response and never changes lifecycle state.
 - Responses are editable during Conversing and Completing; finalization, expiry and archival lock them. Saves and reviews require the current response revision.
 - Single-choice Activities are graded automatically from the authored correct option. Free-text responses are reviewed by the Instructor as `correct`, `partial`, or `incorrect`, with optional feedback; there are no numeric scores.
-- The Student sees automatic feedback only when the Room shows it and the Rehearsal is read-only, so switching options can never reveal the correct one. Instructor feedback, per response and overall, is visible whenever it exists.
+- The Student sees feedback only once the Rehearsal is read-only, so practice stays on the interview and switching options can never reveal the correct one. Instructor feedback, per response and overall, then appears; automatic feedback appears only when the Room shows it. The Instructor may review earlier, and the Student's dashboard and workspace stay silent until then.
 - Offline queues and offline finalization are out of scope.
 
 ## Server authority

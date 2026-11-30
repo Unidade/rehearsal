@@ -78,8 +78,8 @@ export type RehearsalActivityWorkspaceEntry = {
 	saveAvailable: boolean;
 	/**
 	 * Feedback on the persisted Response, as far as the API lets the Student
-	 * see it: automatic feedback only once the Rehearsal is read-only and the
-	 * Room shows it, Instructor feedback whenever it exists.
+	 * see it: nothing until the Rehearsal is read-only, then Instructor
+	 * feedback, plus automatic feedback when the Room shows it.
 	 */
 	feedback: ActivityResponse["feedback"];
 };
