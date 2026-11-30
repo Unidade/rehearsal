@@ -1,10 +1,7 @@
 import { Result } from 'better-result'
 import { eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
-import type {
-  ActivityAnswer,
-  ActivityResponseFeedback,
-} from '@rehearsal/shared'
+import type { ActivityAnswer } from '@rehearsal/shared'
 import {
   runDatabaseResultTransaction,
   runDatabaseWriteTransaction,
@@ -26,12 +23,17 @@ import {
 import {
   buildRehearsalClockSnapshot,
   currentRehearsalLifecycleInstant,
+  getRehearsalLifecycleRecordReadOnlyReason,
   loadSynchronizedRehearsalLifecycleRecord,
   startPersistedRehearsal,
   type RehearsalLifecycleLoadError,
   type RehearsalLifecycleRecord,
 } from './rehearsal-lifecycle.repository.js'
 import type { RehearsalInitialInteractionMode } from './rehearsal-lifecycle.js'
+import {
+  isRehearsalAutomaticFeedbackVisibleToStudent,
+  presentRehearsalActivityResponseForStudent,
+} from './rehearsal-student-feedback.js'
 import {
   RehearsalActivityNotFoundInRoomError,
   RehearsalNotEnteredError,
@@ -110,17 +112,6 @@ export function getOpenRehearsal(
   )
 }
 
-// automaticFeedbackVisible controls whether the Student sees automatic feedback during the
-// rehearsal; instructor-authored feedback is always visible. Evidence review always
-// sees the stored feedback either way.
-function hideAutoFeedback<
-  T extends { feedback: ActivityResponseFeedback | null },
->(activityResponse: T, automaticFeedbackVisible: boolean): T {
-  if (automaticFeedbackVisible || activityResponse.feedback?.source !== 'auto')
-    return activityResponse
-  return { ...activityResponse, feedback: null }
-}
-
 export async function listActivityResponses(
   fastify: FastifyInstance,
   rehearsalId: string,
@@ -128,7 +119,8 @@ export async function listActivityResponses(
 ) {
   const recordResult = await getRehearsal(fastify, rehearsalId, studentId)
   if (recordResult.isErr()) return recordResult
-  const { rehearsal } = recordResult.value
+  const record = recordResult.value
+  const { rehearsal } = record
   const configuration = await fastify.db
     .select()
     .from(roomExperienceConfigurations)
@@ -140,9 +132,15 @@ export async function listActivityResponses(
       rehearsal.roomId,
       rehearsal.id,
     )
+  const automaticFeedbackVisible = isRehearsalAutomaticFeedbackVisibleToStudent(
+    {
+      roomAutomaticFeedbackVisible: configuration?.automaticFeedbackVisible,
+      readOnlyReason: getRehearsalLifecycleRecordReadOnlyReason(record),
+    },
+  )
   return Result.ok(
     rows.map((row) =>
-      hideAutoFeedback(row, configuration?.automaticFeedbackVisible === true),
+      presentRehearsalActivityResponseForStudent(row, automaticFeedbackVisible),
     ),
   )
 }
@@ -211,9 +209,12 @@ export async function savePersistedRehearsalActivityResponse(
     )
     if (saved.isErr()) return saved
     return Result.ok(
-      hideAutoFeedback(
+      presentRehearsalActivityResponseForStudent(
         saved.value,
-        configuration?.automaticFeedbackVisible === true,
+        isRehearsalAutomaticFeedbackVisibleToStudent({
+          roomAutomaticFeedbackVisible: configuration?.automaticFeedbackVisible,
+          readOnlyReason: getRehearsalLifecycleRecordReadOnlyReason(record),
+        }),
       ),
     )
   })

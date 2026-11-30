@@ -13,6 +13,7 @@ import {
 	RehearsalStatusBadge,
 	rehearsalStatusHint,
 } from "@/components/student/rehearsal-status";
+import { REHEARSAL_INSTRUCTOR_REVIEW_ANCHOR_ID } from "@/components/rehearsal/rehearsal-feedback";
 import { buttonVariants } from "@/components/ui/button";
 import { formatDueDateForViewer } from "@/lib/room-due-date";
 import { cn } from "@/lib/utils";
@@ -198,7 +199,19 @@ function RehearsalCard({ rehearsal }: { rehearsal: StudentRehearsalSummary }) {
 					{rehearsal.startedAt
 						? `Iniciada em ${formatDateTime(rehearsal.startedAt)}`
 						: "Ainda não iniciada"}
-					{rehearsal.reviewedAt ? " · feedback disponível" : ""}
+					{rehearsal.reviewedAt ? (
+						<>
+							{" · "}
+							<Link
+								to="/student/rehearsal/$rehearsalId"
+								params={{ rehearsalId: rehearsal.rehearsalId }}
+								hash={REHEARSAL_INSTRUCTOR_REVIEW_ANCHOR_ID}
+								className="font-medium text-foreground underline underline-offset-2"
+							>
+								feedback disponível
+							</Link>
+						</>
+					) : null}
 				</span>
 				<Link
 					to="/student/rehearsal/$rehearsalId"

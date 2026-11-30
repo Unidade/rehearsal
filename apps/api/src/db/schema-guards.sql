@@ -417,6 +417,13 @@ BEGIN
   SELECT RAISE(ABORT, 'REGISTRO_IMUTAVEL');
 END;
 
+CREATE TRIGGER tr_eventos_feedback_ensaio_imutabilidade
+BEFORE UPDATE ON eventos_feedback_ensaio
+WHEN 1
+BEGIN
+  SELECT RAISE(ABORT, 'REGISTRO_IMUTAVEL');
+END;
+
 CREATE TRIGGER tr_prorrogacoes_prazo_sala_imutabilidade
 BEFORE UPDATE ON prorrogacoes_prazo_sala
 WHEN 1
@@ -454,6 +461,13 @@ END;
 
 CREATE TRIGGER tr_eventos_ciclo_vida_ensaio_exclusao_agregado
 BEFORE DELETE ON eventos_ciclo_vida_ensaio
+WHEN EXISTS (SELECT 1 FROM ensaios p WHERE p.id_ensaio = OLD.id_ensaio)
+BEGIN
+  SELECT RAISE(ABORT, 'EVIDENCIA_EXCLUSAO_ISOLADA_RECUSADA');
+END;
+
+CREATE TRIGGER tr_eventos_feedback_ensaio_exclusao_agregado
+BEFORE DELETE ON eventos_feedback_ensaio
 WHEN EXISTS (SELECT 1 FROM ensaios p WHERE p.id_ensaio = OLD.id_ensaio)
 BEGIN
   SELECT RAISE(ABORT, 'EVIDENCIA_EXCLUSAO_ISOLADA_RECUSADA');

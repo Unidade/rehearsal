@@ -42,6 +42,7 @@ Propriedades TypeScript e contratos HTTP seguem o vocabulário da aplicação. C
 | `falhas_tentativa_voz` | Falha terminal, etapa, código, correlação e instante; PK/FK da tentativa. |
 | `mensagens_ensaio` | Sequência, emissor, modalidade, origem, procedência e identidade de retry. |
 | `eventos_ciclo_vida_sala`, `eventos_ciclo_vida_ensaio` | Eventos ordenados por versão do agregado; eventos da Sala registram o autor. |
+| `eventos_feedback_ensaio` | Revisões do Instrutor (geral ou de uma resposta) ordenadas por versão de feedback do Ensaio; só invalidam a página do Estudante. |
 | `prorrogacoes_prazo_sala` | Prazos anterior/novo e referência ao evento da Sala que fornece autor e instante. |
 
 ## Relações
@@ -78,6 +79,7 @@ erDiagram
     VERSOES_FUNDO_CENA ||--o{ CONFIGURACOES_EXPERIENCIA_SALA : selecionada
     SALAS ||--o{ EVENTOS_CICLO_VIDA_SALA : registra
     ENSAIOS ||--o{ EVENTOS_CICLO_VIDA_ENSAIO : registra
+    ENSAIOS ||--o{ EVENTOS_FEEDBACK_ENSAIO : registra
     EVENTOS_CICLO_VIDA_SALA ||--o| PRORROGACOES_PRAZO_SALA : detalha
 ```
 

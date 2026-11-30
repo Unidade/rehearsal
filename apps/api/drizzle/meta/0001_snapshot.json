@@ -1,0 +1,3551 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "65b6c865-cb40-4026-9a69-6fff24e5130c",
+  "prevId": "5091b4fb-db08-4b06-b884-03c25fda0e06",
+  "tables": {
+    "contas_autenticacao": {
+      "name": "contas_autenticacao",
+      "columns": {
+        "id_conta_autenticacao": {
+          "name": "id_conta_autenticacao",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_usuario": {
+          "name": "id_usuario",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "identificador_conta_provedor": {
+          "name": "identificador_conta_provedor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "codigo_provedor": {
+          "name": "codigo_provedor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "token_acesso": {
+          "name": "token_acesso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "token_renovacao": {
+          "name": "token_renovacao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "token_identidade": {
+          "name": "token_identidade",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "token_acesso_expira_em": {
+          "name": "token_acesso_expira_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "token_renovacao_expira_em": {
+          "name": "token_renovacao_expira_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "escopo": {
+          "name": "escopo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "hash_senha": {
+          "name": "hash_senha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ix_contas_autenticacao_usuario": {
+          "name": "ix_contas_autenticacao_usuario",
+          "columns": [
+            "id_usuario"
+          ],
+          "isUnique": false
+        },
+        "uq_contas_autenticacao_credencial_usuario": {
+          "name": "uq_contas_autenticacao_credencial_usuario",
+          "columns": [
+            "id_usuario"
+          ],
+          "isUnique": true,
+          "where": "codigo_provedor = 'credential'"
+        },
+        "uq_contas_autenticacao_codigo_provedor_identificador_conta_provedor": {
+          "name": "uq_contas_autenticacao_codigo_provedor_identificador_conta_provedor",
+          "columns": [
+            "codigo_provedor",
+            "identificador_conta_provedor"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "contas_autenticacao_id_usuario_usuarios_id_usuario_fk": {
+          "name": "contas_autenticacao_id_usuario_usuarios_id_usuario_fk",
+          "tableFrom": "contas_autenticacao",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "id_usuario"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_contas_autenticacao_token_acesso_expira_em_1": {
+          "name": "ck_contas_autenticacao_token_acesso_expira_em_1",
+          "value": "token_acesso_expira_em IS NULL OR typeof(token_acesso_expira_em) = 'integer'"
+        },
+        "ck_contas_autenticacao_token_renovacao_expira_em_2": {
+          "name": "ck_contas_autenticacao_token_renovacao_expira_em_2",
+          "value": "token_renovacao_expira_em IS NULL OR typeof(token_renovacao_expira_em) = 'integer'"
+        },
+        "ck_contas_autenticacao_criado_em_3": {
+          "name": "ck_contas_autenticacao_criado_em_3",
+          "value": "criado_em IS NULL OR typeof(criado_em) = 'integer'"
+        },
+        "ck_contas_autenticacao_atualizado_em_4": {
+          "name": "ck_contas_autenticacao_atualizado_em_4",
+          "value": "atualizado_em IS NULL OR typeof(atualizado_em) = 'integer'"
+        },
+        "ck_contas_autenticacao_atualizado_em_5": {
+          "name": "ck_contas_autenticacao_atualizado_em_5",
+          "value": "atualizado_em >= criado_em"
+        }
+      }
+    },
+    "sessoes_autenticacao": {
+      "name": "sessoes_autenticacao",
+      "columns": {
+        "id_sessao_autenticacao": {
+          "name": "id_sessao_autenticacao",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_usuario": {
+          "name": "id_usuario",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expira_em": {
+          "name": "expira_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "endereco_ip": {
+          "name": "endereco_ip",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "agente_usuario": {
+          "name": "agente_usuario",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "uq_sessoes_autenticacao_token": {
+          "name": "uq_sessoes_autenticacao_token",
+          "columns": [
+            "token"
+          ],
+          "isUnique": true
+        },
+        "ix_sessoes_autenticacao_usuario": {
+          "name": "ix_sessoes_autenticacao_usuario",
+          "columns": [
+            "id_usuario"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "sessoes_autenticacao_id_usuario_usuarios_id_usuario_fk": {
+          "name": "sessoes_autenticacao_id_usuario_usuarios_id_usuario_fk",
+          "tableFrom": "sessoes_autenticacao",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "id_usuario"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_sessoes_autenticacao_expira_em_1": {
+          "name": "ck_sessoes_autenticacao_expira_em_1",
+          "value": "expira_em IS NULL OR typeof(expira_em) = 'integer'"
+        },
+        "ck_sessoes_autenticacao_criado_em_2": {
+          "name": "ck_sessoes_autenticacao_criado_em_2",
+          "value": "criado_em IS NULL OR typeof(criado_em) = 'integer'"
+        },
+        "ck_sessoes_autenticacao_atualizado_em_3": {
+          "name": "ck_sessoes_autenticacao_atualizado_em_3",
+          "value": "atualizado_em IS NULL OR typeof(atualizado_em) = 'integer'"
+        },
+        "ck_sessoes_autenticacao_atualizado_em_4": {
+          "name": "ck_sessoes_autenticacao_atualizado_em_4",
+          "value": "atualizado_em >= criado_em"
+        },
+        "ck_sessoes_autenticacao_registro_5": {
+          "name": "ck_sessoes_autenticacao_registro_5",
+          "value": "expira_em > criado_em"
+        }
+      }
+    },
+    "usuarios": {
+      "name": "usuarios",
+      "columns": {
+        "id_usuario": {
+          "name": "id_usuario",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "email_verificado": {
+          "name": "email_verificado",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "url_imagem": {
+          "name": "url_imagem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "papel_usuario": {
+          "name": "papel_usuario",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'student'"
+        },
+        "localidade_interface": {
+          "name": "localidade_interface",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'pt-BR'"
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        }
+      },
+      "indexes": {
+        "uq_usuarios_email": {
+          "name": "uq_usuarios_email",
+          "columns": [
+            "email"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_usuarios_nome_1": {
+          "name": "ck_usuarios_nome_1",
+          "value": "trim(nome) <> ''"
+        },
+        "ck_usuarios_email_2": {
+          "name": "ck_usuarios_email_2",
+          "value": "trim(email) <> ''"
+        },
+        "ck_usuarios_email_verificado_3": {
+          "name": "ck_usuarios_email_verificado_3",
+          "value": "email_verificado IS NULL OR typeof(email_verificado) = 'integer'"
+        },
+        "ck_usuarios_email_verificado_4": {
+          "name": "ck_usuarios_email_verificado_4",
+          "value": "email_verificado IN (0, 1)"
+        },
+        "ck_usuarios_papel_usuario_5": {
+          "name": "ck_usuarios_papel_usuario_5",
+          "value": "papel_usuario IN ('student', 'instructor')"
+        },
+        "ck_usuarios_localidade_interface_6": {
+          "name": "ck_usuarios_localidade_interface_6",
+          "value": "localidade_interface IN ('en', 'pt-BR')"
+        },
+        "ck_usuarios_criado_em_7": {
+          "name": "ck_usuarios_criado_em_7",
+          "value": "criado_em IS NULL OR typeof(criado_em) = 'integer'"
+        },
+        "ck_usuarios_atualizado_em_8": {
+          "name": "ck_usuarios_atualizado_em_8",
+          "value": "atualizado_em IS NULL OR typeof(atualizado_em) = 'integer'"
+        },
+        "ck_usuarios_atualizado_em_9": {
+          "name": "ck_usuarios_atualizado_em_9",
+          "value": "atualizado_em >= criado_em"
+        }
+      }
+    },
+    "verificacoes_autenticacao": {
+      "name": "verificacoes_autenticacao",
+      "columns": {
+        "id_verificacao_autenticacao": {
+          "name": "id_verificacao_autenticacao",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "identificador": {
+          "name": "identificador",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "valor": {
+          "name": "valor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expira_em": {
+          "name": "expira_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ix_verificacoes_autenticacao_identificador": {
+          "name": "ix_verificacoes_autenticacao_identificador",
+          "columns": [
+            "identificador"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_verificacoes_autenticacao_expira_em_1": {
+          "name": "ck_verificacoes_autenticacao_expira_em_1",
+          "value": "expira_em IS NULL OR typeof(expira_em) = 'integer'"
+        },
+        "ck_verificacoes_autenticacao_criado_em_2": {
+          "name": "ck_verificacoes_autenticacao_criado_em_2",
+          "value": "criado_em IS NULL OR typeof(criado_em) = 'integer'"
+        },
+        "ck_verificacoes_autenticacao_atualizado_em_3": {
+          "name": "ck_verificacoes_autenticacao_atualizado_em_3",
+          "value": "atualizado_em IS NULL OR typeof(atualizado_em) = 'integer'"
+        },
+        "ck_verificacoes_autenticacao_atualizado_em_4": {
+          "name": "ck_verificacoes_autenticacao_atualizado_em_4",
+          "value": "atualizado_em >= criado_em"
+        }
+      }
+    },
+    "versoes_avatar": {
+      "name": "versoes_avatar",
+      "columns": {
+        "id_versao_avatar": {
+          "name": "id_versao_avatar",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_avatar": {
+          "name": "id_avatar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "numero_versao": {
+          "name": "numero_versao",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_arquivo_midia": {
+          "name": "id_arquivo_midia",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "genero_apresentacao": {
+          "name": "genero_apresentacao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "provedor_origem": {
+          "name": "provedor_origem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "identificador_origem": {
+          "name": "identificador_origem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "url_origem": {
+          "name": "url_origem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "atribuicao_autoria": {
+          "name": "atribuicao_autoria",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "licenca_uso": {
+          "name": "licenca_uso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "procedencia_importacao_json": {
+          "name": "procedencia_importacao_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "validacao_visemas_json": {
+          "name": "validacao_visemas_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        }
+      },
+      "indexes": {
+        "ix_versoes_avatar_arquivo": {
+          "name": "ix_versoes_avatar_arquivo",
+          "columns": [
+            "id_arquivo_midia"
+          ],
+          "isUnique": false
+        },
+        "uq_versoes_avatar_id_avatar_numero_versao": {
+          "name": "uq_versoes_avatar_id_avatar_numero_versao",
+          "columns": [
+            "id_avatar",
+            "numero_versao"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "versoes_avatar_id_avatar_avatares_id_avatar_fk": {
+          "name": "versoes_avatar_id_avatar_avatares_id_avatar_fk",
+          "tableFrom": "versoes_avatar",
+          "tableTo": "avatares",
+          "columnsFrom": [
+            "id_avatar"
+          ],
+          "columnsTo": [
+            "id_avatar"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "versoes_avatar_id_arquivo_midia_arquivos_midia_id_arquivo_midia_fk": {
+          "name": "versoes_avatar_id_arquivo_midia_arquivos_midia_id_arquivo_midia_fk",
+          "tableFrom": "versoes_avatar",
+          "tableTo": "arquivos_midia",
+          "columnsFrom": [
+            "id_arquivo_midia"
+          ],
+          "columnsTo": [
+            "id_arquivo_midia"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_versoes_avatar_numero_versao_1": {
+          "name": "ck_versoes_avatar_numero_versao_1",
+          "value": "numero_versao IS NULL OR typeof(numero_versao) = 'integer'"
+        },
+        "ck_versoes_avatar_numero_versao_2": {
+          "name": "ck_versoes_avatar_numero_versao_2",
+          "value": "numero_versao > 0"
+        },
+        "ck_versoes_avatar_genero_apresentacao_3": {
+          "name": "ck_versoes_avatar_genero_apresentacao_3",
+          "value": "genero_apresentacao IN ('male', 'female', 'neutral')"
+        },
+        "ck_versoes_avatar_procedencia_importacao_json_4": {
+          "name": "ck_versoes_avatar_procedencia_importacao_json_4",
+          "value": "procedencia_importacao_json IS NULL OR json_valid(procedencia_importacao_json)"
+        },
+        "ck_versoes_avatar_validacao_visemas_json_5": {
+          "name": "ck_versoes_avatar_validacao_visemas_json_5",
+          "value": "json_valid(validacao_visemas_json)"
+        },
+        "ck_versoes_avatar_criado_em_6": {
+          "name": "ck_versoes_avatar_criado_em_6",
+          "value": "criado_em IS NULL OR typeof(criado_em) = 'integer'"
+        }
+      }
+    },
+    "avatares": {
+      "name": "avatares",
+      "columns": {
+        "id_avatar": {
+          "name": "id_avatar",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "descricao": {
+          "name": "descricao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "habilitado_para_autoria": {
+          "name": "habilitado_para_autoria",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_avatares_nome_1": {
+          "name": "ck_avatares_nome_1",
+          "value": "trim(nome) <> ''"
+        },
+        "ck_avatares_habilitado_para_autoria_2": {
+          "name": "ck_avatares_habilitado_para_autoria_2",
+          "value": "habilitado_para_autoria IS NULL OR typeof(habilitado_para_autoria) = 'integer'"
+        },
+        "ck_avatares_habilitado_para_autoria_3": {
+          "name": "ck_avatares_habilitado_para_autoria_3",
+          "value": "habilitado_para_autoria IN (0, 1)"
+        },
+        "ck_avatares_criado_em_4": {
+          "name": "ck_avatares_criado_em_4",
+          "value": "criado_em IS NULL OR typeof(criado_em) = 'integer'"
+        },
+        "ck_avatares_atualizado_em_5": {
+          "name": "ck_avatares_atualizado_em_5",
+          "value": "atualizado_em IS NULL OR typeof(atualizado_em) = 'integer'"
+        },
+        "ck_avatares_atualizado_em_6": {
+          "name": "ck_avatares_atualizado_em_6",
+          "value": "atualizado_em >= criado_em"
+        }
+      }
+    },
+    "versoes_fundo_cena": {
+      "name": "versoes_fundo_cena",
+      "columns": {
+        "id_versao_fundo_cena": {
+          "name": "id_versao_fundo_cena",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_fundo_cena": {
+          "name": "id_fundo_cena",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "numero_versao": {
+          "name": "numero_versao",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_arquivo_midia": {
+          "name": "id_arquivo_midia",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "procedencia_importacao_json": {
+          "name": "procedencia_importacao_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        }
+      },
+      "indexes": {
+        "ix_versoes_fundo_cena_arquivo": {
+          "name": "ix_versoes_fundo_cena_arquivo",
+          "columns": [
+            "id_arquivo_midia"
+          ],
+          "isUnique": false
+        },
+        "uq_versoes_fundo_cena_id_fundo_cena_numero_versao": {
+          "name": "uq_versoes_fundo_cena_id_fundo_cena_numero_versao",
+          "columns": [
+            "id_fundo_cena",
+            "numero_versao"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "versoes_fundo_cena_id_fundo_cena_fundos_cena_id_fundo_cena_fk": {
+          "name": "versoes_fundo_cena_id_fundo_cena_fundos_cena_id_fundo_cena_fk",
+          "tableFrom": "versoes_fundo_cena",
+          "tableTo": "fundos_cena",
+          "columnsFrom": [
+            "id_fundo_cena"
+          ],
+          "columnsTo": [
+            "id_fundo_cena"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "versoes_fundo_cena_id_arquivo_midia_arquivos_midia_id_arquivo_midia_fk": {
+          "name": "versoes_fundo_cena_id_arquivo_midia_arquivos_midia_id_arquivo_midia_fk",
+          "tableFrom": "versoes_fundo_cena",
+          "tableTo": "arquivos_midia",
+          "columnsFrom": [
+            "id_arquivo_midia"
+          ],
+          "columnsTo": [
+            "id_arquivo_midia"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_versoes_fundo_cena_numero_versao_1": {
+          "name": "ck_versoes_fundo_cena_numero_versao_1",
+          "value": "numero_versao IS NULL OR typeof(numero_versao) = 'integer'"
+        },
+        "ck_versoes_fundo_cena_numero_versao_2": {
+          "name": "ck_versoes_fundo_cena_numero_versao_2",
+          "value": "numero_versao > 0"
+        },
+        "ck_versoes_fundo_cena_procedencia_importacao_json_3": {
+          "name": "ck_versoes_fundo_cena_procedencia_importacao_json_3",
+          "value": "procedencia_importacao_json IS NULL OR json_valid(procedencia_importacao_json)"
+        },
+        "ck_versoes_fundo_cena_criado_em_4": {
+          "name": "ck_versoes_fundo_cena_criado_em_4",
+          "value": "criado_em IS NULL OR typeof(criado_em) = 'integer'"
+        }
+      }
+    },
+    "fundos_cena": {
+      "name": "fundos_cena",
+      "columns": {
+        "id_fundo_cena": {
+          "name": "id_fundo_cena",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "habilitado_para_autoria": {
+          "name": "habilitado_para_autoria",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_fundos_cena_nome_1": {
+          "name": "ck_fundos_cena_nome_1",
+          "value": "trim(nome) <> ''"
+        },
+        "ck_fundos_cena_habilitado_para_autoria_2": {
+          "name": "ck_fundos_cena_habilitado_para_autoria_2",
+          "value": "habilitado_para_autoria IS NULL OR typeof(habilitado_para_autoria) = 'integer'"
+        },
+        "ck_fundos_cena_habilitado_para_autoria_3": {
+          "name": "ck_fundos_cena_habilitado_para_autoria_3",
+          "value": "habilitado_para_autoria IN (0, 1)"
+        },
+        "ck_fundos_cena_criado_em_4": {
+          "name": "ck_fundos_cena_criado_em_4",
+          "value": "criado_em IS NULL OR typeof(criado_em) = 'integer'"
+        },
+        "ck_fundos_cena_atualizado_em_5": {
+          "name": "ck_fundos_cena_atualizado_em_5",
+          "value": "atualizado_em IS NULL OR typeof(atualizado_em) = 'integer'"
+        },
+        "ck_fundos_cena_atualizado_em_6": {
+          "name": "ck_fundos_cena_atualizado_em_6",
+          "value": "atualizado_em >= criado_em"
+        }
+      }
+    },
+    "arquivos_midia": {
+      "name": "arquivos_midia",
+      "columns": {
+        "id_arquivo_midia": {
+          "name": "id_arquivo_midia",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "chave_armazenamento": {
+          "name": "chave_armazenamento",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hash_sha256": {
+          "name": "hash_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tipo_mime": {
+          "name": "tipo_mime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tamanho_bytes": {
+          "name": "tamanho_bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "metadados_tecnicos_json": {
+          "name": "metadados_tecnicos_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        }
+      },
+      "indexes": {
+        "uq_arquivos_midia_chave_armazenamento": {
+          "name": "uq_arquivos_midia_chave_armazenamento",
+          "columns": [
+            "chave_armazenamento"
+          ],
+          "isUnique": true
+        },
+        "ix_arquivos_midia_hash": {
+          "name": "ix_arquivos_midia_hash",
+          "columns": [
+            "hash_sha256"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_arquivos_midia_chave_armazenamento_1": {
+          "name": "ck_arquivos_midia_chave_armazenamento_1",
+          "value": "trim(chave_armazenamento) <> ''"
+        },
+        "ck_arquivos_midia_hash_sha256_2": {
+          "name": "ck_arquivos_midia_hash_sha256_2",
+          "value": "length(hash_sha256) = 64 AND hash_sha256 NOT GLOB '*[^0-9a-f]*'"
+        },
+        "ck_arquivos_midia_tipo_mime_3": {
+          "name": "ck_arquivos_midia_tipo_mime_3",
+          "value": "trim(tipo_mime) <> ''"
+        },
+        "ck_arquivos_midia_tamanho_bytes_4": {
+          "name": "ck_arquivos_midia_tamanho_bytes_4",
+          "value": "tamanho_bytes IS NULL OR typeof(tamanho_bytes) = 'integer'"
+        },
+        "ck_arquivos_midia_tamanho_bytes_5": {
+          "name": "ck_arquivos_midia_tamanho_bytes_5",
+          "value": "tamanho_bytes > 0"
+        },
+        "ck_arquivos_midia_metadados_tecnicos_json_6": {
+          "name": "ck_arquivos_midia_metadados_tecnicos_json_6",
+          "value": "metadados_tecnicos_json IS NULL OR json_valid(metadados_tecnicos_json)"
+        },
+        "ck_arquivos_midia_criado_em_7": {
+          "name": "ck_arquivos_midia_criado_em_7",
+          "value": "criado_em IS NULL OR typeof(criado_em) = 'integer'"
+        }
+      }
+    },
+    "versoes_perfil_fala": {
+      "name": "versoes_perfil_fala",
+      "columns": {
+        "id_versao_perfil_fala": {
+          "name": "id_versao_perfil_fala",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_perfil_fala": {
+          "name": "id_perfil_fala",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "numero_versao": {
+          "name": "numero_versao",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "configuracao_pipeline_json": {
+          "name": "configuracao_pipeline_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nome_voz": {
+          "name": "nome_voz",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "genero_voz": {
+          "name": "genero_voz",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "texto_amostra": {
+          "name": "texto_amostra",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "habilitada_para_novas_tentativas": {
+          "name": "habilitada_para_novas_tentativas",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        }
+      },
+      "indexes": {
+        "uq_versoes_perfil_fala_vigente": {
+          "name": "uq_versoes_perfil_fala_vigente",
+          "columns": [
+            "id_perfil_fala"
+          ],
+          "isUnique": true,
+          "where": "habilitada_para_novas_tentativas = 1"
+        },
+        "uq_versoes_perfil_fala_id_perfil_fala_numero_versao": {
+          "name": "uq_versoes_perfil_fala_id_perfil_fala_numero_versao",
+          "columns": [
+            "id_perfil_fala",
+            "numero_versao"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "versoes_perfil_fala_id_perfil_fala_perfis_fala_id_perfil_fala_fk": {
+          "name": "versoes_perfil_fala_id_perfil_fala_perfis_fala_id_perfil_fala_fk",
+          "tableFrom": "versoes_perfil_fala",
+          "tableTo": "perfis_fala",
+          "columnsFrom": [
+            "id_perfil_fala"
+          ],
+          "columnsTo": [
+            "id_perfil_fala"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_versoes_perfil_fala_numero_versao_1": {
+          "name": "ck_versoes_perfil_fala_numero_versao_1",
+          "value": "numero_versao IS NULL OR typeof(numero_versao) = 'integer'"
+        },
+        "ck_versoes_perfil_fala_numero_versao_2": {
+          "name": "ck_versoes_perfil_fala_numero_versao_2",
+          "value": "numero_versao > 0"
+        },
+        "ck_versoes_perfil_fala_configuracao_pipeline_json_3": {
+          "name": "ck_versoes_perfil_fala_configuracao_pipeline_json_3",
+          "value": "json_valid(configuracao_pipeline_json)"
+        },
+        "ck_versoes_perfil_fala_nome_voz_4": {
+          "name": "ck_versoes_perfil_fala_nome_voz_4",
+          "value": "trim(nome_voz) <> ''"
+        },
+        "ck_versoes_perfil_fala_genero_voz_5": {
+          "name": "ck_versoes_perfil_fala_genero_voz_5",
+          "value": "genero_voz IN ('male', 'female', 'neutral')"
+        },
+        "ck_versoes_perfil_fala_texto_amostra_6": {
+          "name": "ck_versoes_perfil_fala_texto_amostra_6",
+          "value": "trim(texto_amostra) <> ''"
+        },
+        "ck_versoes_perfil_fala_habilitada_para_novas_tentativas_7": {
+          "name": "ck_versoes_perfil_fala_habilitada_para_novas_tentativas_7",
+          "value": "habilitada_para_novas_tentativas IS NULL OR typeof(habilitada_para_novas_tentativas) = 'integer'"
+        },
+        "ck_versoes_perfil_fala_habilitada_para_novas_tentativas_8": {
+          "name": "ck_versoes_perfil_fala_habilitada_para_novas_tentativas_8",
+          "value": "habilitada_para_novas_tentativas IN (0, 1)"
+        },
+        "ck_versoes_perfil_fala_criado_em_9": {
+          "name": "ck_versoes_perfil_fala_criado_em_9",
+          "value": "criado_em IS NULL OR typeof(criado_em) = 'integer'"
+        }
+      }
+    },
+    "perfis_fala": {
+      "name": "perfis_fala",
+      "columns": {
+        "id_perfil_fala": {
+          "name": "id_perfil_fala",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "habilitado_para_autoria": {
+          "name": "habilitado_para_autoria",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_perfis_fala_nome_1": {
+          "name": "ck_perfis_fala_nome_1",
+          "value": "trim(nome) <> ''"
+        },
+        "ck_perfis_fala_habilitado_para_autoria_2": {
+          "name": "ck_perfis_fala_habilitado_para_autoria_2",
+          "value": "habilitado_para_autoria IS NULL OR typeof(habilitado_para_autoria) = 'integer'"
+        },
+        "ck_perfis_fala_habilitado_para_autoria_3": {
+          "name": "ck_perfis_fala_habilitado_para_autoria_3",
+          "value": "habilitado_para_autoria IN (0, 1)"
+        },
+        "ck_perfis_fala_criado_em_4": {
+          "name": "ck_perfis_fala_criado_em_4",
+          "value": "criado_em IS NULL OR typeof(criado_em) = 'integer'"
+        },
+        "ck_perfis_fala_atualizado_em_5": {
+          "name": "ck_perfis_fala_atualizado_em_5",
+          "value": "atualizado_em IS NULL OR typeof(atualizado_em) = 'integer'"
+        },
+        "ck_perfis_fala_atualizado_em_6": {
+          "name": "ck_perfis_fala_atualizado_em_6",
+          "value": "atualizado_em >= criado_em"
+        }
+      }
+    },
+    "atividades_sala": {
+      "name": "atividades_sala",
+      "columns": {
+        "id_atividade_sala": {
+          "name": "id_atividade_sala",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_sala": {
+          "name": "id_sala",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "titulo": {
+          "name": "titulo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tipo_atividade": {
+          "name": "tipo_atividade",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "enunciado": {
+          "name": "enunciado",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "posicao": {
+          "name": "posicao",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "obrigatoria": {
+          "name": "obrigatoria",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        }
+      },
+      "indexes": {
+        "uq_atividades_sala_id_sala_posicao": {
+          "name": "uq_atividades_sala_id_sala_posicao",
+          "columns": [
+            "id_sala",
+            "posicao"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "atividades_sala_id_sala_salas_id_sala_fk": {
+          "name": "atividades_sala_id_sala_salas_id_sala_fk",
+          "tableFrom": "atividades_sala",
+          "tableTo": "salas",
+          "columnsFrom": [
+            "id_sala"
+          ],
+          "columnsTo": [
+            "id_sala"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_atividades_sala_titulo_1": {
+          "name": "ck_atividades_sala_titulo_1",
+          "value": "trim(titulo) <> ''"
+        },
+        "ck_atividades_sala_tipo_atividade_2": {
+          "name": "ck_atividades_sala_tipo_atividade_2",
+          "value": "tipo_atividade IN ('free_text', 'single_choice')"
+        },
+        "ck_atividades_sala_enunciado_3": {
+          "name": "ck_atividades_sala_enunciado_3",
+          "value": "trim(enunciado) <> ''"
+        },
+        "ck_atividades_sala_posicao_4": {
+          "name": "ck_atividades_sala_posicao_4",
+          "value": "posicao IS NULL OR typeof(posicao) = 'integer'"
+        },
+        "ck_atividades_sala_posicao_5": {
+          "name": "ck_atividades_sala_posicao_5",
+          "value": "posicao >= 0"
+        },
+        "ck_atividades_sala_obrigatoria_6": {
+          "name": "ck_atividades_sala_obrigatoria_6",
+          "value": "obrigatoria IS NULL OR typeof(obrigatoria) = 'integer'"
+        },
+        "ck_atividades_sala_obrigatoria_7": {
+          "name": "ck_atividades_sala_obrigatoria_7",
+          "value": "obrigatoria IN (0, 1)"
+        },
+        "ck_atividades_sala_criado_em_8": {
+          "name": "ck_atividades_sala_criado_em_8",
+          "value": "criado_em IS NULL OR typeof(criado_em) = 'integer'"
+        },
+        "ck_atividades_sala_atualizado_em_9": {
+          "name": "ck_atividades_sala_atualizado_em_9",
+          "value": "atualizado_em IS NULL OR typeof(atualizado_em) = 'integer'"
+        },
+        "ck_atividades_sala_atualizado_em_10": {
+          "name": "ck_atividades_sala_atualizado_em_10",
+          "value": "atualizado_em >= criado_em"
+        }
+      }
+    },
+    "regras_atividade_escolha": {
+      "name": "regras_atividade_escolha",
+      "columns": {
+        "id_atividade_sala": {
+          "name": "id_atividade_sala",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_opcao_correta": {
+          "name": "id_opcao_correta",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "feedback_acerto": {
+          "name": "feedback_acerto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "feedback_erro": {
+          "name": "feedback_erro",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "regras_atividade_escolha_id_atividade_sala_atividades_sala_id_atividade_sala_fk": {
+          "name": "regras_atividade_escolha_id_atividade_sala_atividades_sala_id_atividade_sala_fk",
+          "tableFrom": "regras_atividade_escolha",
+          "tableTo": "atividades_sala",
+          "columnsFrom": [
+            "id_atividade_sala"
+          ],
+          "columnsTo": [
+            "id_atividade_sala"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "fk_regras_atividade_escolha_id_atividade_sala_id_opcao_correta": {
+          "name": "fk_regras_atividade_escolha_id_atividade_sala_id_opcao_correta",
+          "tableFrom": "regras_atividade_escolha",
+          "tableTo": "opcoes_atividade",
+          "columnsFrom": [
+            "id_atividade_sala",
+            "id_opcao_correta"
+          ],
+          "columnsTo": [
+            "id_atividade_sala",
+            "id_opcao"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "opcoes_atividade": {
+      "name": "opcoes_atividade",
+      "columns": {
+        "id_atividade_sala": {
+          "name": "id_atividade_sala",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_opcao": {
+          "name": "id_opcao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "rotulo": {
+          "name": "rotulo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "posicao": {
+          "name": "posicao",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "uq_opcoes_atividade_id_atividade_sala_posicao": {
+          "name": "uq_opcoes_atividade_id_atividade_sala_posicao",
+          "columns": [
+            "id_atividade_sala",
+            "posicao"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "opcoes_atividade_id_atividade_sala_atividades_sala_id_atividade_sala_fk": {
+          "name": "opcoes_atividade_id_atividade_sala_atividades_sala_id_atividade_sala_fk",
+          "tableFrom": "opcoes_atividade",
+          "tableTo": "atividades_sala",
+          "columnsFrom": [
+            "id_atividade_sala"
+          ],
+          "columnsTo": [
+            "id_atividade_sala"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "opcoes_atividade_id_atividade_sala_id_opcao_pk": {
+          "columns": [
+            "id_atividade_sala",
+            "id_opcao"
+          ],
+          "name": "opcoes_atividade_id_atividade_sala_id_opcao_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_opcoes_atividade_id_opcao_1": {
+          "name": "ck_opcoes_atividade_id_opcao_1",
+          "value": "trim(id_opcao) <> ''"
+        },
+        "ck_opcoes_atividade_rotulo_2": {
+          "name": "ck_opcoes_atividade_rotulo_2",
+          "value": "trim(rotulo) <> ''"
+        },
+        "ck_opcoes_atividade_posicao_3": {
+          "name": "ck_opcoes_atividade_posicao_3",
+          "value": "posicao IS NULL OR typeof(posicao) = 'integer'"
+        },
+        "ck_opcoes_atividade_posicao_4": {
+          "name": "ck_opcoes_atividade_posicao_4",
+          "value": "posicao >= 0"
+        }
+      }
+    },
+    "prorrogacoes_prazo_sala": {
+      "name": "prorrogacoes_prazo_sala",
+      "columns": {
+        "id_prorrogacao_prazo_sala": {
+          "name": "id_prorrogacao_prazo_sala",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_sala": {
+          "name": "id_sala",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "versao_ciclo_vida_sala": {
+          "name": "versao_ciclo_vida_sala",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "prazo_anterior_em": {
+          "name": "prazo_anterior_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "novo_prazo_em": {
+          "name": "novo_prazo_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "uq_prorrogacoes_prazo_sala_id_sala_versao_ciclo_vida_sala": {
+          "name": "uq_prorrogacoes_prazo_sala_id_sala_versao_ciclo_vida_sala",
+          "columns": [
+            "id_sala",
+            "versao_ciclo_vida_sala"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "prorrogacoes_prazo_sala_id_sala_salas_id_sala_fk": {
+          "name": "prorrogacoes_prazo_sala_id_sala_salas_id_sala_fk",
+          "tableFrom": "prorrogacoes_prazo_sala",
+          "tableTo": "salas",
+          "columnsFrom": [
+            "id_sala"
+          ],
+          "columnsTo": [
+            "id_sala"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "fk_prorrogacoes_prazo_sala_id_sala_versao_ciclo_vida_sala": {
+          "name": "fk_prorrogacoes_prazo_sala_id_sala_versao_ciclo_vida_sala",
+          "tableFrom": "prorrogacoes_prazo_sala",
+          "tableTo": "eventos_ciclo_vida_sala",
+          "columnsFrom": [
+            "id_sala",
+            "versao_ciclo_vida_sala"
+          ],
+          "columnsTo": [
+            "id_sala",
+            "versao_ciclo_vida"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_prorrogacoes_prazo_sala_versao_ciclo_vida_sala_1": {
+          "name": "ck_prorrogacoes_prazo_sala_versao_ciclo_vida_sala_1",
+          "value": "versao_ciclo_vida_sala IS NULL OR typeof(versao_ciclo_vida_sala) = 'integer'"
+        },
+        "ck_prorrogacoes_prazo_sala_prazo_anterior_em_2": {
+          "name": "ck_prorrogacoes_prazo_sala_prazo_anterior_em_2",
+          "value": "prazo_anterior_em IS NULL OR typeof(prazo_anterior_em) = 'integer'"
+        },
+        "ck_prorrogacoes_prazo_sala_novo_prazo_em_3": {
+          "name": "ck_prorrogacoes_prazo_sala_novo_prazo_em_3",
+          "value": "novo_prazo_em IS NULL OR typeof(novo_prazo_em) = 'integer'"
+        },
+        "ck_prorrogacoes_prazo_sala_registro_4": {
+          "name": "ck_prorrogacoes_prazo_sala_registro_4",
+          "value": "novo_prazo_em > prazo_anterior_em"
+        }
+      }
+    },
+    "configuracoes_experiencia_sala": {
+      "name": "configuracoes_experiencia_sala",
+      "columns": {
+        "id_sala": {
+          "name": "id_sala",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_versao_avatar": {
+          "name": "id_versao_avatar",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_versao_fundo_cena": {
+          "name": "id_versao_fundo_cena",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_versao_perfil_fala": {
+          "name": "id_versao_perfil_fala",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "voz_habilitada": {
+          "name": "voz_habilitada",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "feedback_automatico_visivel": {
+          "name": "feedback_automatico_visivel",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        }
+      },
+      "indexes": {
+        "ix_configuracoes_experiencia_sala_avatar": {
+          "name": "ix_configuracoes_experiencia_sala_avatar",
+          "columns": [
+            "id_versao_avatar"
+          ],
+          "isUnique": false
+        },
+        "ix_configuracoes_experiencia_sala_fundo": {
+          "name": "ix_configuracoes_experiencia_sala_fundo",
+          "columns": [
+            "id_versao_fundo_cena"
+          ],
+          "isUnique": false
+        },
+        "ix_configuracoes_experiencia_sala_perfil_fala": {
+          "name": "ix_configuracoes_experiencia_sala_perfil_fala",
+          "columns": [
+            "id_versao_perfil_fala"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "configuracoes_experiencia_sala_id_sala_salas_id_sala_fk": {
+          "name": "configuracoes_experiencia_sala_id_sala_salas_id_sala_fk",
+          "tableFrom": "configuracoes_experiencia_sala",
+          "tableTo": "salas",
+          "columnsFrom": [
+            "id_sala"
+          ],
+          "columnsTo": [
+            "id_sala"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "configuracoes_experiencia_sala_id_versao_avatar_versoes_avatar_id_versao_avatar_fk": {
+          "name": "configuracoes_experiencia_sala_id_versao_avatar_versoes_avatar_id_versao_avatar_fk",
+          "tableFrom": "configuracoes_experiencia_sala",
+          "tableTo": "versoes_avatar",
+          "columnsFrom": [
+            "id_versao_avatar"
+          ],
+          "columnsTo": [
+            "id_versao_avatar"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "configuracoes_experiencia_sala_id_versao_fundo_cena_versoes_fundo_cena_id_versao_fundo_cena_fk": {
+          "name": "configuracoes_experiencia_sala_id_versao_fundo_cena_versoes_fundo_cena_id_versao_fundo_cena_fk",
+          "tableFrom": "configuracoes_experiencia_sala",
+          "tableTo": "versoes_fundo_cena",
+          "columnsFrom": [
+            "id_versao_fundo_cena"
+          ],
+          "columnsTo": [
+            "id_versao_fundo_cena"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "configuracoes_experiencia_sala_id_versao_perfil_fala_versoes_perfil_fala_id_versao_perfil_fala_fk": {
+          "name": "configuracoes_experiencia_sala_id_versao_perfil_fala_versoes_perfil_fala_id_versao_perfil_fala_fk",
+          "tableFrom": "configuracoes_experiencia_sala",
+          "tableTo": "versoes_perfil_fala",
+          "columnsFrom": [
+            "id_versao_perfil_fala"
+          ],
+          "columnsTo": [
+            "id_versao_perfil_fala"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_configuracoes_experiencia_sala_voz_habilitada_1": {
+          "name": "ck_configuracoes_experiencia_sala_voz_habilitada_1",
+          "value": "voz_habilitada IS NULL OR typeof(voz_habilitada) = 'integer'"
+        },
+        "ck_configuracoes_experiencia_sala_voz_habilitada_2": {
+          "name": "ck_configuracoes_experiencia_sala_voz_habilitada_2",
+          "value": "voz_habilitada IN (0, 1)"
+        },
+        "ck_configuracoes_experiencia_sala_feedback_automatico_visivel_3": {
+          "name": "ck_configuracoes_experiencia_sala_feedback_automatico_visivel_3",
+          "value": "feedback_automatico_visivel IS NULL OR typeof(feedback_automatico_visivel) = 'integer'"
+        },
+        "ck_configuracoes_experiencia_sala_feedback_automatico_visivel_4": {
+          "name": "ck_configuracoes_experiencia_sala_feedback_automatico_visivel_4",
+          "value": "feedback_automatico_visivel IN (0, 1)"
+        },
+        "ck_configuracoes_experiencia_sala_criado_em_5": {
+          "name": "ck_configuracoes_experiencia_sala_criado_em_5",
+          "value": "criado_em IS NULL OR typeof(criado_em) = 'integer'"
+        },
+        "ck_configuracoes_experiencia_sala_atualizado_em_6": {
+          "name": "ck_configuracoes_experiencia_sala_atualizado_em_6",
+          "value": "atualizado_em IS NULL OR typeof(atualizado_em) = 'integer'"
+        },
+        "ck_configuracoes_experiencia_sala_atualizado_em_7": {
+          "name": "ck_configuracoes_experiencia_sala_atualizado_em_7",
+          "value": "atualizado_em >= criado_em"
+        }
+      }
+    },
+    "eventos_ciclo_vida_sala": {
+      "name": "eventos_ciclo_vida_sala",
+      "columns": {
+        "id_evento_ciclo_vida_sala": {
+          "name": "id_evento_ciclo_vida_sala",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_sala": {
+          "name": "id_sala",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_usuario_autor": {
+          "name": "id_usuario_autor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tipo_evento": {
+          "name": "tipo_evento",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "versao_ciclo_vida": {
+          "name": "versao_ciclo_vida",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ocorrido_em": {
+          "name": "ocorrido_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ix_eventos_ciclo_vida_sala_autor": {
+          "name": "ix_eventos_ciclo_vida_sala_autor",
+          "columns": [
+            "id_usuario_autor"
+          ],
+          "isUnique": false
+        },
+        "uq_eventos_ciclo_vida_sala_id_sala_versao_ciclo_vida": {
+          "name": "uq_eventos_ciclo_vida_sala_id_sala_versao_ciclo_vida",
+          "columns": [
+            "id_sala",
+            "versao_ciclo_vida"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "eventos_ciclo_vida_sala_id_sala_salas_id_sala_fk": {
+          "name": "eventos_ciclo_vida_sala_id_sala_salas_id_sala_fk",
+          "tableFrom": "eventos_ciclo_vida_sala",
+          "tableTo": "salas",
+          "columnsFrom": [
+            "id_sala"
+          ],
+          "columnsTo": [
+            "id_sala"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "eventos_ciclo_vida_sala_id_usuario_autor_usuarios_id_usuario_fk": {
+          "name": "eventos_ciclo_vida_sala_id_usuario_autor_usuarios_id_usuario_fk",
+          "tableFrom": "eventos_ciclo_vida_sala",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "id_usuario_autor"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_eventos_ciclo_vida_sala_tipo_evento_1": {
+          "name": "ck_eventos_ciclo_vida_sala_tipo_evento_1",
+          "value": "tipo_evento IN ('room_published', 'room_due_date_extended', 'room_archived')"
+        },
+        "ck_eventos_ciclo_vida_sala_versao_ciclo_vida_2": {
+          "name": "ck_eventos_ciclo_vida_sala_versao_ciclo_vida_2",
+          "value": "versao_ciclo_vida IS NULL OR typeof(versao_ciclo_vida) = 'integer'"
+        },
+        "ck_eventos_ciclo_vida_sala_versao_ciclo_vida_3": {
+          "name": "ck_eventos_ciclo_vida_sala_versao_ciclo_vida_3",
+          "value": "versao_ciclo_vida > 0"
+        },
+        "ck_eventos_ciclo_vida_sala_ocorrido_em_4": {
+          "name": "ck_eventos_ciclo_vida_sala_ocorrido_em_4",
+          "value": "ocorrido_em IS NULL OR typeof(ocorrido_em) = 'integer'"
+        }
+      }
+    },
+    "partes_interessadas_sala": {
+      "name": "partes_interessadas_sala",
+      "columns": {
+        "id_sala": {
+          "name": "id_sala",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "descricao": {
+          "name": "descricao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "instrucao_sistema": {
+          "name": "instrucao_sistema",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "primeira_mensagem": {
+          "name": "primeira_mensagem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "especificacao_autoria_json": {
+          "name": "especificacao_autoria_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "partes_interessadas_sala_id_sala_salas_id_sala_fk": {
+          "name": "partes_interessadas_sala_id_sala_salas_id_sala_fk",
+          "tableFrom": "partes_interessadas_sala",
+          "tableTo": "salas",
+          "columnsFrom": [
+            "id_sala"
+          ],
+          "columnsTo": [
+            "id_sala"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_partes_interessadas_sala_nome_1": {
+          "name": "ck_partes_interessadas_sala_nome_1",
+          "value": "trim(nome) <> ''"
+        },
+        "ck_partes_interessadas_sala_instrucao_sistema_2": {
+          "name": "ck_partes_interessadas_sala_instrucao_sistema_2",
+          "value": "trim(instrucao_sistema) <> ''"
+        },
+        "ck_partes_interessadas_sala_primeira_mensagem_3": {
+          "name": "ck_partes_interessadas_sala_primeira_mensagem_3",
+          "value": "trim(primeira_mensagem) <> ''"
+        },
+        "ck_partes_interessadas_sala_especificacao_autoria_json_4": {
+          "name": "ck_partes_interessadas_sala_especificacao_autoria_json_4",
+          "value": "especificacao_autoria_json IS NULL OR json_valid(especificacao_autoria_json)"
+        },
+        "ck_partes_interessadas_sala_criado_em_5": {
+          "name": "ck_partes_interessadas_sala_criado_em_5",
+          "value": "criado_em IS NULL OR typeof(criado_em) = 'integer'"
+        },
+        "ck_partes_interessadas_sala_atualizado_em_6": {
+          "name": "ck_partes_interessadas_sala_atualizado_em_6",
+          "value": "atualizado_em IS NULL OR typeof(atualizado_em) = 'integer'"
+        },
+        "ck_partes_interessadas_sala_atualizado_em_7": {
+          "name": "ck_partes_interessadas_sala_atualizado_em_7",
+          "value": "atualizado_em >= criado_em"
+        }
+      }
+    },
+    "salas": {
+      "name": "salas",
+      "columns": {
+        "id_sala": {
+          "name": "id_sala",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_usuario_instrutor": {
+          "name": "id_usuario_instrutor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "codigo_convite": {
+          "name": "codigo_convite",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "estado_ciclo_vida": {
+          "name": "estado_ciclo_vida",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'draft'"
+        },
+        "prazo_entrega_em": {
+          "name": "prazo_entrega_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "fuso_horario_autoria": {
+          "name": "fuso_horario_autoria",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "duracao_conversa_segundos": {
+          "name": "duracao_conversa_segundos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "publicada_em": {
+          "name": "publicada_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "arquivada_em": {
+          "name": "arquivada_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "versao_ciclo_vida": {
+          "name": "versao_ciclo_vida",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        }
+      },
+      "indexes": {
+        "uq_salas_codigo_convite": {
+          "name": "uq_salas_codigo_convite",
+          "columns": [
+            "codigo_convite"
+          ],
+          "isUnique": true
+        },
+        "ix_salas_instrutor": {
+          "name": "ix_salas_instrutor",
+          "columns": [
+            "id_usuario_instrutor"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "salas_id_usuario_instrutor_usuarios_id_usuario_fk": {
+          "name": "salas_id_usuario_instrutor_usuarios_id_usuario_fk",
+          "tableFrom": "salas",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "id_usuario_instrutor"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_salas_nome_1": {
+          "name": "ck_salas_nome_1",
+          "value": "trim(nome) <> ''"
+        },
+        "ck_salas_codigo_convite_2": {
+          "name": "ck_salas_codigo_convite_2",
+          "value": "trim(codigo_convite) <> ''"
+        },
+        "ck_salas_estado_ciclo_vida_3": {
+          "name": "ck_salas_estado_ciclo_vida_3",
+          "value": "estado_ciclo_vida IN ('draft', 'published', 'archived')"
+        },
+        "ck_salas_prazo_entrega_em_4": {
+          "name": "ck_salas_prazo_entrega_em_4",
+          "value": "prazo_entrega_em IS NULL OR typeof(prazo_entrega_em) = 'integer'"
+        },
+        "ck_salas_fuso_horario_autoria_5": {
+          "name": "ck_salas_fuso_horario_autoria_5",
+          "value": "fuso_horario_autoria IS NULL OR trim(fuso_horario_autoria) <> ''"
+        },
+        "ck_salas_duracao_conversa_segundos_6": {
+          "name": "ck_salas_duracao_conversa_segundos_6",
+          "value": "duracao_conversa_segundos IS NULL OR typeof(duracao_conversa_segundos) = 'integer'"
+        },
+        "ck_salas_duracao_conversa_segundos_7": {
+          "name": "ck_salas_duracao_conversa_segundos_7",
+          "value": "duracao_conversa_segundos IS NULL OR duracao_conversa_segundos > 0"
+        },
+        "ck_salas_publicada_em_8": {
+          "name": "ck_salas_publicada_em_8",
+          "value": "publicada_em IS NULL OR typeof(publicada_em) = 'integer'"
+        },
+        "ck_salas_arquivada_em_9": {
+          "name": "ck_salas_arquivada_em_9",
+          "value": "arquivada_em IS NULL OR typeof(arquivada_em) = 'integer'"
+        },
+        "ck_salas_versao_ciclo_vida_10": {
+          "name": "ck_salas_versao_ciclo_vida_10",
+          "value": "versao_ciclo_vida IS NULL OR typeof(versao_ciclo_vida) = 'integer'"
+        },
+        "ck_salas_versao_ciclo_vida_11": {
+          "name": "ck_salas_versao_ciclo_vida_11",
+          "value": "versao_ciclo_vida >= 0"
+        },
+        "ck_salas_criado_em_12": {
+          "name": "ck_salas_criado_em_12",
+          "value": "criado_em IS NULL OR typeof(criado_em) = 'integer'"
+        },
+        "ck_salas_atualizado_em_13": {
+          "name": "ck_salas_atualizado_em_13",
+          "value": "atualizado_em IS NULL OR typeof(atualizado_em) = 'integer'"
+        },
+        "ck_salas_atualizado_em_14": {
+          "name": "ck_salas_atualizado_em_14",
+          "value": "atualizado_em >= criado_em"
+        },
+        "ck_salas_registro_15": {
+          "name": "ck_salas_registro_15",
+          "value": "\n    (estado_ciclo_vida = 'draft' AND publicada_em IS NULL AND arquivada_em IS NULL)\n    OR (estado_ciclo_vida = 'published' AND publicada_em IS NOT NULL AND arquivada_em IS NULL)\n    OR (estado_ciclo_vida = 'archived' AND publicada_em IS NOT NULL AND arquivada_em IS NOT NULL)\n  "
+        },
+        "ck_salas_registro_16": {
+          "name": "ck_salas_registro_16",
+          "value": "estado_ciclo_vida = 'draft' OR (prazo_entrega_em IS NOT NULL AND fuso_horario_autoria IS NOT NULL AND duracao_conversa_segundos IS NOT NULL)"
+        },
+        "ck_salas_registro_17": {
+          "name": "ck_salas_registro_17",
+          "value": "publicada_em IS NULL OR (publicada_em >= criado_em AND prazo_entrega_em > publicada_em)"
+        },
+        "ck_salas_registro_18": {
+          "name": "ck_salas_registro_18",
+          "value": "arquivada_em IS NULL OR arquivada_em >= publicada_em"
+        }
+      }
+    },
+    "eventos_feedback_ensaio": {
+      "name": "eventos_feedback_ensaio",
+      "columns": {
+        "id_evento_feedback_ensaio": {
+          "name": "id_evento_feedback_ensaio",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_ensaio": {
+          "name": "id_ensaio",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tipo_evento": {
+          "name": "tipo_evento",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "versao_feedback": {
+          "name": "versao_feedback",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ocorrido_em": {
+          "name": "ocorrido_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "uq_eventos_feedback_ensaio_id_ensaio_versao_feedback": {
+          "name": "uq_eventos_feedback_ensaio_id_ensaio_versao_feedback",
+          "columns": [
+            "id_ensaio",
+            "versao_feedback"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "eventos_feedback_ensaio_id_ensaio_ensaios_id_ensaio_fk": {
+          "name": "eventos_feedback_ensaio_id_ensaio_ensaios_id_ensaio_fk",
+          "tableFrom": "eventos_feedback_ensaio",
+          "tableTo": "ensaios",
+          "columnsFrom": [
+            "id_ensaio"
+          ],
+          "columnsTo": [
+            "id_ensaio"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_eventos_feedback_ensaio_tipo_evento_1": {
+          "name": "ck_eventos_feedback_ensaio_tipo_evento_1",
+          "value": "tipo_evento IN ('rehearsal_review_recorded', 'activity_response_review_recorded')"
+        },
+        "ck_eventos_feedback_ensaio_versao_feedback_2": {
+          "name": "ck_eventos_feedback_ensaio_versao_feedback_2",
+          "value": "versao_feedback IS NULL OR typeof(versao_feedback) = 'integer'"
+        },
+        "ck_eventos_feedback_ensaio_versao_feedback_3": {
+          "name": "ck_eventos_feedback_ensaio_versao_feedback_3",
+          "value": "versao_feedback > 0"
+        },
+        "ck_eventos_feedback_ensaio_ocorrido_em_4": {
+          "name": "ck_eventos_feedback_ensaio_ocorrido_em_4",
+          "value": "ocorrido_em IS NULL OR typeof(ocorrido_em) = 'integer'"
+        }
+      }
+    },
+    "eventos_ciclo_vida_ensaio": {
+      "name": "eventos_ciclo_vida_ensaio",
+      "columns": {
+        "id_evento_ciclo_vida_ensaio": {
+          "name": "id_evento_ciclo_vida_ensaio",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_ensaio": {
+          "name": "id_ensaio",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tipo_evento": {
+          "name": "tipo_evento",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "versao_ciclo_vida": {
+          "name": "versao_ciclo_vida",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ocorrido_em": {
+          "name": "ocorrido_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "uq_eventos_ciclo_vida_ensaio_id_ensaio_versao_ciclo_vida": {
+          "name": "uq_eventos_ciclo_vida_ensaio_id_ensaio_versao_ciclo_vida",
+          "columns": [
+            "id_ensaio",
+            "versao_ciclo_vida"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "eventos_ciclo_vida_ensaio_id_ensaio_ensaios_id_ensaio_fk": {
+          "name": "eventos_ciclo_vida_ensaio_id_ensaio_ensaios_id_ensaio_fk",
+          "tableFrom": "eventos_ciclo_vida_ensaio",
+          "tableTo": "ensaios",
+          "columnsFrom": [
+            "id_ensaio"
+          ],
+          "columnsTo": [
+            "id_ensaio"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_eventos_ciclo_vida_ensaio_tipo_evento_1": {
+          "name": "ck_eventos_ciclo_vida_ensaio_tipo_evento_1",
+          "value": "tipo_evento IN ('rehearsal_ready', 'rehearsal_started', 'rehearsal_conversation_ended', 'rehearsal_completed', 'rehearsal_expired', 'rehearsal_archived')"
+        },
+        "ck_eventos_ciclo_vida_ensaio_versao_ciclo_vida_2": {
+          "name": "ck_eventos_ciclo_vida_ensaio_versao_ciclo_vida_2",
+          "value": "versao_ciclo_vida IS NULL OR typeof(versao_ciclo_vida) = 'integer'"
+        },
+        "ck_eventos_ciclo_vida_ensaio_versao_ciclo_vida_3": {
+          "name": "ck_eventos_ciclo_vida_ensaio_versao_ciclo_vida_3",
+          "value": "versao_ciclo_vida > 0"
+        },
+        "ck_eventos_ciclo_vida_ensaio_ocorrido_em_4": {
+          "name": "ck_eventos_ciclo_vida_ensaio_ocorrido_em_4",
+          "value": "ocorrido_em IS NULL OR typeof(ocorrido_em) = 'integer'"
+        }
+      }
+    },
+    "revisoes_ensaio": {
+      "name": "revisoes_ensaio",
+      "columns": {
+        "id_ensaio": {
+          "name": "id_ensaio",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_usuario_revisor": {
+          "name": "id_usuario_revisor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "pontos_fortes": {
+          "name": "pontos_fortes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "pontos_melhoria": {
+          "name": "pontos_melhoria",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "revisada_em": {
+          "name": "revisada_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ix_revisoes_ensaio_revisor": {
+          "name": "ix_revisoes_ensaio_revisor",
+          "columns": [
+            "id_usuario_revisor"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "revisoes_ensaio_id_ensaio_ensaios_id_ensaio_fk": {
+          "name": "revisoes_ensaio_id_ensaio_ensaios_id_ensaio_fk",
+          "tableFrom": "revisoes_ensaio",
+          "tableTo": "ensaios",
+          "columnsFrom": [
+            "id_ensaio"
+          ],
+          "columnsTo": [
+            "id_ensaio"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "revisoes_ensaio_id_usuario_revisor_usuarios_id_usuario_fk": {
+          "name": "revisoes_ensaio_id_usuario_revisor_usuarios_id_usuario_fk",
+          "tableFrom": "revisoes_ensaio",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "id_usuario_revisor"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_revisoes_ensaio_revisada_em_1": {
+          "name": "ck_revisoes_ensaio_revisada_em_1",
+          "value": "revisada_em IS NULL OR typeof(revisada_em) = 'integer'"
+        }
+      }
+    },
+    "ensaios": {
+      "name": "ensaios",
+      "columns": {
+        "id_ensaio": {
+          "name": "id_ensaio",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_sala": {
+          "name": "id_sala",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_usuario_estudante": {
+          "name": "id_usuario_estudante",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "estado_ciclo_vida": {
+          "name": "estado_ciclo_vida",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'ready'"
+        },
+        "preparado_em": {
+          "name": "preparado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        },
+        "iniciado_em": {
+          "name": "iniciado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "conversa_encerrada_em": {
+          "name": "conversa_encerrada_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "concluido_em": {
+          "name": "concluido_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "expirado_em": {
+          "name": "expirado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "arquivado_em": {
+          "name": "arquivado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "modo_interacao_inicial": {
+          "name": "modo_interacao_inicial",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "versao_ciclo_vida": {
+          "name": "versao_ciclo_vida",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(unixepoch())"
+        }
+      },
+      "indexes": {
+        "ix_ensaios_estudante": {
+          "name": "ix_ensaios_estudante",
+          "columns": [
+            "id_usuario_estudante"
+          ],
+          "isUnique": false
+        },
+        "uq_ensaios_id_sala_id_usuario_estudante": {
+          "name": "uq_ensaios_id_sala_id_usuario_estudante",
+          "columns": [
+            "id_sala",
+            "id_usuario_estudante"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "ensaios_id_sala_salas_id_sala_fk": {
+          "name": "ensaios_id_sala_salas_id_sala_fk",
+          "tableFrom": "ensaios",
+          "tableTo": "salas",
+          "columnsFrom": [
+            "id_sala"
+          ],
+          "columnsTo": [
+            "id_sala"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ensaios_id_usuario_estudante_usuarios_id_usuario_fk": {
+          "name": "ensaios_id_usuario_estudante_usuarios_id_usuario_fk",
+          "tableFrom": "ensaios",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "id_usuario_estudante"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_ensaios_estado_ciclo_vida_1": {
+          "name": "ck_ensaios_estado_ciclo_vida_1",
+          "value": "estado_ciclo_vida IN ('ready', 'conversing', 'completing', 'completed', 'expired', 'archived')"
+        },
+        "ck_ensaios_preparado_em_2": {
+          "name": "ck_ensaios_preparado_em_2",
+          "value": "preparado_em IS NULL OR typeof(preparado_em) = 'integer'"
+        },
+        "ck_ensaios_iniciado_em_3": {
+          "name": "ck_ensaios_iniciado_em_3",
+          "value": "iniciado_em IS NULL OR typeof(iniciado_em) = 'integer'"
+        },
+        "ck_ensaios_conversa_encerrada_em_4": {
+          "name": "ck_ensaios_conversa_encerrada_em_4",
+          "value": "conversa_encerrada_em IS NULL OR typeof(conversa_encerrada_em) = 'integer'"
+        },
+        "ck_ensaios_concluido_em_5": {
+          "name": "ck_ensaios_concluido_em_5",
+          "value": "concluido_em IS NULL OR typeof(concluido_em) = 'integer'"
+        },
+        "ck_ensaios_expirado_em_6": {
+          "name": "ck_ensaios_expirado_em_6",
+          "value": "expirado_em IS NULL OR typeof(expirado_em) = 'integer'"
+        },
+        "ck_ensaios_arquivado_em_7": {
+          "name": "ck_ensaios_arquivado_em_7",
+          "value": "arquivado_em IS NULL OR typeof(arquivado_em) = 'integer'"
+        },
+        "ck_ensaios_modo_interacao_inicial_8": {
+          "name": "ck_ensaios_modo_interacao_inicial_8",
+          "value": "modo_interacao_inicial IN ('text', 'voice')"
+        },
+        "ck_ensaios_versao_ciclo_vida_9": {
+          "name": "ck_ensaios_versao_ciclo_vida_9",
+          "value": "versao_ciclo_vida IS NULL OR typeof(versao_ciclo_vida) = 'integer'"
+        },
+        "ck_ensaios_versao_ciclo_vida_10": {
+          "name": "ck_ensaios_versao_ciclo_vida_10",
+          "value": "versao_ciclo_vida > 0"
+        },
+        "ck_ensaios_criado_em_11": {
+          "name": "ck_ensaios_criado_em_11",
+          "value": "criado_em IS NULL OR typeof(criado_em) = 'integer'"
+        },
+        "ck_ensaios_atualizado_em_12": {
+          "name": "ck_ensaios_atualizado_em_12",
+          "value": "atualizado_em IS NULL OR typeof(atualizado_em) = 'integer'"
+        },
+        "ck_ensaios_atualizado_em_13": {
+          "name": "ck_ensaios_atualizado_em_13",
+          "value": "atualizado_em >= criado_em"
+        },
+        "ck_ensaios_registro_14": {
+          "name": "ck_ensaios_registro_14",
+          "value": "(iniciado_em IS NULL AND modo_interacao_inicial IS NULL) OR (iniciado_em IS NOT NULL AND modo_interacao_inicial IS NOT NULL)"
+        },
+        "ck_ensaios_registro_15": {
+          "name": "ck_ensaios_registro_15",
+          "value": "iniciado_em IS NULL OR iniciado_em >= preparado_em"
+        },
+        "ck_ensaios_registro_16": {
+          "name": "ck_ensaios_registro_16",
+          "value": "conversa_encerrada_em IS NULL OR (iniciado_em IS NOT NULL AND conversa_encerrada_em >= iniciado_em)"
+        },
+        "ck_ensaios_registro_17": {
+          "name": "ck_ensaios_registro_17",
+          "value": "concluido_em IS NULL OR (iniciado_em IS NOT NULL AND concluido_em >= iniciado_em)"
+        },
+        "ck_ensaios_registro_18": {
+          "name": "ck_ensaios_registro_18",
+          "value": "concluido_em IS NULL OR (conversa_encerrada_em IS NOT NULL AND concluido_em >= conversa_encerrada_em)"
+        },
+        "ck_ensaios_registro_19": {
+          "name": "ck_ensaios_registro_19",
+          "value": "expirado_em IS NULL OR expirado_em >= preparado_em"
+        },
+        "ck_ensaios_registro_20": {
+          "name": "ck_ensaios_registro_20",
+          "value": "arquivado_em IS NULL OR arquivado_em >= preparado_em"
+        },
+        "ck_ensaios_registro_21": {
+          "name": "ck_ensaios_registro_21",
+          "value": "\n    (estado_ciclo_vida = 'ready' AND iniciado_em IS NULL AND conversa_encerrada_em IS NULL AND concluido_em IS NULL AND expirado_em IS NULL AND arquivado_em IS NULL)\n    OR (estado_ciclo_vida = 'conversing' AND iniciado_em IS NOT NULL AND conversa_encerrada_em IS NULL AND concluido_em IS NULL AND expirado_em IS NULL AND arquivado_em IS NULL)\n    OR (estado_ciclo_vida = 'completing' AND iniciado_em IS NOT NULL AND conversa_encerrada_em IS NOT NULL AND concluido_em IS NULL AND expirado_em IS NULL AND arquivado_em IS NULL)\n    OR (estado_ciclo_vida = 'completed' AND iniciado_em IS NOT NULL AND conversa_encerrada_em IS NOT NULL AND concluido_em IS NOT NULL AND expirado_em IS NULL AND arquivado_em IS NULL)\n    OR (estado_ciclo_vida = 'expired' AND expirado_em IS NOT NULL AND concluido_em IS NULL AND arquivado_em IS NULL)\n    OR (estado_ciclo_vida = 'archived' AND arquivado_em IS NOT NULL AND concluido_em IS NULL AND expirado_em IS NULL)\n  "
+        }
+      }
+    },
+    "falhas_tentativa_voz": {
+      "name": "falhas_tentativa_voz",
+      "columns": {
+        "id_tentativa_voz": {
+          "name": "id_tentativa_voz",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "etapa_falha": {
+          "name": "etapa_falha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "codigo_falha": {
+          "name": "codigo_falha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "saida_iniciada": {
+          "name": "saida_iniciada",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_correlacao": {
+          "name": "id_correlacao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ocorrida_em": {
+          "name": "ocorrida_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "falhas_tentativa_voz_id_tentativa_voz_tentativas_voz_id_tentativa_voz_fk": {
+          "name": "falhas_tentativa_voz_id_tentativa_voz_tentativas_voz_id_tentativa_voz_fk",
+          "tableFrom": "falhas_tentativa_voz",
+          "tableTo": "tentativas_voz",
+          "columnsFrom": [
+            "id_tentativa_voz"
+          ],
+          "columnsTo": [
+            "id_tentativa_voz"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_falhas_tentativa_voz_etapa_falha_1": {
+          "name": "ck_falhas_tentativa_voz_etapa_falha_1",
+          "value": "etapa_falha IN ('startup', 'speech_to_text', 'language_model', 'text_to_speech', 'interruption_detection', 'transcript_persistence')"
+        },
+        "ck_falhas_tentativa_voz_codigo_falha_2": {
+          "name": "ck_falhas_tentativa_voz_codigo_falha_2",
+          "value": "codigo_falha IN ('LIVE_AGENT_PROVIDER_CREDITS_EXHAUSTED', 'LIVE_AGENT_PROVIDER_CONFIGURATION_INVALID', 'LIVE_AGENT_PROVIDER_UNAVAILABLE', 'LIVE_AGENT_STARTUP_FAILED', 'LIVE_AGENT_TRANSCRIPT_PERSISTENCE_FAILED')"
+        },
+        "ck_falhas_tentativa_voz_saida_iniciada_3": {
+          "name": "ck_falhas_tentativa_voz_saida_iniciada_3",
+          "value": "saida_iniciada IS NULL OR typeof(saida_iniciada) = 'integer'"
+        },
+        "ck_falhas_tentativa_voz_saida_iniciada_4": {
+          "name": "ck_falhas_tentativa_voz_saida_iniciada_4",
+          "value": "saida_iniciada IN (0, 1)"
+        },
+        "ck_falhas_tentativa_voz_id_correlacao_5": {
+          "name": "ck_falhas_tentativa_voz_id_correlacao_5",
+          "value": "trim(id_correlacao) <> ''"
+        },
+        "ck_falhas_tentativa_voz_ocorrida_em_6": {
+          "name": "ck_falhas_tentativa_voz_ocorrida_em_6",
+          "value": "ocorrida_em IS NULL OR typeof(ocorrida_em) = 'integer'"
+        }
+      }
+    },
+    "tentativas_voz": {
+      "name": "tentativas_voz",
+      "columns": {
+        "id_tentativa_voz": {
+          "name": "id_tentativa_voz",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_ensaio": {
+          "name": "id_ensaio",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "numero_geracao": {
+          "name": "numero_geracao",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hash_token": {
+          "name": "hash_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nome_sala_livekit": {
+          "name": "nome_sala_livekit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_despacho_livekit": {
+          "name": "id_despacho_livekit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "estado_tentativa": {
+          "name": "estado_tentativa",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'provisioning'"
+        },
+        "token_expira_em": {
+          "name": "token_expira_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "token_revogado_em": {
+          "name": "token_revogado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "encerrada_em": {
+          "name": "encerrada_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "pacotes_execucao_json": {
+          "name": "pacotes_execucao_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "uq_tentativas_voz_hash_token": {
+          "name": "uq_tentativas_voz_hash_token",
+          "columns": [
+            "hash_token"
+          ],
+          "isUnique": true
+        },
+        "uq_tentativas_voz_nome_sala_livekit": {
+          "name": "uq_tentativas_voz_nome_sala_livekit",
+          "columns": [
+            "nome_sala_livekit"
+          ],
+          "isUnique": true
+        },
+        "uq_tentativas_voz_atual_ensaio": {
+          "name": "uq_tentativas_voz_atual_ensaio",
+          "columns": [
+            "id_ensaio"
+          ],
+          "isUnique": true,
+          "where": "encerrada_em IS NULL"
+        },
+        "uq_tentativas_voz_id_ensaio_numero_geracao": {
+          "name": "uq_tentativas_voz_id_ensaio_numero_geracao",
+          "columns": [
+            "id_ensaio",
+            "numero_geracao"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "tentativas_voz_id_ensaio_ensaios_id_ensaio_fk": {
+          "name": "tentativas_voz_id_ensaio_ensaios_id_ensaio_fk",
+          "tableFrom": "tentativas_voz",
+          "tableTo": "ensaios",
+          "columnsFrom": [
+            "id_ensaio"
+          ],
+          "columnsTo": [
+            "id_ensaio"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_tentativas_voz_numero_geracao_1": {
+          "name": "ck_tentativas_voz_numero_geracao_1",
+          "value": "numero_geracao IS NULL OR typeof(numero_geracao) = 'integer'"
+        },
+        "ck_tentativas_voz_numero_geracao_2": {
+          "name": "ck_tentativas_voz_numero_geracao_2",
+          "value": "numero_geracao > 0"
+        },
+        "ck_tentativas_voz_hash_token_3": {
+          "name": "ck_tentativas_voz_hash_token_3",
+          "value": "length(hash_token) = 64 AND hash_token NOT GLOB '*[^0-9a-f]*'"
+        },
+        "ck_tentativas_voz_nome_sala_livekit_4": {
+          "name": "ck_tentativas_voz_nome_sala_livekit_4",
+          "value": "trim(nome_sala_livekit) <> ''"
+        },
+        "ck_tentativas_voz_estado_tentativa_5": {
+          "name": "ck_tentativas_voz_estado_tentativa_5",
+          "value": "estado_tentativa IN ('provisioning', 'active', 'ending', 'ended')"
+        },
+        "ck_tentativas_voz_token_expira_em_6": {
+          "name": "ck_tentativas_voz_token_expira_em_6",
+          "value": "token_expira_em IS NULL OR typeof(token_expira_em) = 'integer'"
+        },
+        "ck_tentativas_voz_token_revogado_em_7": {
+          "name": "ck_tentativas_voz_token_revogado_em_7",
+          "value": "token_revogado_em IS NULL OR typeof(token_revogado_em) = 'integer'"
+        },
+        "ck_tentativas_voz_encerrada_em_8": {
+          "name": "ck_tentativas_voz_encerrada_em_8",
+          "value": "encerrada_em IS NULL OR typeof(encerrada_em) = 'integer'"
+        },
+        "ck_tentativas_voz_pacotes_execucao_json_9": {
+          "name": "ck_tentativas_voz_pacotes_execucao_json_9",
+          "value": "pacotes_execucao_json IS NULL OR json_valid(pacotes_execucao_json)"
+        },
+        "ck_tentativas_voz_criado_em_10": {
+          "name": "ck_tentativas_voz_criado_em_10",
+          "value": "criado_em IS NULL OR typeof(criado_em) = 'integer'"
+        },
+        "ck_tentativas_voz_atualizado_em_11": {
+          "name": "ck_tentativas_voz_atualizado_em_11",
+          "value": "atualizado_em IS NULL OR typeof(atualizado_em) = 'integer'"
+        },
+        "ck_tentativas_voz_atualizado_em_12": {
+          "name": "ck_tentativas_voz_atualizado_em_12",
+          "value": "atualizado_em >= criado_em"
+        },
+        "ck_tentativas_voz_registro_13": {
+          "name": "ck_tentativas_voz_registro_13",
+          "value": "token_expira_em > criado_em"
+        },
+        "ck_tentativas_voz_registro_14": {
+          "name": "ck_tentativas_voz_registro_14",
+          "value": "token_revogado_em IS NULL OR token_revogado_em >= criado_em"
+        },
+        "ck_tentativas_voz_registro_15": {
+          "name": "ck_tentativas_voz_registro_15",
+          "value": "encerrada_em IS NULL OR encerrada_em >= criado_em"
+        },
+        "ck_tentativas_voz_registro_16": {
+          "name": "ck_tentativas_voz_registro_16",
+          "value": "(estado_tentativa = 'ended' AND encerrada_em IS NOT NULL) OR (estado_tentativa <> 'ended' AND encerrada_em IS NULL)"
+        },
+        "ck_tentativas_voz_registro_17": {
+          "name": "ck_tentativas_voz_registro_17",
+          "value": "(estado_tentativa IN ('provisioning', 'active') AND token_revogado_em IS NULL) OR (estado_tentativa IN ('ending', 'ended') AND token_revogado_em IS NOT NULL)"
+        }
+      }
+    },
+    "avaliacoes_resposta": {
+      "name": "avaliacoes_resposta",
+      "columns": {
+        "id_resposta_atividade": {
+          "name": "id_resposta_atividade",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "versao_resposta_avaliada": {
+          "name": "versao_resposta_avaliada",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "origem_avaliacao": {
+          "name": "origem_avaliacao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "julgamento": {
+          "name": "julgamento",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "mensagem_feedback": {
+          "name": "mensagem_feedback",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "id_usuario_avaliador": {
+          "name": "id_usuario_avaliador",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "avaliada_em": {
+          "name": "avaliada_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ix_avaliacoes_resposta_avaliador": {
+          "name": "ix_avaliacoes_resposta_avaliador",
+          "columns": [
+            "id_usuario_avaliador"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "avaliacoes_resposta_id_resposta_atividade_respostas_atividade_id_resposta_atividade_fk": {
+          "name": "avaliacoes_resposta_id_resposta_atividade_respostas_atividade_id_resposta_atividade_fk",
+          "tableFrom": "avaliacoes_resposta",
+          "tableTo": "respostas_atividade",
+          "columnsFrom": [
+            "id_resposta_atividade"
+          ],
+          "columnsTo": [
+            "id_resposta_atividade"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "avaliacoes_resposta_id_usuario_avaliador_usuarios_id_usuario_fk": {
+          "name": "avaliacoes_resposta_id_usuario_avaliador_usuarios_id_usuario_fk",
+          "tableFrom": "avaliacoes_resposta",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "id_usuario_avaliador"
+          ],
+          "columnsTo": [
+            "id_usuario"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "fk_avaliacoes_resposta_id_resposta_atividade_versao_resposta_avaliada": {
+          "name": "fk_avaliacoes_resposta_id_resposta_atividade_versao_resposta_avaliada",
+          "tableFrom": "avaliacoes_resposta",
+          "tableTo": "respostas_atividade",
+          "columnsFrom": [
+            "id_resposta_atividade",
+            "versao_resposta_avaliada"
+          ],
+          "columnsTo": [
+            "id_resposta_atividade",
+            "versao_resposta"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_avaliacoes_resposta_versao_resposta_avaliada_1": {
+          "name": "ck_avaliacoes_resposta_versao_resposta_avaliada_1",
+          "value": "versao_resposta_avaliada IS NULL OR typeof(versao_resposta_avaliada) = 'integer'"
+        },
+        "ck_avaliacoes_resposta_versao_resposta_avaliada_2": {
+          "name": "ck_avaliacoes_resposta_versao_resposta_avaliada_2",
+          "value": "versao_resposta_avaliada > 0"
+        },
+        "ck_avaliacoes_resposta_origem_avaliacao_3": {
+          "name": "ck_avaliacoes_resposta_origem_avaliacao_3",
+          "value": "origem_avaliacao IN ('auto', 'instructor')"
+        },
+        "ck_avaliacoes_resposta_julgamento_4": {
+          "name": "ck_avaliacoes_resposta_julgamento_4",
+          "value": "julgamento IN ('correct', 'partial', 'incorrect')"
+        },
+        "ck_avaliacoes_resposta_mensagem_feedback_5": {
+          "name": "ck_avaliacoes_resposta_mensagem_feedback_5",
+          "value": "mensagem_feedback IS NULL OR trim(mensagem_feedback) <> ''"
+        },
+        "ck_avaliacoes_resposta_avaliada_em_6": {
+          "name": "ck_avaliacoes_resposta_avaliada_em_6",
+          "value": "avaliada_em IS NULL OR typeof(avaliada_em) = 'integer'"
+        },
+        "ck_avaliacoes_resposta_registro_7": {
+          "name": "ck_avaliacoes_resposta_registro_7",
+          "value": "(origem_avaliacao = 'auto' AND id_usuario_avaliador IS NULL) OR (origem_avaliacao = 'instructor' AND id_usuario_avaliador IS NOT NULL)"
+        },
+        "ck_avaliacoes_resposta_registro_8": {
+          "name": "ck_avaliacoes_resposta_registro_8",
+          "value": "origem_avaliacao <> 'auto' OR julgamento IN ('correct', 'incorrect')"
+        }
+      }
+    },
+    "respostas_atividade": {
+      "name": "respostas_atividade",
+      "columns": {
+        "id_resposta_atividade": {
+          "name": "id_resposta_atividade",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_ensaio": {
+          "name": "id_ensaio",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_atividade_sala": {
+          "name": "id_atividade_sala",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "texto_resposta": {
+          "name": "texto_resposta",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "id_opcao_selecionada": {
+          "name": "id_opcao_selecionada",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "versao_resposta": {
+          "name": "versao_resposta",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "salva_em": {
+          "name": "salva_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "ix_respostas_atividade_atividade": {
+          "name": "ix_respostas_atividade_atividade",
+          "columns": [
+            "id_atividade_sala"
+          ],
+          "isUnique": false
+        },
+        "uq_respostas_atividade_id_ensaio_id_atividade_sala": {
+          "name": "uq_respostas_atividade_id_ensaio_id_atividade_sala",
+          "columns": [
+            "id_ensaio",
+            "id_atividade_sala"
+          ],
+          "isUnique": true
+        },
+        "uq_respostas_atividade_id_resposta_atividade_versao_resposta": {
+          "name": "uq_respostas_atividade_id_resposta_atividade_versao_resposta",
+          "columns": [
+            "id_resposta_atividade",
+            "versao_resposta"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "respostas_atividade_id_ensaio_ensaios_id_ensaio_fk": {
+          "name": "respostas_atividade_id_ensaio_ensaios_id_ensaio_fk",
+          "tableFrom": "respostas_atividade",
+          "tableTo": "ensaios",
+          "columnsFrom": [
+            "id_ensaio"
+          ],
+          "columnsTo": [
+            "id_ensaio"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "respostas_atividade_id_atividade_sala_atividades_sala_id_atividade_sala_fk": {
+          "name": "respostas_atividade_id_atividade_sala_atividades_sala_id_atividade_sala_fk",
+          "tableFrom": "respostas_atividade",
+          "tableTo": "atividades_sala",
+          "columnsFrom": [
+            "id_atividade_sala"
+          ],
+          "columnsTo": [
+            "id_atividade_sala"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "fk_respostas_atividade_id_atividade_sala_id_opcao_selecionada": {
+          "name": "fk_respostas_atividade_id_atividade_sala_id_opcao_selecionada",
+          "tableFrom": "respostas_atividade",
+          "tableTo": "opcoes_atividade",
+          "columnsFrom": [
+            "id_atividade_sala",
+            "id_opcao_selecionada"
+          ],
+          "columnsTo": [
+            "id_atividade_sala",
+            "id_opcao"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_respostas_atividade_versao_resposta_1": {
+          "name": "ck_respostas_atividade_versao_resposta_1",
+          "value": "versao_resposta IS NULL OR typeof(versao_resposta) = 'integer'"
+        },
+        "ck_respostas_atividade_versao_resposta_2": {
+          "name": "ck_respostas_atividade_versao_resposta_2",
+          "value": "versao_resposta > 0"
+        },
+        "ck_respostas_atividade_salva_em_3": {
+          "name": "ck_respostas_atividade_salva_em_3",
+          "value": "salva_em IS NULL OR typeof(salva_em) = 'integer'"
+        },
+        "ck_respostas_atividade_registro_4": {
+          "name": "ck_respostas_atividade_registro_4",
+          "value": "\n    (texto_resposta IS NOT NULL AND trim(texto_resposta) <> '' AND id_opcao_selecionada IS NULL)\n    OR (texto_resposta IS NULL AND id_opcao_selecionada IS NOT NULL AND trim(id_opcao_selecionada) <> '')\n  "
+        }
+      }
+    },
+    "mensagens_ensaio": {
+      "name": "mensagens_ensaio",
+      "columns": {
+        "id_mensagem_ensaio": {
+          "name": "id_mensagem_ensaio",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_ensaio": {
+          "name": "id_ensaio",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sequencia": {
+          "name": "sequencia",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "papel_emissor": {
+          "name": "papel_emissor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "finalidade_mensagem": {
+          "name": "finalidade_mensagem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'turn'"
+        },
+        "modalidade": {
+          "name": "modalidade",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "origem_registro": {
+          "name": "origem_registro",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "procedencia_evidencia": {
+          "name": "procedencia_evidencia",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'server_attested'"
+        },
+        "conteudo": {
+          "name": "conteudo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "id_mensagem_cliente": {
+          "name": "id_mensagem_cliente",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "id_tentativa_voz": {
+          "name": "id_tentativa_voz",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "id_evento_agente": {
+          "name": "id_evento_agente",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "uq_mensagens_ensaio_abertura": {
+          "name": "uq_mensagens_ensaio_abertura",
+          "columns": [
+            "id_ensaio"
+          ],
+          "isUnique": true,
+          "where": "finalidade_mensagem = 'opening'"
+        },
+        "uq_mensagens_ensaio_id_ensaio_sequencia": {
+          "name": "uq_mensagens_ensaio_id_ensaio_sequencia",
+          "columns": [
+            "id_ensaio",
+            "sequencia"
+          ],
+          "isUnique": true
+        },
+        "uq_mensagens_ensaio_id_ensaio_id_mensagem_cliente": {
+          "name": "uq_mensagens_ensaio_id_ensaio_id_mensagem_cliente",
+          "columns": [
+            "id_ensaio",
+            "id_mensagem_cliente"
+          ],
+          "isUnique": true
+        },
+        "uq_mensagens_ensaio_id_tentativa_voz_id_evento_agente": {
+          "name": "uq_mensagens_ensaio_id_tentativa_voz_id_evento_agente",
+          "columns": [
+            "id_tentativa_voz",
+            "id_evento_agente"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "mensagens_ensaio_id_ensaio_ensaios_id_ensaio_fk": {
+          "name": "mensagens_ensaio_id_ensaio_ensaios_id_ensaio_fk",
+          "tableFrom": "mensagens_ensaio",
+          "tableTo": "ensaios",
+          "columnsFrom": [
+            "id_ensaio"
+          ],
+          "columnsTo": [
+            "id_ensaio"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "mensagens_ensaio_id_tentativa_voz_tentativas_voz_id_tentativa_voz_fk": {
+          "name": "mensagens_ensaio_id_tentativa_voz_tentativas_voz_id_tentativa_voz_fk",
+          "tableFrom": "mensagens_ensaio",
+          "tableTo": "tentativas_voz",
+          "columnsFrom": [
+            "id_tentativa_voz"
+          ],
+          "columnsTo": [
+            "id_tentativa_voz"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ck_mensagens_ensaio_sequencia_1": {
+          "name": "ck_mensagens_ensaio_sequencia_1",
+          "value": "sequencia IS NULL OR typeof(sequencia) = 'integer'"
+        },
+        "ck_mensagens_ensaio_sequencia_2": {
+          "name": "ck_mensagens_ensaio_sequencia_2",
+          "value": "sequencia > 0"
+        },
+        "ck_mensagens_ensaio_papel_emissor_3": {
+          "name": "ck_mensagens_ensaio_papel_emissor_3",
+          "value": "papel_emissor IN ('student', 'stakeholder', 'system')"
+        },
+        "ck_mensagens_ensaio_finalidade_mensagem_4": {
+          "name": "ck_mensagens_ensaio_finalidade_mensagem_4",
+          "value": "finalidade_mensagem IN ('opening', 'turn', 'system')"
+        },
+        "ck_mensagens_ensaio_modalidade_5": {
+          "name": "ck_mensagens_ensaio_modalidade_5",
+          "value": "modalidade IN ('text', 'voice', 'none')"
+        },
+        "ck_mensagens_ensaio_origem_registro_6": {
+          "name": "ck_mensagens_ensaio_origem_registro_6",
+          "value": "origem_registro IN ('api', 'live_agent')"
+        },
+        "ck_mensagens_ensaio_procedencia_evidencia_7": {
+          "name": "ck_mensagens_ensaio_procedencia_evidencia_7",
+          "value": "procedencia_evidencia IN ('server_attested', 'client_reported')"
+        },
+        "ck_mensagens_ensaio_conteudo_8": {
+          "name": "ck_mensagens_ensaio_conteudo_8",
+          "value": "trim(conteudo) <> ''"
+        },
+        "ck_mensagens_ensaio_criado_em_9": {
+          "name": "ck_mensagens_ensaio_criado_em_9",
+          "value": "criado_em IS NULL OR typeof(criado_em) = 'integer'"
+        },
+        "ck_mensagens_ensaio_registro_10": {
+          "name": "ck_mensagens_ensaio_registro_10",
+          "value": "id_mensagem_cliente IS NULL OR (papel_emissor = 'student' AND modalidade = 'text' AND trim(id_mensagem_cliente) <> '')"
+        },
+        "ck_mensagens_ensaio_registro_11": {
+          "name": "ck_mensagens_ensaio_registro_11",
+          "value": "(origem_registro = 'api' AND id_tentativa_voz IS NULL AND id_evento_agente IS NULL) OR (origem_registro = 'live_agent' AND id_tentativa_voz IS NOT NULL AND id_evento_agente IS NOT NULL AND trim(id_evento_agente) <> '')"
+        },
+        "ck_mensagens_ensaio_registro_12": {
+          "name": "ck_mensagens_ensaio_registro_12",
+          "value": "(papel_emissor = 'system' AND finalidade_mensagem = 'system' AND modalidade = 'none') OR (papel_emissor <> 'system' AND finalidade_mensagem <> 'system' AND modalidade <> 'none')"
+        },
+        "ck_mensagens_ensaio_registro_13": {
+          "name": "ck_mensagens_ensaio_registro_13",
+          "value": "finalidade_mensagem <> 'opening' OR (papel_emissor = 'stakeholder' AND procedencia_evidencia = 'server_attested')"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

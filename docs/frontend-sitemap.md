@@ -67,7 +67,7 @@ The API snapshot decides Start, conversation, Activity editing, and confirmation
 | `PUT /api/instructor/rooms/:roomId/activity-responses/:activityResponseId/review` | Review a free-text response with a qualitative judgment and optional feedback. |
 | `PUT /api/instructor/rooms/:roomId/rehearsals/:rehearsalId/review` | Record strengths and improvements for the conversation. |
 
-Single-choice Activities are automatically graded from the authored correct option. Free-text responses are Instructor reviewed. Feedback uses `correct`, `partial`, or `incorrect`, not numeric scores. Fastify controls automatic-feedback visibility according to the Room configuration and Rehearsal access; the browser renders the returned feedback.
+Single-choice Activities are automatically graded from the authored correct option. Free-text responses are Instructor reviewed. Feedback uses `correct`, `partial`, or `incorrect`, not numeric scores. Fastify decides what feedback the Student sees: automatic feedback only when the Room shows it and the Rehearsal is read-only (finalized, expired, or archived), since showing it while answers are editable would reveal the correct option; Instructor ratings, comments, and the overall review whenever they exist. The browser renders what it receives. In the Student workspace, each answer shows its verdict, message, and source (automatic correction or Instructor review); the overall review appears as the "Parecer do instrutor" card above the conversation, which the dashboard's "feedback disponível" link opens directly. Recording either kind of Instructor review invalidates the Student's open workspace.
 
 ## Shared workspace behavior
 

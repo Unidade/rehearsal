@@ -35,7 +35,11 @@ const FAST_REHEARSAL_LIVE_STREAM_TIMING: RehearsalLiveStreamTiming = {
 }
 
 const NO_INVALIDATION: RehearsalLiveInvalidation = {
-  cursor: { roomLifecycleVersion: 0, rehearsalLifecycleVersion: 0 },
+  cursor: {
+    roomLifecycleVersion: 0,
+    rehearsalLifecycleVersion: 0,
+    rehearsalFeedbackVersion: 0,
+  },
   reasons: [],
 }
 
@@ -125,6 +129,7 @@ describe('Rehearsal live stream', () => {
           cursor: {
             roomLifecycleVersion: 0,
             rehearsalLifecycleVersion: version,
+            rehearsalFeedbackVersion: 0,
           },
           reasons: ['rehearsal_lifecycle_changed'],
         })
@@ -141,20 +146,28 @@ describe('Rehearsal live stream', () => {
     expect(
       connection.chunks.filter((chunk) => chunk.startsWith('id: ')),
     ).toHaveLength(2)
-    expect(connection.chunks.at(-1)).toContain('id: 0:2')
+    expect(connection.chunks.at(-1)).toContain('id: 0:2:0')
   })
 
   test('writes the initial invalidation before the first poll', async () => {
     const initialInvalidation: RehearsalLiveInvalidation = {
-      cursor: { roomLifecycleVersion: 3, rehearsalLifecycleVersion: 4 },
-      reasons: ['room_lifecycle_changed', 'rehearsal_lifecycle_changed'],
+      cursor: {
+        roomLifecycleVersion: 3,
+        rehearsalLifecycleVersion: 4,
+        rehearsalFeedbackVersion: 5,
+      },
+      reasons: [
+        'room_lifecycle_changed',
+        'rehearsal_lifecycle_changed',
+        'rehearsal_feedback_changed',
+      ],
     }
     const { connection, cursors } = startRecordedRehearsalLiveStream({
       initialInvalidation,
     })
 
     expect(connection.chunks[0]).toContain('event: rehearsal-reconnected')
-    expect(connection.chunks[1]).toContain('id: 3:4')
+    expect(connection.chunks[1]).toContain('id: 3:4:5')
     await waitForRehearsalLiveStreamTicks(30)
     expect(cursors[0]).toEqual(initialInvalidation.cursor)
   })

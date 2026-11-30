@@ -147,6 +147,11 @@ export function InstructorRoomReviewStep() {
 						))}
 					</ol>
 				)}
+				<ReviewRow label="Correção automática">
+					{stakeholder.automaticFeedbackVisible
+						? "Mostrada ao aluno após finalizar"
+						: "Oculta do aluno"}
+				</ReviewRow>
 			</ReviewCard>
 		</div>
 	);

@@ -27,6 +27,7 @@ type RoomFixtureInput = Pick<
   Partial<typeof rooms.$inferSelect> & {
     activities?: ActivityCreate[]
     voiceEnabled?: boolean
+    automaticFeedbackVisible?: boolean
     firstMessage?: string
   }
 
@@ -86,6 +87,7 @@ export function seedTestRoom(database: AppDatabase, input: RoomFixtureInput) {
         backgroundAssetVersionId: background.id,
         speechProfileVersionId: `${VOICE_PROFILE.PORTUGUESE_MALE}:v1`,
         voiceEnabled: input.voiceEnabled ?? true,
+        automaticFeedbackVisible: input.automaticFeedbackVisible ?? false,
         createdAt,
         updatedAt: createdAt,
       })
