@@ -199,13 +199,19 @@ function RehearsalCard({ rehearsal }: { rehearsal: StudentRehearsalSummary }) {
 					{rehearsal.startedAt
 						? `Iniciada em ${formatDateTime(rehearsal.startedAt)}`
 						: "Ainda não iniciada"}
-					{rehearsal.reviewedAt ? (
+					{rehearsal.reviewedAt || rehearsal.activityResponsesReviewedAt ? (
 						<>
 							{" · "}
 							<Link
 								to="/student/rehearsal/$rehearsalId"
 								params={{ rehearsalId: rehearsal.rehearsalId }}
-								hash={REHEARSAL_INSTRUCTOR_REVIEW_ANCHOR_ID}
+								// Only the overall review has a card to land on; per-answer
+								// feedback sits under each answer in Atividades.
+								hash={
+									rehearsal.reviewedAt
+										? REHEARSAL_INSTRUCTOR_REVIEW_ANCHOR_ID
+										: undefined
+								}
 								className="font-medium text-foreground underline underline-offset-2"
 							>
 								feedback disponível

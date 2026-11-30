@@ -1,11 +1,13 @@
-import { and, count, desc, eq } from 'drizzle-orm'
+import { and, count, desc, eq, max } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import {
+  FEEDBACK_SOURCE,
   REHEARSAL_MESSAGE_ROLE,
   STUDENT_REHEARSAL_STATUS,
   type StudentRehearsalStatus,
 } from '@rehearsal/shared'
 import {
+  activityResponseAssessments,
   activityResponses,
   messages,
   rehearsals,
@@ -27,6 +29,7 @@ export type StudentRehearsalSummary = {
   completedAt: string | null
   dueAt: string | null
   reviewedAt: string | null
+  activityResponsesReviewedAt: string | null
   messageCount: number
   activityCount: number
   activityResponseCount: number
@@ -67,34 +70,59 @@ export async function listStudentRehearsals(
 
   return Promise.all(
     rows.map(async ({ rehearsal, room }) => {
-      const [messageRow, activityResponseRow, activityRow, review] =
-        await Promise.all([
-          fastify.db
-            .select({ value: count() })
-            .from(messages)
-            .where(
-              and(
-                eq(messages.rehearsalId, rehearsal.id),
-                eq(messages.role, REHEARSAL_MESSAGE_ROLE.STUDENT),
+      const [
+        messageRow,
+        activityResponseRow,
+        activityRow,
+        review,
+        activityResponseReview,
+      ] = await Promise.all([
+        fastify.db
+          .select({ value: count() })
+          .from(messages)
+          .where(
+            and(
+              eq(messages.rehearsalId, rehearsal.id),
+              eq(messages.role, REHEARSAL_MESSAGE_ROLE.STUDENT),
+            ),
+          )
+          .get(),
+        fastify.db
+          .select({ value: count() })
+          .from(activityResponses)
+          .where(eq(activityResponses.rehearsalId, rehearsal.id))
+          .get(),
+        fastify.db
+          .select({ value: count() })
+          .from(roomActivities)
+          .where(eq(roomActivities.roomId, room.id))
+          .get(),
+        fastify.db
+          .select()
+          .from(rehearsalReviews)
+          .where(eq(rehearsalReviews.rehearsalId, rehearsal.id))
+          .get(),
+        fastify.db
+          .select({ assessedAt: max(activityResponseAssessments.assessedAt) })
+          .from(activityResponseAssessments)
+          .innerJoin(
+            activityResponses,
+            eq(
+              activityResponses.id,
+              activityResponseAssessments.activityResponseId,
+            ),
+          )
+          .where(
+            and(
+              eq(activityResponses.rehearsalId, rehearsal.id),
+              eq(
+                activityResponseAssessments.source,
+                FEEDBACK_SOURCE.INSTRUCTOR,
               ),
-            )
-            .get(),
-          fastify.db
-            .select({ value: count() })
-            .from(activityResponses)
-            .where(eq(activityResponses.rehearsalId, rehearsal.id))
-            .get(),
-          fastify.db
-            .select({ value: count() })
-            .from(roomActivities)
-            .where(eq(roomActivities.roomId, room.id))
-            .get(),
-          fastify.db
-            .select()
-            .from(rehearsalReviews)
-            .where(eq(rehearsalReviews.rehearsalId, rehearsal.id))
-            .get(),
-        ])
+            ),
+          )
+          .get(),
+      ])
 
       return {
         rehearsalId: rehearsal.id,
@@ -105,6 +133,8 @@ export async function listStudentRehearsals(
         completedAt: rehearsal.completedAt?.toISOString() ?? null,
         dueAt: room.dueAt?.toISOString() ?? null,
         reviewedAt: review?.reviewedAt.toISOString() ?? null,
+        activityResponsesReviewedAt:
+          activityResponseReview?.assessedAt?.toISOString() ?? null,
         messageCount: messageRow?.value ?? 0,
         activityCount: activityRow?.value ?? 0,
         activityResponseCount: activityResponseRow?.value ?? 0,

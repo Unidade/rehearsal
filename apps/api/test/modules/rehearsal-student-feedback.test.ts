@@ -15,6 +15,7 @@ import {
   parseRehearsalLiveEventCursor,
 } from '../../src/modules/rehearsals/rehearsal-live-events'
 import { recordRehearsalReview } from '../../src/modules/rehearsals/rehearsal-review.service'
+import { listStudentRehearsals } from '../../src/modules/students/student-workspace.service'
 import { isRehearsalAutomaticFeedbackVisibleToStudent } from '../../src/modules/rehearsals/rehearsal-student-feedback'
 import {
   finalizeRehearsal,
@@ -244,6 +245,13 @@ test('Instructor feedback reaches the Student and invalidates the open workspace
       instructorId,
     ),
   )
+  const [summaryAfterActivityReview] = await listStudentRehearsals(
+    app,
+    studentId,
+  )
+  assert.equal(summaryAfterActivityReview?.reviewedAt, null)
+  assert.ok(summaryAfterActivityReview?.activityResponsesReviewedAt)
+
   const afterActivityReview = await readInvalidation(cursor)
   assert.deepEqual(afterActivityReview.reasons, ['rehearsal_feedback_changed'])
   assert.equal(afterActivityReview.cursor.rehearsalFeedbackVersion, 1)

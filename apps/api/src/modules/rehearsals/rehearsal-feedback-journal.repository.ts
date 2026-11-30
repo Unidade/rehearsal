@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { desc, eq } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 import type { RehearsalFeedbackJournalEventType } from '@rehearsal/shared'
 import type { AppDatabaseTransaction } from '../../db/database.js'
 import { rehearsalFeedbackJournalEvents } from '../../db/domain.schema.js'
@@ -7,8 +7,9 @@ import { rehearsalFeedbackJournalEvents } from '../../db/domain.schema.js'
 /**
  * Records that Instructor feedback on a Rehearsal changed, inside the
  * transaction that changed it. The per-Rehearsal version is what the Student's
- * live stream cursor tracks; writers are serialized, and the unique
- * (Rehearsal, version) pair refuses a duplicate if they ever are not.
+ * live stream cursor tracks. It is computed inside the INSERT itself, so the
+ * read and the write are one statement under SQLite's write lock even when
+ * several API processes share the database.
  */
 export async function appendRehearsalFeedbackJournalEvent(
   transaction: AppDatabaseTransaction,
@@ -16,21 +17,19 @@ export async function appendRehearsalFeedbackJournalEvent(
   eventType: RehearsalFeedbackJournalEventType,
   occurredAt: Date,
 ) {
-  const latest = await transaction
-    .select({ feedbackVersion: rehearsalFeedbackJournalEvents.feedbackVersion })
-    .from(rehearsalFeedbackJournalEvents)
-    .where(eq(rehearsalFeedbackJournalEvents.rehearsalId, rehearsalId))
-    .orderBy(desc(rehearsalFeedbackJournalEvents.feedbackVersion))
-    .limit(1)
-    .get()
-  await transaction
-    .insert(rehearsalFeedbackJournalEvents)
-    .values({
-      id: randomUUID(),
-      rehearsalId,
-      eventType,
-      feedbackVersion: (latest?.feedbackVersion ?? 0) + 1,
-      occurredAt,
-    })
-    .run()
+  const journal = rehearsalFeedbackJournalEvents
+  await transaction.run(sql`
+    INSERT INTO ${journal} (
+      ${sql.identifier(journal.id.name)},
+      ${sql.identifier(journal.rehearsalId.name)},
+      ${sql.identifier(journal.eventType.name)},
+      ${sql.identifier(journal.feedbackVersion.name)},
+      ${sql.identifier(journal.occurredAt.name)}
+    )
+    SELECT ${randomUUID()}, ${rehearsalId}, ${eventType},
+      COALESCE(MAX(${journal.feedbackVersion}), 0) + 1,
+      ${Math.floor(occurredAt.getTime() / 1000)}
+    FROM ${journal}
+    WHERE ${journal.rehearsalId} = ${rehearsalId}
+  `)
 }

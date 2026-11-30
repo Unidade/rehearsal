@@ -10,7 +10,10 @@ export const StudentRehearsalSummarySchema = z.object({
 	startedAt: z.iso.datetime().nullable(),
 	completedAt: z.iso.datetime().nullable(),
 	dueAt: z.iso.datetime().nullable(),
+	/** When the Instructor last recorded the overall review. */
 	reviewedAt: z.iso.datetime().nullable(),
+	/** When the Instructor last rated one of the Student's free-text answers. */
+	activityResponsesReviewedAt: z.iso.datetime().nullable(),
 	messageCount: z.number().int().nonnegative(),
 	activityCount: z.number().int().nonnegative(),
 	activityResponseCount: z.number().int().nonnegative(),
