@@ -211,6 +211,110 @@ code {
     0 0 0 1px hsl(0 0% 0% / 0.04);
 }
 
+/*
+ * The Rehearsal workspace: one grid, two views. Children never move in the
+ * React tree; `data-view` only assigns grid areas, so switching views is a
+ * style recalculation and the stage's canvas never remounts. Nothing here
+ * animates: the switch is the most frequent action in a session.
+ */
+.rehearsal-workspace {
+  position: relative;
+  display: grid;
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+.rehearsal-workspace > [data-area="transcript"] {
+  grid-area: transcript;
+}
+
+.rehearsal-workspace > [data-area="splitter"] {
+  grid-area: splitter;
+}
+
+.rehearsal-workspace > [data-area="stage"] {
+  grid-area: stage;
+}
+
+.rehearsal-workspace > [data-area="activities"] {
+  grid-area: activities;
+}
+
+/* Phones and tablets: Conversa stacks the stage over the transcript. */
+.rehearsal-workspace[data-view="conversa"] {
+  grid-template-rows: minmax(0, 42fr) minmax(0, 58fr);
+  grid-template-areas: "stage" "transcript";
+}
+
+/*
+ * Atividades takes the screen. The transcript stays mounted but leaves the
+ * layout: `visibility` keeps its scroll position, `content-visibility` skips
+ * its rendering work. The stage becomes the floating live card.
+ */
+.rehearsal-workspace[data-view="atividades"] {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "activities";
+}
+
+.rehearsal-workspace[data-view="atividades"] > [data-area="transcript"] {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  content-visibility: hidden;
+  pointer-events: none;
+}
+
+.rehearsal-workspace[data-view="atividades"] > [data-area="stage"] {
+  position: fixed;
+  right: 0.75rem;
+  /* Above the Finalize bar, which is about 4.5rem tall on a phone. */
+  bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  z-index: 30;
+  width: 7.5rem;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: 1rem;
+  box-shadow:
+    0 12px 32px -12px color-mix(in oklch, var(--foreground) 45%, transparent),
+    0 0 0 1px color-mix(in oklch, var(--foreground) 10%, transparent);
+}
+
+/* Desktop: a resizable side column beside the main area. */
+@media (min-width: 64rem) {
+  .rehearsal-workspace[data-view="conversa"] {
+    grid-template-columns: var(--rehearsal-conversa-side, 420px) 0.75rem minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "transcript splitter stage";
+  }
+
+  /* The stage shrinks to a live card above the transcript, beside the Activities. */
+  .rehearsal-workspace[data-view="atividades"] {
+    grid-template-columns: var(--rehearsal-atividades-side, 360px) 0.75rem minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "stage splitter activities"
+      "transcript splitter activities";
+  }
+
+  .rehearsal-workspace[data-view="atividades"] > [data-area="transcript"] {
+    position: static;
+    visibility: visible;
+    content-visibility: visible;
+    pointer-events: auto;
+    border-top: 1px solid var(--border);
+  }
+
+  .rehearsal-workspace[data-view="atividades"] > [data-area="stage"] {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: auto;
+    aspect-ratio: 4 / 3;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
 @keyframes typing-dot {
   0%,
   80%,

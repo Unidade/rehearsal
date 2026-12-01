@@ -41,7 +41,7 @@ Conversing --------------------> Completed
 ## Activities
 
 - Room Activities belong to one Room, are ordered, and are required unless explicitly optional.
-- Saving creates or updates an editable server-persisted Activity Response and never changes lifecycle state.
+- Saving creates or updates an editable server-persisted Activity Response and never changes lifecycle state. The Student workspace saves on its own: free text once typing rests (about 800 ms) or the field loses focus, a choice at once. An edit made during a save is sent right after it with the revision that save returned, so one Activity never has two saves in flight.
 - Responses are editable during Conversing and Completing; finalization, expiry and archival lock them. Saves and reviews require the current response revision.
 - Single-choice Activities are graded automatically from the authored correct option. Free-text responses are reviewed by the Instructor as `correct`, `partial`, or `incorrect`, with optional feedback; there are no numeric scores.
 - The Student sees feedback only once the Rehearsal is read-only, so practice stays on the interview and switching options can never reveal the correct one. Instructor feedback, per response and overall, then appears; automatic feedback appears only when the Room shows it. The Instructor may review earlier, and the Student's dashboard and workspace stay silent until then.
@@ -96,7 +96,7 @@ Workspace:
 - Finalizing during conversation requires confirming that interaction ends and responses lock permanently.
 - Completed, Expired, and Archived Rehearsals reopen the same workspace read-only, with the feedback the Student may see.
 
-Sheets: mobile navigation and Activities share one bottom Sheet built on Base UI Drawer, with Content and Full detents, an accessible handle, swipe dismissal, focus trapping, scroll arbitration, safe-area and keyboard handling, and reduced motion. Desktop Activities use a resizable panel beside the conversation. Both layouts share one Activity controller. See [web presentation ownership](../apps/web/README.md#presentation-ownership).
+Workspace views: the Rehearsal page has two views, Conversa and Atividades, switched from the header (or Alt+1 and Alt+2). Both views render the same mounted transcript, stage, and Activities in one grid; a switch only reassigns grid areas, so the avatar scene, the voice connection, and the live stream never remount, reconnect, or refetch. In Atividades the stage becomes a live card (beside the transcript on desktop, floating on phones) with the stakeholder's speaking state and mute, and the Activities show a navigator, required/optional tags, per-answer save status, and a pinned Finalize bar. Finalize first lets pending saves settle, then asks for an in-app confirmation when the conversation is still running. A read-only Rehearsal opens Atividades on its feedback: counts by verdict, the "Parecer do instrutor" card, and each answer with its verdict. See [web presentation ownership](../apps/web/README.md#presentation-ownership).
 
 ## Deferred
 
