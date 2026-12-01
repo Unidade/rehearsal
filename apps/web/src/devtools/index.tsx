@@ -1,5 +1,7 @@
 import { useEffect } from "react";
+import { useAudioStore } from "@/stores/audio-store";
 import { registerRehearsalDevtoolsControls } from "./rehearsal-controls";
+import { countRehearsalRenderProbeEvent } from "./render-probe";
 
 type RehearsalDevtoolsMountProps = {
 	onEngineOfflineChange: (offline: boolean) => void;
@@ -17,6 +19,19 @@ function DevelopmentRehearsalDevtoolsMount({
 			setEngineOffline: onEngineOfflineChange,
 		});
 	}, [onEngineOfflineChange]);
+
+	// Every live connection status change is counted, so a measurement can
+	// prove that a layout change never reconnects the room.
+	useEffect(
+		() =>
+			useAudioStore.subscribe((state, previous) => {
+				const status = state.liveAgentConnection.status;
+				if (status !== previous.liveAgentConnection.status) {
+					countRehearsalRenderProbeEvent(`live-connection:${status}`);
+				}
+			}),
+		[],
+	);
 
 	return null;
 }

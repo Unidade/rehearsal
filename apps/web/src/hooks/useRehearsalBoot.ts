@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useAudioStore } from "@/stores/audio-store";
 import { useAvatarStore } from "@/stores/avatar-store";
 import { useChatStore } from "@/stores/chat-store";
@@ -147,40 +148,46 @@ export function useRehearsalBoot(
 	});
 
 	const copy = selectPhaseCopy(phase, isVoiceEnabled);
+	const error =
+		phase === "asset-error"
+			? assetError
+			: phase === "session-error"
+				? sessionStartError
+				: phase === "audio-error" && liveAgentConnection.status === "failed"
+					? describeLiveAgentFailure(liveAgentConnection.failure.code)
+					: null;
 
-	return {
-		phase,
-		// Capture and transport start once the assets are on screen; the mic hook
-		// still waits for the gesture internally before touching getUserMedia.
-		isAudioEnabled:
-			phase === "awaiting-gesture" ||
-			phase === "connecting" ||
-			phase === "live" ||
-			phase === "interrupted" ||
-			phase === "audio-error",
-		// Only the phases with an empty stage justify covering it. From
-		// `awaiting-gesture` on, the avatar is loaded and greeting, so the wait is
-		// reported inline by the dock and the interaction stays colocated with the
-		// control it unlocks.
-		isOverlayVisible:
-			phase === "bootstrapping" ||
-			phase === "loading-assets" ||
-			phase === "starting-session" ||
-			phase === "session-error" ||
-			phase === "asset-error",
-		isMicLocked: !isVoiceEnabled || phase !== "live",
-		isVoiceEnabled,
-		title: copy.title,
-		description: copy.description,
-		error:
-			phase === "asset-error"
-				? assetError
-				: phase === "session-error"
-					? sessionStartError
-					: phase === "audio-error" && liveAgentConnection.status === "failed"
-						? describeLiveAgentFailure(liveAgentConnection.failure.code)
-						: null,
-	};
+	// One object per distinct state, so `memo` consumers such as the stage
+	// skip renders of their parent that change nothing here.
+	return useMemo(
+		() => ({
+			phase,
+			// Capture and transport start once the assets are on screen; the mic hook
+			// still waits for the gesture internally before touching getUserMedia.
+			isAudioEnabled:
+				phase === "awaiting-gesture" ||
+				phase === "connecting" ||
+				phase === "live" ||
+				phase === "interrupted" ||
+				phase === "audio-error",
+			// Only the phases with an empty stage justify covering it. From
+			// `awaiting-gesture` on, the avatar is loaded and greeting, so the wait is
+			// reported inline by the dock and the interaction stays colocated with the
+			// control it unlocks.
+			isOverlayVisible:
+				phase === "bootstrapping" ||
+				phase === "loading-assets" ||
+				phase === "starting-session" ||
+				phase === "session-error" ||
+				phase === "asset-error",
+			isMicLocked: !isVoiceEnabled || phase !== "live",
+			isVoiceEnabled,
+			title: copy.title,
+			description: copy.description,
+			error,
+		}),
+		[phase, isVoiceEnabled, copy.title, copy.description, error],
+	);
 }
 
 function describeLiveAgentFailure(code: LiveAgentFailureCode): string {
