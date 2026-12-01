@@ -72,6 +72,10 @@ export const LiveWaveform = ({
 	const needsRedrawRef = useRef(true);
 	const gradientCacheRef = useRef<CanvasGradient | null>(null);
 	const lastWidthRef = useRef(0);
+	// The canvas size in CSS pixels, kept by the ResizeObserver so the
+	// animation loop never forces a layout by measuring once per frame.
+	const canvasSizeRef = useRef({ width: 0, height: 0 });
+	const barColorRef = useRef<{ value: string; readAt: number } | null>(null);
 
 	const heightStyle = height;
 
@@ -81,9 +85,11 @@ export const LiveWaveform = ({
 		const container = containerRef.current;
 		if (!canvas || !container) return;
 
-		const resizeObserver = new ResizeObserver(() => {
-			const rect = container.getBoundingClientRect();
+		const resizeObserver = new ResizeObserver(([entry]) => {
+			const rect = entry?.contentRect ?? container.getBoundingClientRect();
 			const dpr = window.devicePixelRatio || 1;
+			canvasSizeRef.current = { width: rect.width, height: rect.height };
+			barColorRef.current = null;
 
 			canvas.width = rect.width * dpr;
 			canvas.height = rect.height * dpr;
@@ -356,7 +362,7 @@ export const LiveWaveform = ({
 
 		const animate = (currentTime: number) => {
 			// Render waveform
-			const rect = canvas.getBoundingClientRect();
+			const rect = canvasSizeRef.current;
 
 			// Update audio data if active
 			if (active && currentTime - lastUpdateRef.current > updateRate) {
@@ -451,14 +457,21 @@ export const LiveWaveform = ({
 			needsRedrawRef.current = active;
 			ctx.clearRect(0, 0, rect.width, rect.height);
 
-			const computedBarColor =
-				barColor ||
-				(() => {
-					const style = getComputedStyle(canvas);
-					// Try to get the computed color value directly
-					const color = style.color;
-					return color || "#000";
-				})();
+			// Reading the computed colour forces a style recalculation, so it is
+			// cached and refreshed at most once a second (enough for a theme switch).
+			let computedBarColor = barColor;
+			if (!computedBarColor) {
+				const cached = barColorRef.current;
+				if (cached && currentTime - cached.readAt < 1000) {
+					computedBarColor = cached.value;
+				} else {
+					computedBarColor = getComputedStyle(canvas).color || "#000";
+					barColorRef.current = {
+						value: computedBarColor,
+						readAt: currentTime,
+					};
+				}
+			}
 
 			const step = barWidth + barGap;
 			const barCount = Math.floor(rect.width / step);

@@ -6,9 +6,12 @@ import type { RehearsalBootState } from "@/hooks/useRehearsalBoot";
 export const RehearsalBootOverlay = memo(function RehearsalBootOverlay({
 	boot,
 	onRetry,
+	compact = false,
 }: {
 	boot: RehearsalBootState;
 	onRetry: () => void;
+	/** Inside the live card: the icon and title only. */
+	compact?: boolean;
 }) {
 	if (!boot.isOverlayVisible) return null;
 
@@ -28,7 +31,11 @@ export const RehearsalBootOverlay = memo(function RehearsalBootOverlay({
 		<div
 			role="status"
 			aria-live="polite"
-			className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-background/85 px-6 text-center backdrop-blur-sm"
+			className={
+				compact
+					? "absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-background/85 px-3 text-center backdrop-blur-sm"
+					: "absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-background/85 px-6 text-center backdrop-blur-sm"
+			}
 		>
 			<Icon
 				className={
@@ -42,10 +49,20 @@ export const RehearsalBootOverlay = memo(function RehearsalBootOverlay({
 				aria-hidden="true"
 			/>
 			<div className="space-y-1.5">
-				<p className="text-base font-medium text-foreground">{boot.title}</p>
-				<p className="mx-auto max-w-sm text-sm leading-6 text-muted-foreground">
-					{boot.error ?? boot.description}
+				<p
+					className={
+						compact
+							? "text-xs font-medium text-foreground"
+							: "text-base font-medium text-foreground"
+					}
+				>
+					{boot.title}
 				</p>
+				{compact ? null : (
+					<p className="mx-auto max-w-sm text-sm leading-6 text-muted-foreground">
+						{boot.error ?? boot.description}
+					</p>
+				)}
 			</div>
 			{isError ? (
 				<Button size="sm" className="mt-1 rounded-full px-5" onClick={onRetry}>

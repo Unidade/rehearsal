@@ -95,8 +95,10 @@ export function RehearsalActivityResponseFeedback({
  */
 export function RehearsalInstructorReviewCard({
 	review,
+	className,
 }: {
 	review: RehearsalReview;
+	className?: string;
 }) {
 	const cardRef = useRef<HTMLElement | null>(null);
 	const [expanded, setExpanded] = useState(true);
@@ -116,12 +118,15 @@ export function RehearsalInstructorReviewCard({
 			aria-labelledby={`${REHEARSAL_INSTRUCTOR_REVIEW_ANCHOR_ID}-title`}
 			// May arrive live while the Student rereads a finished Rehearsal: a short fade-and-settle
 			// bridges the stage moving down. Reduced motion keeps only the fade.
-			className="max-h-[40vh] shrink-0 overflow-y-auto border-b border-border bg-card px-5 py-3 outline-none transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] starting:-translate-y-1 starting:opacity-0 motion-reduce:starting:translate-y-0"
+			className={cn(
+				"scroll-mt-4 rounded-xl border border-border bg-card px-5 py-3 outline-none transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] starting:-translate-y-1 starting:opacity-0 motion-reduce:starting:translate-y-0",
+				className,
+			)}
 		>
 			<details
 				open={expanded}
 				onToggle={(event) => setExpanded(event.currentTarget.open)}
-				className="group mx-auto max-w-5xl"
+				className="group"
 			>
 				<summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-2 py-1 [&::-webkit-details-marker]:hidden">
 					<h2

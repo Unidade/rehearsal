@@ -18,7 +18,16 @@ Instructor drafts preserve Activity and option identities through editing and re
 
 `src/localization/` owns typed page dictionaries for `en` and `pt-BR`. The authenticated user's locale selects UI text, document language and `Intl` formatting; it does not alter route URLs or the Stakeholder's speech locale. Translation tokens identify role, page, element/state and intent, such as `studentDashboardPageTitle`. See [TanStack's i18n boundary](https://tanstack.com/router/latest/docs/guide/internationalization-i18n).
 
-Mobile navigation and Activities use the local `Sheet` wrapper over [Base UI Drawer](https://base-ui.com/react/components/drawer). Drawer owns focus trapping, gesture handling and scroll arbitration; the wrapper exposes Content/Full detents and an accessible handle. Dismissal reflects whether local work can be safely retained. Safe-area, keyboard and reduced-motion behavior belong to this presentation layer. Desktop Activities use a resizable panel with the same Activity controller. [Silk](https://silkhq.com/docs/sheet) is an interaction reference, not a runtime dependency.
+Mobile navigation uses the local `Sheet` wrapper over [Base UI Drawer](https://base-ui.com/react/components/drawer). Drawer owns focus trapping, gesture handling and scroll arbitration; the wrapper exposes Content/Full detents and an accessible handle. [Silk](https://silkhq.com/docs/sheet) is an interaction reference, not a runtime dependency.
+
+The Rehearsal workspace keeps the live session out of the render path:
+
+- `RehearsalWorkspaceLayout` is one CSS grid (`.rehearsal-workspace` in `styles.css`) whose transcript, stage and Activities never move in the React tree; `data-view` only assigns grid areas. The Activities pane sits in React `<Activity>`, so it is pre-rendered while hidden and keeps drafts, scroll and focus; the stage is never inside `<Activity>`, which would tear down its WebGL context.
+- A view switch is page state (`useRehearsalWorkspaceView`), not a navigation: TanStack's history wraps `history.replaceState`, so even a URL rewrite would rerun the root `beforeLoad` session fetch.
+- The route owns the Activity workspace but never subscribes to it. Components read narrow selections (`useRehearsalActivityWorkspaceSelection`, `useRehearsalActivityWorkspaceEntry`), and the controller keeps unchanged entries and id lists identical across publishes, so a keystroke re-renders one card.
+- The avatar canvas resizes debounced, after a switch or splitter drag has painted; the splitter writes a CSS variable inside an animation frame and renders nothing in React.
+
+`src/devtools/render-probe.tsx` wraps the workspace's subtrees in React `<Profiler>` during development and exposes commit counts, durations and live-connection transitions on `window.__rehearsalRenderProbe` (`summary()`, `reset()`). Production builds render the children directly.
 
 ## Development
 

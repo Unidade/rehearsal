@@ -4,42 +4,39 @@ import {
 	redirect,
 	useRouter,
 } from "@tanstack/react-router";
-import { useCallback } from "react";
-import { ClipboardList, TriangleAlert } from "lucide-react";
+import { useCallback, useEffect, useMemo } from "react";
+import { TriangleAlert } from "lucide-react";
 import {
-	ActivityWorkspacePanel,
-	useRehearsalActivityWorkspaceController,
-} from "@/components/rehearsal/activity-workspace-panel";
-import { RehearsalInstructorReviewCard } from "@/components/rehearsal/rehearsal-feedback";
+	REHEARSAL_ACTIVITIES_PANE_HEADING_ID,
+	RehearsalActivitiesPane,
+} from "@/components/rehearsal/activity-workspace/activities-pane";
+import { useRehearsalActivityWorkspace } from "@/components/rehearsal/activity-workspace/use-rehearsal-activity-workspace";
 import { RehearsalOnboarding } from "@/components/rehearsal/rehearsal-onboarding";
 import { RehearsalHeader } from "@/components/rehearsal/rehearsal-header";
-import { RehearsalTimer } from "@/components/rehearsal/rehearsal-timer";
-import { RehearsalStage } from "@/components/rehearsal/rehearsal-stage";
+import {
+	REHEARSAL_STAGE_PRESENTATION,
+	RehearsalStage,
+} from "@/components/rehearsal/rehearsal-stage";
+import { RehearsalViewSwitch } from "@/components/rehearsal/rehearsal-view-switch";
+import { RehearsalWorkspaceLayout } from "@/components/rehearsal/rehearsal-workspace-layout";
 import { TranscriptPanel } from "@/components/rehearsal/transcript-panel";
-import {
-	ResizableHandle,
-	ResizablePanel,
-	ResizablePanelGroup,
-} from "@/components/ui/resizable";
-import { Button, buttonVariants } from "@/components/ui/button";
-import {
-	Sheet,
-	SheetContent,
-	SheetDescription,
-	SheetTitle,
-	SheetTrigger,
-} from "@/components/ui/sheet";
+import { buttonVariants } from "@/components/ui/button";
 import { RehearsalDevtoolsMount } from "@/devtools";
+import { RehearsalRenderProbe } from "@/devtools/render-probe";
 import { useRehearsalWorkspaceRuntime } from "@/hooks/useRehearsalWorkspaceRuntime";
+import { useRehearsalWorkspaceView } from "@/hooks/useRehearsalWorkspaceView";
 import {
 	getRehearsalWorkspaceSnapshot,
 	type RehearsalLifecycleSnapshotCorruptedFailure,
 	type RehearsalWorkspaceSnapshot,
 } from "@/api/rehearsals";
 import { requireRouteRehearsalApiData } from "@/lib/route-api-data";
-
-/** Narrowest the transcript may render before a drag collapses it entirely. */
-const TRANSCRIPT_MIN_PX = 320;
+import {
+	readRequestedRehearsalWorkspaceView,
+	readRehearsalWorkspaceViewShortcut,
+	REHEARSAL_WORKSPACE_VIEW,
+	RehearsalWorkspaceSearchSchema,
+} from "@/lib/rehearsal-workspace-view";
 
 /**
  * The Rehearsal page.
@@ -52,6 +49,9 @@ const TRANSCRIPT_MIN_PX = 320;
 export const Route = createFileRoute(
 	"/_authenticated/student_/rehearsal/$rehearsalId",
 )({
+	// A link may request the Activities view; switching is page state and
+	// never reloads the workspace snapshot (there are no `loaderDeps`).
+	validateSearch: RehearsalWorkspaceSearchSchema,
 	loader: async ({ abortController, location, params }) => {
 		const result = await getRehearsalWorkspaceSnapshot(
 			params.rehearsalId,
@@ -88,10 +88,12 @@ function RehearsalRoute() {
 		return <RehearsalUnavailable failure={result.corruptedFailure} />;
 	}
 	return (
-		<RehearsalWorkspaceRoute
-			key={result.rehearsal.rehearsalId}
-			rehearsal={result.rehearsal}
-		/>
+		<RehearsalRenderProbe id="workspace-route">
+			<RehearsalWorkspaceRoute
+				key={result.rehearsal.rehearsalId}
+				rehearsal={result.rehearsal}
+			/>
+		</RehearsalRenderProbe>
 	);
 }
 
@@ -101,9 +103,19 @@ function RehearsalWorkspaceRoute({
 	rehearsal: RehearsalWorkspaceSnapshot;
 }) {
 	const router = useRouter();
+	const requestedView = Route.useSearch({
+		select: readRequestedRehearsalWorkspaceView,
+	});
+	const [view, changeRehearsalWorkspaceView] = useRehearsalWorkspaceView(
+		rehearsal.rehearsalId,
+		requestedView,
+	);
 	const workspace = rehearsal.workspace;
 	const room = workspace.room;
 	const interactionAccess = rehearsal.onboarding.interactionAccess;
+	const stakeholderName = workspace.avatar?.name.trim() || null;
+	const finalizationRequiresConversationEndConfirmation =
+		interactionAccess?.finalizationRequiresConversationEndConfirmation === true;
 	const {
 		boot,
 		audioControls,
@@ -117,24 +129,55 @@ function RehearsalWorkspaceRoute({
 	const reloadRehearsalWorkspace = useCallback(() => {
 		void router.invalidate();
 	}, [router]);
-	const activityWorkspaceController = useRehearsalActivityWorkspaceController({
+	const activityWorkspace = useRehearsalActivityWorkspace({
 		rehearsalId: rehearsal.rehearsalId,
 		activities: workspace.activities,
 		activityResponseEditingAllowed:
 			interactionAccess?.activityResponseEditingAllowed === true,
-		finalizationRequiresConversationEndConfirmation:
-			interactionAccess?.finalizationRequiresConversationEndConfirmation ===
-			true,
+		finalizationRequiresConversationEndConfirmation,
 		snapshotActivityResponses: rehearsal.activityResponses,
 		reloadRehearsalWorkspace,
 	});
-	const renderRehearsalActivityWorkspacePanel = (className?: string) => (
-		<ActivityWorkspacePanel
-			activities={workspace.activities}
-			lifecycleState={workspace.rehearsal.lifecycleState}
-			activityWorkspaceController={activityWorkspaceController}
-			className={className}
-		/>
+
+	const openConversation = useCallback(
+		() => changeRehearsalWorkspaceView(REHEARSAL_WORKSPACE_VIEW.CONVERSATION),
+		[changeRehearsalWorkspaceView],
+	);
+
+	useEffect(() => {
+		const handleShortcut = (event: KeyboardEvent) => {
+			const nextView = readRehearsalWorkspaceViewShortcut(event);
+			if (!nextView) return;
+			event.preventDefault();
+			changeRehearsalWorkspaceView(nextView);
+			if (nextView === REHEARSAL_WORKSPACE_VIEW.ACTIVITIES) {
+				// After the commit that reveals the pane.
+				requestAnimationFrame(() =>
+					document
+						.getElementById(REHEARSAL_ACTIVITIES_PANE_HEADING_ID)
+						?.focus(),
+				);
+			}
+		};
+		window.addEventListener("keydown", handleShortcut);
+		return () => window.removeEventListener("keydown", handleShortcut);
+	}, [changeRehearsalWorkspaceView]);
+
+	const viewSwitch = useMemo(
+		() => (
+			<RehearsalViewSwitch
+				view={view}
+				onViewChange={changeRehearsalWorkspaceView}
+				activityCount={workspace.activities.length}
+				activityWorkspace={activityWorkspace}
+			/>
+		),
+		[
+			view,
+			changeRehearsalWorkspaceView,
+			workspace.activities.length,
+			activityWorkspace,
+		],
 	);
 
 	if (isOnboardingVisible) {
@@ -148,73 +191,54 @@ function RehearsalWorkspaceRoute({
 
 	return (
 		<div className="flex h-dvh w-full flex-col overflow-hidden bg-background">
-			<RehearsalHeader
-				roomName={room.name}
-				stakeholderName={workspace.avatar?.name.trim() || null}
-				lifecycleState={workspace.rehearsal.lifecycleState}
-				isSceneLoading={boot.isOverlayVisible}
-				actions={
-					<Sheet
-						placement="bottom"
-						detents={["content", "full"]}
-						defaultDetent="full"
-					>
-						<SheetTrigger render={<Button variant="outline" size="sm" />}>
-							<ClipboardList className="size-4" />
-							<span className="hidden sm:inline">Atividades</span>
-						</SheetTrigger>
-						<SheetContent>
-							<div className="flex items-center justify-between gap-3 border-b px-4 pb-3">
-								<SheetTitle className="text-sm font-medium">
-									Atividades
-								</SheetTitle>
-								<RehearsalTimer
-									lifecycleState={workspace.rehearsal.lifecycleState}
-									isSceneLoading={boot.isOverlayVisible}
-								/>
-							</div>
-							<SheetDescription className="sr-only">
-								Edite respostas e finalize a prática
-							</SheetDescription>
-							{renderRehearsalActivityWorkspacePanel(
-								"h-auto min-h-0 flex-1 border-l-0",
-							)}
-						</SheetContent>
-					</Sheet>
+			<RehearsalRenderProbe id="header">
+				<RehearsalHeader
+					roomName={room.name}
+					stakeholderName={stakeholderName}
+					lifecycleState={workspace.rehearsal.lifecycleState}
+					isSceneLoading={boot.isOverlayVisible}
+					actions={viewSwitch}
+				/>
+			</RehearsalRenderProbe>
+			<RehearsalWorkspaceLayout
+				view={view}
+				transcript={
+					<RehearsalRenderProbe id="transcript">
+						<TranscriptPanel
+							initialMessages={rehearsal.messages}
+							workspace={workspace}
+						/>
+					</RehearsalRenderProbe>
+				}
+				stage={
+					<RehearsalRenderProbe id="stage">
+						<RehearsalStage
+							boot={boot}
+							onRetry={retryRehearsalRuntime}
+							presentation={
+								view === REHEARSAL_WORKSPACE_VIEW.ACTIVITIES
+									? REHEARSAL_STAGE_PRESENTATION.CARD
+									: REHEARSAL_STAGE_PRESENTATION.STAGE
+							}
+							stakeholderName={stakeholderName}
+							onOpenConversation={openConversation}
+						/>
+					</RehearsalRenderProbe>
+				}
+				activities={
+					<RehearsalRenderProbe id="activities">
+						<RehearsalActivitiesPane
+							activities={workspace.activities}
+							activityWorkspace={activityWorkspace}
+							readOnly={rehearsal.readOnlyReason !== null}
+							review={rehearsal.review ?? null}
+							finalizationRequiresConversationEndConfirmation={
+								finalizationRequiresConversationEndConfirmation
+							}
+						/>
+					</RehearsalRenderProbe>
 				}
 			/>
-			{rehearsal.review ? (
-				<RehearsalInstructorReviewCard review={rehearsal.review} />
-			) : null}
-			{/*
-			 * v4 sizes: strings are percentages, bare numbers are pixels. The
-			 * transcript opens at 35% of the stage and can be dragged shut, but it
-			 * never renders narrower than TRANSCRIPT_MIN_PX — below that the drag
-			 * snaps it to fully collapsed instead of squeezing the messages.
-			 */}
-			<ResizablePanelGroup
-				id="rehearsal"
-				orientation="horizontal"
-				className="min-h-0 flex-1"
-			>
-				<ResizablePanel
-					id="transcript"
-					defaultSize="35%"
-					minSize={TRANSCRIPT_MIN_PX}
-					maxSize="50%"
-					collapsible
-					collapsedSize={0}
-				>
-					<TranscriptPanel
-						initialMessages={rehearsal.messages}
-						workspace={workspace}
-					/>
-				</ResizablePanel>
-				<ResizableHandle withHandle />
-				<ResizablePanel id="stage" defaultSize="65%" minSize="30%">
-					<RehearsalStage boot={boot} onRetry={retryRehearsalRuntime} />
-				</ResizablePanel>
-			</ResizablePanelGroup>
 
 			{/* Development only; renders nothing in production builds. */}
 			<RehearsalDevtoolsMount

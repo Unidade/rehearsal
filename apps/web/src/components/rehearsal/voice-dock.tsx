@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from "framer-motion";
 import { Mic, MicOff } from "lucide-react";
 import { memo } from "react";
 import { LiveWaveform } from "@/components/ui/live-waveform";
@@ -52,10 +51,17 @@ const STATUS_DOT = {
 export const VoiceDock = memo(function VoiceDock({
 	phase,
 	hint,
+	compact = false,
 }: {
 	phase: RehearsalBootPhase;
 	/** The pre-Live wait, in the boot machine's words; empty once Live. */
 	hint?: string;
+	/**
+	 * Inside the live card: status and mute only. The waveform unmounts, which
+	 * also closes its own read-only capture and animation loop; the published
+	 * LiveKit track is untouched.
+	 */
+	compact?: boolean;
 }) {
 	const isMuted = useAudioStore((s) => s.isMuted);
 	const isUserSpeaking = useAudioStore((s) => s.isUserSpeaking);
@@ -76,26 +82,30 @@ export const VoiceDock = memo(function VoiceDock({
 
 	if (isReadOnly) return null;
 
+	// One tree for both sizes: the waveform keeps its place, so shrinking to
+	// the live card resizes it instead of reopening its capture and context.
 	return (
 		<div className="pointer-events-auto flex flex-col items-center gap-2">
-			<div
-				role="status"
-				aria-live="polite"
-				className="flex items-center gap-1.5 rounded-full border border-border/40 bg-background/70 px-2.5 py-1 backdrop-blur-sm"
-			>
-				<span
-					className="relative flex size-3 items-center justify-center"
-					aria-hidden="true"
+			{compact ? null : (
+				<div
+					role="status"
+					aria-live="polite"
+					className="flex items-center gap-1.5 rounded-full border border-border/40 bg-background/70 px-2.5 py-1 backdrop-blur-sm"
 				>
-					{spins ? (
-						<span className="absolute inset-0 animate-spin rounded-full border border-primary/25 border-t-primary" />
-					) : null}
-					<span className={`size-1.5 rounded-full ${tone}`} />
-				</span>
-				<span className="text-[10px] text-muted-foreground">{label}</span>
-			</div>
+					<span
+						className="relative flex size-3 items-center justify-center"
+						aria-hidden="true"
+					>
+						{spins ? (
+							<span className="absolute inset-0 animate-spin rounded-full border border-primary/25 border-t-primary" />
+						) : null}
+						<span className={`size-1.5 rounded-full ${tone}`} />
+					</span>
+					<span className="text-[10px] text-muted-foreground">{label}</span>
+				</div>
+			)}
 
-			{hint ? (
+			{hint && !compact ? (
 				<p
 					role="status"
 					aria-live="polite"
@@ -105,26 +115,50 @@ export const VoiceDock = memo(function VoiceDock({
 				</p>
 			) : null}
 
-			<div className="relative flex items-center gap-3 rounded-[28px] border border-border/50 bg-background/75 px-2 py-2 shadow-lg backdrop-blur-2xl">
-				<div className="relative w-32 sm:w-40">
+			<div
+				className={
+					compact
+						? "relative flex items-center gap-1.5 rounded-full border border-border/50 bg-background/80 p-1 pl-2 shadow-md backdrop-blur-xl"
+						: "relative flex items-center gap-3 rounded-[28px] border border-border/50 bg-background/75 px-2 py-2 shadow-lg backdrop-blur-2xl"
+				}
+			>
+				{compact ? (
+					<span
+						role="status"
+						aria-live="polite"
+						aria-label={label}
+						title={label}
+						className="relative flex size-3 shrink-0 items-center justify-center"
+					>
+						{spins ? (
+							<span className="absolute inset-0 animate-spin rounded-full border border-primary/25 border-t-primary" />
+						) : null}
+						<span className={`size-1.5 rounded-full ${tone}`} />
+					</span>
+				) : null}
+				<div
+					className={
+						compact ? "relative hidden w-12 sm:block" : "relative w-32 sm:w-40"
+					}
+				>
 					<LiveWaveform
 						active={isMicPipelineActive}
 						vadActive={isMicPipelineActive && isUserSpeaking}
 						processing={false}
 						deviceId={preferredMicDeviceId ?? undefined}
-						height={44}
+						height={compact ? 24 : 44}
 						barWidth={2}
 						barGap={2}
 						barRadius={1}
 						sensitivity={2}
 						mode="static"
 						fadeEdges={true}
-						fadeWidth={16}
+						fadeWidth={compact ? 6 : 16}
 						className="text-primary/80"
 					/>
 				</div>
 
-				<div className="h-8 w-px bg-border/60" />
+				{compact ? null : <div className="h-8 w-px bg-border/60" />}
 
 				{/*
 				 * During `awaiting-gesture` the button stays enabled and does nothing
@@ -135,7 +169,8 @@ export const VoiceDock = memo(function VoiceDock({
 				 */}
 				<button
 					type="button"
-					onClick={() => {
+					onClick={(event) => {
+						event.stopPropagation();
 						if (isLive) toggleMute();
 					}}
 					disabled={!isLive && !isAwaitingGesture}
@@ -150,27 +185,19 @@ export const VoiceDock = memo(function VoiceDock({
 					className="relative z-10 rounded-full outline-none focus-visible:ring-3 focus-visible:ring-primary/50 disabled:opacity-50"
 				>
 					<div
-						className={`flex size-14 items-center justify-center rounded-full transition-colors duration-200 ${
+						className={`flex items-center justify-center rounded-full transition-colors duration-200 ${
+							compact ? "size-8" : "size-14"
+						} ${
 							isMuted
 								? "bg-destructive text-white"
 								: "bg-primary text-primary-foreground"
 						}`}
 					>
-						<AnimatePresence mode="wait">
-							<motion.div
-								key={isMuted ? "muted" : "unmuted"}
-								initial={{ scale: 0, opacity: 0 }}
-								animate={{ scale: 1, opacity: 1 }}
-								exit={{ scale: 0, opacity: 0 }}
-								transition={{ duration: 0.15 }}
-							>
-								{isMuted ? (
-									<MicOff className="size-6" />
-								) : (
-									<Mic className="size-6" />
-								)}
-							</motion.div>
-						</AnimatePresence>
+						{isMuted ? (
+							<MicOff className={compact ? "size-4" : "size-6"} />
+						) : (
+							<Mic className={compact ? "size-4" : "size-6"} />
+						)}
 					</div>
 				</button>
 			</div>

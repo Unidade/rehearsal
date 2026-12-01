@@ -16,6 +16,7 @@ import {
 import { REHEARSAL_INSTRUCTOR_REVIEW_ANCHOR_ID } from "@/components/rehearsal/rehearsal-feedback";
 import { buttonVariants } from "@/components/ui/button";
 import { formatDueDateForViewer } from "@/lib/room-due-date";
+import { REHEARSAL_WORKSPACE_VIEW } from "@/lib/rehearsal-workspace-view";
 import { cn } from "@/lib/utils";
 import { studentPageDictionary, usePageTranslations } from "@/localization";
 import type { StudentRehearsalSummary } from "@rehearsal/shared/contracts/student";
@@ -205,8 +206,9 @@ function RehearsalCard({ rehearsal }: { rehearsal: StudentRehearsalSummary }) {
 							<Link
 								to="/student/rehearsal/$rehearsalId"
 								params={{ rehearsalId: rehearsal.rehearsalId }}
-								// Only the overall review has a card to land on; per-answer
-								// feedback sits under each answer in Atividades.
+								// Feedback lives in the Atividades view: the overall review
+								// card on top, per-answer feedback under each answer.
+								search={{ view: REHEARSAL_WORKSPACE_VIEW.ACTIVITIES }}
 								hash={
 									rehearsal.reviewedAt
 										? REHEARSAL_INSTRUCTOR_REVIEW_ANCHOR_ID

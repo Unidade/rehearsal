@@ -5,6 +5,7 @@ import type { RehearsalBootState } from "@/hooks/useRehearsalBoot";
 import { rehearsalAvatarLipsyncDriver } from "@/lib/lipsync";
 import { useAudioStore } from "@/stores/audio-store";
 import { useAvatarStore } from "@/stores/avatar-store";
+import { cn } from "@/lib/utils";
 import { RehearsalBootOverlay } from "./boot-overlay";
 import { VoiceDock } from "./voice-dock";
 
@@ -33,25 +34,76 @@ function RehearsalPracticeAvatarScene() {
 	);
 }
 
+/** How the stage shows: the large scene, or the live card beside the Activities. */
+export const REHEARSAL_STAGE_PRESENTATION = {
+	STAGE: "stage",
+	CARD: "card",
+} as const;
+export type RehearsalStagePresentation =
+	(typeof REHEARSAL_STAGE_PRESENTATION)[keyof typeof REHEARSAL_STAGE_PRESENTATION];
+
+/**
+ * The stage. Its avatar scene keeps the same place in the tree in both
+ * presentations, so switching to the live card only resizes the canvas: no
+ * remount, no new WebGL context, no reconnect. Only the chrome around the
+ * scene changes.
+ */
 export const RehearsalStage = memo(function RehearsalStage({
 	boot,
 	onRetry,
+	presentation = REHEARSAL_STAGE_PRESENTATION.STAGE,
+	stakeholderName,
+	onOpenConversation,
 }: {
 	boot: RehearsalBootState;
 	onRetry: () => void;
+	presentation?: RehearsalStagePresentation;
+	stakeholderName?: string | null;
+	/** The live card returns to the conversation when clicked. */
+	onOpenConversation?: () => void;
 }) {
+	const isCard = presentation === REHEARSAL_STAGE_PRESENTATION.CARD;
 	return (
 		<div className="relative flex h-full min-h-0 flex-col overflow-hidden bg-secondary/30">
 			<div className="relative flex flex-1 items-center justify-center overflow-hidden">
 				<RehearsalPracticeAvatarScene />
 			</div>
 
-			<RehearsalBootOverlay boot={boot} onRetry={onRetry} />
+			<RehearsalBootOverlay boot={boot} onRetry={onRetry} compact={isCard} />
 
-			<div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-2 pb-6">
+			{isCard ? (
+				<RehearsalStageLiveCardChrome
+					stakeholderName={stakeholderName ?? null}
+					onOpenConversation={onOpenConversation}
+				/>
+			) : null}
+
+			{/*
+			 * The dock keeps this slot in both presentations, so the waveform's
+			 * capture and audio context survive a switch.
+			 */}
+			<div
+				className={cn(
+					"pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2",
+					isCard ? "p-2" : "pb-6",
+				)}
+			>
 				{boot.phase === "awaiting-gesture" ? (
-					<StageGesture boot={boot} />
-				) : boot.phase === "audio-error" ? (
+					isCard ? (
+						<Button
+							size="sm"
+							className="pointer-events-auto rounded-full"
+							onClick={(event) => {
+								event.stopPropagation();
+								useAudioStore.getState().setHasUserInteracted();
+							}}
+						>
+							Entrar
+						</Button>
+					) : (
+						<StageGesture boot={boot} />
+					)
+				) : boot.phase === "audio-error" && !isCard ? (
 					<div className="pointer-events-auto flex flex-col items-center gap-2">
 						<p
 							role="alert"
@@ -70,6 +122,7 @@ export const RehearsalStage = memo(function RehearsalStage({
 				) : boot.isVoiceEnabled ? (
 					<VoiceDock
 						phase={boot.phase}
+						compact={isCard}
 						hint={
 							boot.isOverlayVisible ? undefined : (boot.error ?? boot.title)
 						}
@@ -79,6 +132,51 @@ export const RehearsalStage = memo(function RehearsalStage({
 		</div>
 	);
 });
+
+/**
+ * The live card's chrome: who is speaking and a way back to the
+ * conversation. Speaking state is read here, so a turn change re-renders this
+ * chrome and never the workspace.
+ */
+function RehearsalStageLiveCardChrome({
+	stakeholderName,
+	onOpenConversation,
+}: {
+	stakeholderName: string | null;
+	onOpenConversation?: () => void;
+}) {
+	const isStakeholderSpeaking = useAudioStore((s) => s.isLeiaSpeaking);
+	return (
+		<>
+			<button
+				type="button"
+				onClick={onOpenConversation}
+				aria-label="Voltar para a conversa"
+				className={cn(
+					"absolute inset-0 z-10 rounded-[inherit] outline-none ring-inset transition-shadow duration-150 focus-visible:ring-3 focus-visible:ring-primary/60",
+					isStakeholderSpeaking ? "ring-2 ring-emerald-500/80" : "",
+				)}
+			/>
+			<div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-1.5 p-2">
+				<span className="flex min-w-0 items-center gap-1.5 rounded-full bg-background/80 px-2 py-0.5 text-[11px] font-medium shadow-sm backdrop-blur-sm">
+					<span
+						aria-hidden="true"
+						className={cn(
+							"size-1.5 shrink-0 rounded-full",
+							isStakeholderSpeaking
+								? "bg-emerald-500"
+								: "bg-muted-foreground/50",
+						)}
+					/>
+					<span className="truncate">{stakeholderName ?? "Stakeholder"}</span>
+					<span className="sr-only">
+						{isStakeholderSpeaking ? " está falando" : ""}
+					</span>
+				</span>
+			</div>
+		</>
+	);
+}
 
 /**
  * The one gesture browsers require before they will play the Simulated

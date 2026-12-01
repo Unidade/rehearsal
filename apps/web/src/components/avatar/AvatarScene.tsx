@@ -14,6 +14,11 @@ import {
 } from "./avatar-scene-framing";
 import { Experience } from "./Experience";
 
+/** See the Canvas below: resize after a layout settles, not during it. */
+const AVATAR_SCENE_CANVAS_RESIZE = {
+	debounce: { resize: 120, scroll: 50 },
+} as const;
+
 /**
  * One avatar scene. Its visuals, speech input, framing, and greeting come in as
  * props, and its readiness and load failures go out only through its own
@@ -75,8 +80,17 @@ export const AvatarScene = memo(function AvatarScene({
 			<div className="relative h-full w-full bg-[#2d2d2d]">
 				{/* No light in the scene casts shadows (Environment-only lighting),
 				    so shadow maps stay disabled. */}
+				{/*
+				 * Resizing reallocates the drawing buffer synchronously (about
+				 * 27 ms on an integrated GPU at stage size). Debounced, a view
+				 * switch or a splitter drag paints first and resizes once it
+				 * settles; meanwhile `object-fit: cover` crops the old buffer
+				 * instead of stretching it.
+				 */}
 				<Canvas
 					dpr={[1, 1.5]}
+					resize={AVATAR_SCENE_CANVAS_RESIZE}
+					className="[&_canvas]:object-cover"
 					camera={{
 						position: [...AVATAR_SCENE_STUDENT_CAMERA.position],
 						fov: AVATAR_SCENE_STUDENT_CAMERA.fov,

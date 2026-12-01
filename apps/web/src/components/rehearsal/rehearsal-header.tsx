@@ -22,8 +22,8 @@ export const RehearsalHeader = memo(function RehearsalHeader({
 	isSceneLoading?: boolean;
 }) {
 	return (
-		<header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-4">
-			<div className="flex min-w-0 items-center gap-3">
+		<header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-card px-4 py-2 sm:h-14 sm:flex-nowrap sm:py-0">
+			<div className="flex min-w-0 flex-1 items-center gap-3">
 				<Link
 					to="/student"
 					aria-label="Voltar para minhas rehearsals"
@@ -49,7 +49,8 @@ export const RehearsalHeader = memo(function RehearsalHeader({
 			{/*
 			 * Actions sit to the right of the clock: Activities is where the
 			 * Student goes *after* reading the time left, so the countdown stays
-			 * the anchor and the button reads as what follows from it.
+			 * the anchor and the switch reads as what follows from it. On phones
+			 * the switch takes its own full-width row, where the thumb reaches it.
 			 */}
 			<div className="flex items-center gap-2">
 				<OutputVolumeControl />
@@ -59,8 +60,12 @@ export const RehearsalHeader = memo(function RehearsalHeader({
 						isSceneLoading={isSceneLoading}
 					/>
 				</div>
-				{actions}
 			</div>
+			{actions ? (
+				<div className="order-last w-full sm:order-none sm:w-auto [&_[role=tablist]]:w-full sm:[&_[role=tablist]]:w-auto">
+					{actions}
+				</div>
+			) : null}
 		</header>
 	);
 });
@@ -111,7 +116,7 @@ const OutputVolumeControl = memo(function OutputVolumeControl() {
 					<Volume2 className="size-4" />
 				)}
 			</Button>
-			<div className="w-16 shrink-0 py-2 sm:w-20">
+			<div className="hidden w-20 shrink-0 py-2 sm:block">
 				<Slider
 					aria-label="Volume de saída"
 					min={0}
