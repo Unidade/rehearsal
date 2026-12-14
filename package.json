@@ -28,6 +28,7 @@
     "check-types": "turbo run check-types",
     "compose": "dotenvx run -f .env -fk .env.keys -- docker compose",
     "dev": "turbo run dev",
+    "deploy:check": "dotenvx run -f .env -fk .env.keys -- node scripts/check-deployment.mjs",
     "env:check": "pnpm env:check:root && pnpm env:check:api && pnpm env:check:web && pnpm env:check:agent",
     "env:check:agent": "cd apps/agent && dotenvx check -f .env -fk ../../.env.keys",
     "env:check:api": "cd apps/api && dotenvx check -f .env -fk ../../.env.keys",
