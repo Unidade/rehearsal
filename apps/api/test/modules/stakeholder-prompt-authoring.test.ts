@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { onTestFinished, test } from 'vitest'
+import { onTestFinished, test, vi } from 'vitest'
 import { buildRehearsalTestServer } from '../helpers/rehearsal-test-server'
 import { STAKEHOLDER_CONVERSATION_BEHAVIOR_PRESET } from '@rehearsal/shared'
 import type { StakeholderPromptAuthoringRequest } from '@rehearsal/shared/contracts/stakeholder-prompt-authoring'
@@ -7,6 +7,7 @@ import {
   buildStakeholderPromptAuthoringModelInput,
   compileStakeholderPromptAuthoringResult,
   generateStakeholderPromptAuthoringDraft,
+  StakeholderPromptAuthoringProviderUnavailableError,
 } from '../../src/modules/stakeholder-prompts/stakeholder-prompt-authoring.service'
 import { VOICE_PROFILE } from '../../src/modules/live-agent/voice-profiles'
 
@@ -116,3 +117,36 @@ test('stakeholder prompt generation tells the model the voice gender the persona
   assert.equal(modelInput.stakeholderVoiceGender, 'male')
   assert.equal(modelInput.requiredOutputLanguage, 'pt-BR')
 })
+
+test.each([401, 403])(
+  'draft generation treats provider denial (%i) as unavailable configuration',
+  async (status) => {
+    const { app, closeRehearsalTestServer } = await buildRehearsalTestServer()
+    onTestFinished(closeRehearsalTestServer)
+    vi.stubGlobal('fetch', async () =>
+      Response.json({ error: { message: 'denied' } }, { status }),
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    const fastify = Object.create(app, {
+      config: {
+        value: {
+          ...app.config,
+          AI_DEBUG: false,
+          DEEPSEEK_API_KEY: 'test-provider-denied',
+        },
+      },
+    })
+    const result = await generateStakeholderPromptAuthoringDraft(fastify, {
+      ...request,
+      speechProfileId: VOICE_PROFILE.PORTUGUESE_MALE,
+    })
+    assert.ok(result.isErr())
+    assert.ok(
+      result.error instanceof
+        StakeholderPromptAuthoringProviderUnavailableError,
+    )
+    assert.equal(result.error.reason, 'provider-access-denied')
+  },
+)

@@ -6,6 +6,7 @@ import {
 } from '@rehearsal/shared/contracts/stakeholder-prompt-authoring'
 import { Result, TaggedError } from 'better-result'
 import type { FastifyInstance } from 'fastify'
+import OpenAI from 'openai'
 import type { ChatCompletionCreateParamsNonStreaming } from 'openai/resources/chat/completions'
 import { z } from 'zod'
 import {
@@ -26,7 +27,7 @@ export const STAKEHOLDER_PROMPT_AUTHORING_ERROR_NAME = {
 
 export class StakeholderPromptAuthoringProviderUnavailableError extends TaggedError(
   STAKEHOLDER_PROMPT_AUTHORING_ERROR_NAME.PROVIDER_UNAVAILABLE,
-)<{ reason: 'missing-api-key' }> {}
+)<{ reason: 'missing-api-key' | 'provider-access-denied' }> {}
 
 export class StakeholderPromptAuthoringGenerationFailedError extends TaggedError(
   STAKEHOLDER_PROMPT_AUTHORING_ERROR_NAME.GENERATION_FAILED,
@@ -159,8 +160,21 @@ export async function generateStakeholderPromptAuthoringDraft(
       getDeepSeekChatClient(
         fastify.config.DEEPSEEK_API_KEY!,
       ).chat.completions.create(completionRequest),
-    catch: (cause) =>
-      new StakeholderPromptAuthoringGenerationFailedError({ cause }),
+    catch: (cause) => {
+      if (
+        cause instanceof OpenAI.APIError &&
+        (cause.status === 401 || cause.status === 403)
+      ) {
+        fastify.log.warn(
+          { providerStatus: cause.status },
+          'DeepSeek refused prompt authoring access',
+        )
+        return new StakeholderPromptAuthoringProviderUnavailableError({
+          reason: 'provider-access-denied',
+        })
+      }
+      return new StakeholderPromptAuthoringGenerationFailedError({ cause })
+    },
   })
   if (generatedResponse.isErr()) return generatedResponse
 

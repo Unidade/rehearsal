@@ -28,7 +28,14 @@ export async function synthesizeSpeechProfilePreview(
     )
   if (audioResult.isErr()) {
     fastify.log.warn(
-      { err: audioResult.error, speechProfileId: profile.id },
+      {
+        speechProfileId: profile.id,
+        errorName: audioResult.error.name,
+        providerStatus:
+          'providerStatus' in audioResult.error
+            ? audioResult.error.providerStatus
+            : null,
+      },
       'speech profile preview synthesis failed',
     )
   }

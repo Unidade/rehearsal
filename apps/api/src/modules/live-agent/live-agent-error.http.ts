@@ -47,9 +47,11 @@ export function mapLiveAgentErrorToHttp(error: LiveAgentExpectedError): LiveAgen
       statusCode: StatusCodes.SERVICE_UNAVAILABLE,
       message: 'voice preview is not configured',
     }),
-    LiveAgentSpeechProfilePreviewSynthesisFailedError: () => ({
-      statusCode: StatusCodes.BAD_GATEWAY,
-      message: 'voice preview could not be synthesized',
-    }),
+    LiveAgentSpeechProfilePreviewSynthesisFailedError: ({ providerStatus }) => {
+      if (providerStatus === StatusCodes.UNAUTHORIZED || providerStatus === StatusCodes.FORBIDDEN) {
+        return { statusCode: StatusCodes.SERVICE_UNAVAILABLE, message: 'voice preview is not configured' }
+      }
+      return { statusCode: StatusCodes.BAD_GATEWAY, message: 'voice preview could not be synthesized' }
+    },
   })
 }

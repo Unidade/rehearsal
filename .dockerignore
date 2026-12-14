@@ -75,7 +75,7 @@ CONTEXT.md
 **/CONTEXT.md
 
 # Deployment descriptors — not needed to build an application image.
-docker-compose.yml
+compose.rehearsal.yaml
 **/Dockerfile
 **/.dockerignore
 deploy

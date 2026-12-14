@@ -1,7 +1,7 @@
 # Self-hosted LiveKit server — single node.
 #
 # API keys are NOT here: they come from the LIVEKIT_KEYS environment variable in
-# docker-compose.yml, so the one secret pair lives in the root .env alongside
+# compose.rehearsal.yaml, so the one secret pair lives in the root .env alongside
 # every other credential instead of being split across two files.
 
 port: 7880

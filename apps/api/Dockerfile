@@ -80,7 +80,7 @@ USER root
 EXPOSE 3001
 
 # Migrations are applied before the fixed foreground server process. To create
-# an account in the image, run: docker compose exec api node
+# an account in the image, run: pnpm compose exec api node
 # scripts/provision-user.ts --role instructor --email … --password … --name …
 # The named volume can outlive the image and may contain a database created by
 # a different image user. SQLite needs the database file and its sidecars to
