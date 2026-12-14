@@ -127,16 +127,24 @@ describe("Rehearsal typed messages over the live session", () => {
 		);
 	});
 
-	it("keeps a confirmation that arrives before the send completes", async () => {
-		const { sender, liveSends } = createControlledTypedMessageSender();
-		void sender.submitTypedMessage("Rápido", LIVE);
-		useChatStore.getState().confirmRehearsalTypedMessages(["client-message-1"]);
-		liveSends[0]?.resolve({ ok: true });
-		await settleMicrotasks();
-		expect(presentTypedMessage("client-message-1")).toBe(
-			REHEARSAL_TYPED_MESSAGE_PRESENTATION.STORED,
-		);
-	});
+	it.each([
+		{ ok: true } as const,
+		{ ok: false, message: "Desconectada." } as const,
+	])(
+		"keeps an early confirmation when the send resolves with %o",
+		async (result) => {
+			const { sender, liveSends } = createControlledTypedMessageSender();
+			void sender.submitTypedMessage("Rápido", LIVE);
+			useChatStore
+				.getState()
+				.confirmRehearsalTypedMessages(["client-message-1"]);
+			liveSends[0]?.resolve(result);
+			await settleMicrotasks();
+			expect(presentTypedMessage("client-message-1")).toBe(
+				REHEARSAL_TYPED_MESSAGE_PRESENTATION.STORED,
+			);
+		},
+	);
 
 	it("shows a refused send beside the message, keeps its text, and never resends it alone", async () => {
 		const { sender, liveSends } = createControlledTypedMessageSender();
@@ -265,27 +273,30 @@ describe("Rehearsal typed messages through the API fallback", () => {
 		).toBe(REHEARSAL_API_NETWORK_FAILURE_MESSAGE);
 	});
 
-	it("reports a reply failure after persistence as stored, and retries for the reply", async () => {
-		const { sender, apiTurns, storedClientMessageIds } =
-			createControlledTypedMessageSender();
-		void sender.submitTypedMessage("Registrada", API);
-		storedClientMessageIds.add("client-message-1");
-		apiTurns[0]?.resolve(networkFailure);
-		await settleMicrotasks();
-		expect(presentTypedMessage("client-message-1")).toBe(
-			REHEARSAL_TYPED_MESSAGE_PRESENTATION.REPLY_MISSING,
-		);
-		expect(
-			readTypedMessage("client-message-1")?.typedDelivery?.failureMessage,
-		).toBe(REHEARSAL_TYPED_MESSAGE_REPLY_FAILURE_MESSAGE);
+	it.each([API, LIVE])(
+		"recovers a missing API reply while connected through %s",
+		async (transport) => {
+			const { sender, apiTurns, storedClientMessageIds } =
+				createControlledTypedMessageSender();
+			void sender.submitTypedMessage("Registrada", API);
+			storedClientMessageIds.add("client-message-1");
+			apiTurns[0]?.resolve(networkFailure);
+			await settleMicrotasks();
+			expect(presentTypedMessage("client-message-1")).toBe(
+				REHEARSAL_TYPED_MESSAGE_PRESENTATION.REPLY_MISSING,
+			);
+			expect(
+				readTypedMessage("client-message-1")?.typedDelivery?.failureMessage,
+			).toBe(REHEARSAL_TYPED_MESSAGE_REPLY_FAILURE_MESSAGE);
 
-		void sender.retryTypedMessage("client-message-1", API);
-		await settleMicrotasks();
-		expect(apiTurns[1]?.command).toEqual({
-			message: "Registrada",
-			clientMessageId: "client-message-1",
-		});
-	});
+			void sender.retryTypedMessage("client-message-1", transport);
+			await settleMicrotasks();
+			expect(apiTurns[1]?.command).toEqual({
+				message: "Registrada",
+				clientMessageId: "client-message-1",
+			});
+		},
+	);
 
 	it("concludes nothing when Evidence cannot be read", async () => {
 		const { sender, apiTurns, makeEvidenceUnreadable } =

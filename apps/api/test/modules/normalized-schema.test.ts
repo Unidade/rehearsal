@@ -4,7 +4,10 @@ import { randomUUID, createHash } from 'node:crypto'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { onTestFinished, test } from 'vitest'
+import { replyToStudent } from '../../src/modules/conversations/stakeholder-reply.service'
+import * as stakeholderGateway from '../../src/modules/conversations/stakeholder-language-model.gateway'
+import { Result } from 'better-result'
+import { onTestFinished, test, vi } from 'vitest'
 import { eq } from 'drizzle-orm'
 import {
   ACTIVITY_TYPE,
@@ -365,4 +368,67 @@ test('transcript identity retries preserve one record and digest media never ser
   )
   await writeFile(join(app.rehearsalMediaRoot, media.storageKey), 'changed')
   assert.equal((await app.inject({ method: 'GET', url })).statusCode, 503)
+})
+
+test('retrying an unanswered question after another turn retrieves only its own reply', async () => {
+  const { app, rehearsalId, studentId } = await normalizedFixture()
+  const clientMessageId = randomUUID()
+  const first = expectDomainResultValue(
+    await appendRehearsalMessage(app, {
+      rehearsalId,
+      role: 'student',
+      content: 'Primeira',
+      clientMessageId,
+    }),
+  )
+  const second = expectDomainResultValue(
+    await replyToStudent(app, rehearsalId, studentId, 'Segunda', randomUUID()),
+  )
+  const retry = () =>
+    replyToStudent(app, rehearsalId, studentId, 'Primeira', clientMessageId)
+  const answer = expectDomainResultValue(await retry())
+  assert.notEqual(answer.id, second.id)
+  assert.match(answer.content, /Primeira/)
+  assert.equal(expectDomainResultValue(await retry()).id, answer.id)
+  const rows = await app.db
+    .select()
+    .from(messages)
+    .where(eq(messages.replyToMessageId, first.id))
+    .all()
+  assert.deepEqual(
+    rows.map((row) => row.id),
+    [answer.id],
+  )
+})
+
+test('archiving a Room during generation prevents a late answer from entering Evidence', async () => {
+  const { app, roomId, rehearsalId, studentId } = await normalizedFixture()
+  const generation = vi
+    .spyOn(stakeholderGateway, 'generateReply')
+    .mockImplementationOnce(async () => {
+      expectDomainResultValue(await archiveRoom(app, roomId))
+      return Result.ok('Late reply')
+    })
+  onTestFinished(() => {
+    generation.mockRestore()
+  })
+  const result = await replyToStudent(
+    app,
+    rehearsalId,
+    studentId,
+    'Pergunta',
+    randomUUID(),
+  )
+  assert.equal(generation.mock.calls.length, 1)
+  assert.ok(result.isErr())
+  assert.equal(
+    (
+      await app.db
+        .select()
+        .from(messages)
+        .where(eq(messages.content, 'Late reply'))
+        .all()
+    ).length,
+    0,
+  )
 })

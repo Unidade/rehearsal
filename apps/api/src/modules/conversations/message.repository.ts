@@ -22,6 +22,7 @@ type RehearsalMessageCommand = {
   provenance?: RehearsalMessageProvenance
   content: string
   clientMessageId?: string
+  replyToMessageId?: string
   createdAt?: Date
   modality?: typeof messages.$inferSelect.modality
   purpose?: typeof messages.$inferSelect.purpose
@@ -45,6 +46,21 @@ export async function appendRehearsalMessageInTransaction(
     (params.role === REHEARSAL_MESSAGE_ROLE.SYSTEM
       ? REHEARSAL_MESSAGE_PURPOSE.SYSTEM
       : REHEARSAL_MESSAGE_PURPOSE.TURN)
+  // Two workers may finish the same generation with different text.
+  // The first committed answer owns the turn.
+  if (params.replyToMessageId) {
+    const reply = await transaction
+      .select()
+      .from(messages)
+      .where(
+        and(
+          eq(messages.rehearsalId, params.rehearsalId),
+          eq(messages.replyToMessageId, params.replyToMessageId),
+        ),
+      )
+      .get()
+    if (reply) return Result.ok(reply)
+  }
   const conditions = []
   if (params.clientMessageId !== undefined)
     conditions.push(
@@ -106,6 +122,7 @@ export async function appendRehearsalMessageInTransaction(
         params.provenance ?? REHEARSAL_MESSAGE_PROVENANCE.SERVER_ATTESTED,
       content: params.content,
       clientMessageId: params.clientMessageId ?? null,
+      replyToMessageId: params.replyToMessageId ?? null,
       modality,
       purpose,
       recordingSource:

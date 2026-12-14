@@ -40,7 +40,7 @@ Propriedades TypeScript e contratos HTTP seguem o vocabulário da aplicação. C
 | `revisoes_ensaio` | Feedback geral, Instrutor e instante; PK/FK do Ensaio. |
 | `tentativas_voz` | Ensaio, geração, token por hash, LiveKit, estado e runtime. |
 | `falhas_tentativa_voz` | Falha terminal, etapa, código, correlação e instante; PK/FK da tentativa. |
-| `mensagens_ensaio` | Sequência, emissor, modalidade, origem, procedência e identidade de retry. |
+| `mensagens_ensaio` | Sequência, emissor, modalidade, origem, procedência e identidade de retry. A resposta digitada pela API identifica a pergunta em `id_mensagem_respondida`, com índice único por ensaio e pergunta. Para registros anteriores sem vínculo, somente a resposta da API imediatamente seguinte é reutilizada. |
 | `eventos_ciclo_vida_sala`, `eventos_ciclo_vida_ensaio` | Eventos ordenados por versão do agregado; eventos da Sala registram o autor. |
 | `eventos_feedback_ensaio` | Revisões do Instrutor (geral ou de uma resposta) ordenadas por versão de feedback do Ensaio; só invalidam a página do Estudante. |
 | `prorrogacoes_prazo_sala` | Prazos anterior/novo e referência ao evento da Sala que fornece autor e instante. |

@@ -6,6 +6,7 @@ import {
   runDatabaseResultTransaction,
   runDatabaseWriteTransaction,
   type AppDatabase,
+  type AppDatabaseTransaction,
 } from '../../db/database.js'
 import { roomExperienceConfigurations } from '../../db/domain.schema.js'
 import { activityHandler } from '../activities/activity-registry.js'
@@ -86,9 +87,33 @@ export async function getRehearsalForCapability(
 ): Promise<
   Result<RehearsalLifecycleRecord, RehearsalCommandAuthorizationError>
 > {
-  const recordResult = await getRehearsal(fastify, rehearsalId, studentId)
+  return runDatabaseWriteTransaction(fastify.db, (transaction) =>
+    authorizeStudentRehearsalCommand(
+      transaction,
+      rehearsalId,
+      studentId,
+      capability,
+    ),
+  )
+}
+
+export async function authorizeStudentRehearsalCommand(
+  transaction: AppDatabaseTransaction,
+  rehearsalId: string,
+  studentId: string,
+  capability: RehearsalCapability,
+): Promise<
+  Result<RehearsalLifecycleRecord, RehearsalCommandAuthorizationError>
+> {
+  const recordResult = await loadSynchronizedRehearsalLifecycleRecord(
+    transaction,
+    rehearsalId,
+    studentId,
+    currentRehearsalLifecycleInstant(),
+  )
   if (recordResult.isErr()) return recordResult
   const record = recordResult.value
+  if (!record) return Result.err(new RehearsalNotEnteredError({ rehearsalId }))
   const capabilityResult = authorizeRehearsalCapability(
     record.roomLifecycleState,
     record.snapshot.state,
