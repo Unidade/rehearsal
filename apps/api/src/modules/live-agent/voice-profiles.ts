@@ -15,12 +15,13 @@ import { STAKEHOLDER_DEEPSEEK_MODEL } from '../../shared/deepseek/deepseek-model
  * Rehearsal and Room; the Agent holds no model ids of its own. Bump `version`
  * whenever the pipeline changes. Existing Published Rooms keep their version.
  *
- * Fish Audio voice ids are public marketplace reference ids. Keep the two
- * profiles male because every Rehearsal avatar in the current catalogue is
- * male.
+ * Fish Audio voice ids are public marketplace reference ids. Instructors
+ * choose the voice independently of the avatar.
  */
 
 export const VOICE_PROFILE = {
+  ENGLISH_FEMALE: 'female-en-us',
+  PORTUGUESE_FEMALE: 'female-pt-br',
   ENGLISH_MALE: 'male-en-us',
   PORTUGUESE_MALE: 'male-pt-br',
 } as const
@@ -135,6 +136,22 @@ const VOICE_PROFILES: readonly VoiceProfileDefinition[] = [
     ),
   },
   {
+    id: VOICE_PROFILE.PORTUGUESE_FEMALE,
+    version: 1,
+    label: 'Feminina - Português (Brasil)',
+    gender: 'female',
+    voiceName: 'Beatriz',
+    language: 'pt',
+    locale: 'pt-BR',
+    previewSampleText:
+      'Olá! Eu sou a cliente desta entrevista. Pode me perguntar o que precisar sobre o nosso processo.',
+    pipeline: buildDeepgramDeepSeekFishPipeline(
+      'pt-BR',
+      'pt',
+      '0e26d2df0d0848e3b34099bfb55fd6ea',
+    ),
+  },
+  {
     id: VOICE_PROFILE.ENGLISH_MALE,
     version: 1,
     label: 'Male - English (United States)',
@@ -148,6 +165,22 @@ const VOICE_PROFILES: readonly VoiceProfileDefinition[] = [
       'en-US',
       'en',
       '802e3bc2b27e49c2995d23ef70e6ac89',
+    ),
+  },
+  {
+    id: VOICE_PROFILE.ENGLISH_FEMALE,
+    version: 1,
+    label: 'Female - English (United States)',
+    gender: 'female',
+    voiceName: 'Laura',
+    language: 'en',
+    locale: 'en-US',
+    previewSampleText:
+      'Hello! I am the client for this interview. Ask me anything you need to know about how we work.',
+    pipeline: buildDeepgramDeepSeekFishPipeline(
+      'en-US',
+      'en',
+      'e3cd384158934cc9a01029cd7d278634',
     ),
   },
 ]

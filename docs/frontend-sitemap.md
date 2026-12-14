@@ -30,7 +30,7 @@ There is no separate Student Activity or review route and no standalone Instruct
 
 ## Stakeholder preview
 
-The Stakeholder step of the Draft editor shows the selected avatar in the selected environment, framed as the Student sees it (the practice camera), head to feet, or on a small stage the Instructor can orbit. Each voice card plays a sample in that voice, and the preview can speak the authored First Message; the preview avatar lip-syncs to whichever sample plays.
+The Stakeholder step of the Draft editor shows the selected avatar in the selected environment, framed as the Student sees it (the practice camera), head to feet, or on a small stage the Instructor can orbit. Instructors choose a female or male voice in Brazilian Portuguese or US English independently of the avatar. The selected voice sets the language and gender for persona generation. Each voice card plays a sample in that voice, and the preview can speak the authored First Message; the preview avatar lip-syncs to whichever sample plays.
 
 `POST /api/instructor/speech-profiles/:speechProfileId/preview` answers `audio/mpeg` for an optional `text` of up to 400 characters, or the profile's own sample sentence. Fastify synthesizes it with the profile's recorded Fish voice, model, and Agent synthesis options, and keeps recent samples in memory, so replaying one does not call Fish again. Without `FISH_API_KEY` it answers 503 and authoring is otherwise unaffected. The preview owns its own AudioContext and lipsync driver, so it never shares audio or mouth movement with a Student's practice scene.
 
