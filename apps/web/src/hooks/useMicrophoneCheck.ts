@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAudioStore } from "@/stores/audio-store";
 
 export interface MicrophoneOption {
@@ -19,12 +19,9 @@ export interface MicrophoneCheck {
 	/** The device actually in use, as reported by the live track. */
 	activeDeviceId: string | null;
 	activeLabel: string | null;
-	/** 0–1 RMS of the preview stream, for the level meter. */
-	level: number;
+	track: MediaStreamTrack | null;
 	error: string | null;
 	select: (deviceId: string | null) => void;
-	/** Releases the preview capture; call before the rehearsal takes the device. */
-	release: () => void;
 }
 
 const PREVIEW_CONSTRAINTS: MediaTrackConstraints = {
@@ -45,7 +42,7 @@ const PREVIEW_CONSTRAINTS: MediaTrackConstraints = {
  * confirmed — no switching a running capture, no tearing down a VAD mid-call.
  *
  * The preview owns exactly one MediaStream at a time and hands the device back
- * with `release()` before the Rehearsal claims it.
+ * when deactivated before the Rehearsal claims it.
  */
 export function useMicrophoneCheck(active: boolean): MicrophoneCheck {
 	const preferredMicDeviceId = useAudioStore((s) => s.preferredMicDeviceId);
@@ -57,57 +54,61 @@ export function useMicrophoneCheck(active: boolean): MicrophoneCheck {
 	const [devices, setDevices] = useState<MicrophoneOption[]>([]);
 	const [activeDeviceId, setActiveDeviceId] = useState<string | null>(null);
 	const [activeLabel, setActiveLabel] = useState<string | null>(null);
-	const [level, setLevel] = useState(0);
+	const [track, setTrack] = useState<MediaStreamTrack | null>(null);
 	const [error, setError] = useState<string | null>(null);
 
-	const streamRef = useRef<MediaStream | null>(null);
-	const contextRef = useRef<AudioContext | null>(null);
-	const isReleasedRef = useRef(false);
-
-	const stopPreview = useCallback(() => {
-		for (const track of streamRef.current?.getTracks() ?? []) track.stop();
-		streamRef.current = null;
-		void contextRef.current?.close();
-		contextRef.current = null;
-		setLevel(0);
-	}, []);
-
-	const release = useCallback(() => {
-		isReleasedRef.current = true;
-		stopPreview();
-		setStatus("idle");
-	}, [stopPreview]);
-
-	const refreshDevices = useCallback(async () => {
-		const all = await navigator.mediaDevices.enumerateDevices();
-		setDevices(
-			all
-				.filter((device) => device.kind === "audioinput")
-				.map((device, index) => ({
-					deviceId: device.deviceId,
-					label: device.label || `Microfone ${index + 1}`,
-				})),
-		);
-	}, []);
-
-	// ── Preview capture ──
-	// Re-runs on every device change, which is safe precisely because nothing
-	// else holds the microphone during the check.
 	useEffect(() => {
-		if (!active || isReleasedRef.current) return;
-		if (!navigator.mediaDevices?.getUserMedia) {
+		if (!active) {
+			setStatus("idle");
+			return;
+		}
+		const media = navigator.mediaDevices;
+		if (!media?.getUserMedia) {
 			setStatus("unavailable");
 			return;
 		}
-
 		let cancelled = false;
-		let frame = 0;
+		let owned: MediaStream | null = null;
+		let enumeration = 0;
+		function refreshDevices() {
+			const version = ++enumeration;
+			void media
+				.enumerateDevices()
+				.then((devices) => {
+					if (cancelled || version !== enumeration) return;
+					setDevices(
+						devices
+							.filter((d) => d.kind === "audioinput")
+							.map((d, i) => ({
+								deviceId: d.deviceId,
+								label: d.label || `Microfone ${i + 1}`,
+							})),
+					);
+				})
+				.catch(() => {
+					/* A working input remains usable without labels. */
+				});
+		}
+		function ended() {
+			if (cancelled) return;
+			setTrack(null);
+			setStatus("unavailable");
+			setError(
+				"Microfone desconectado. Verifique a permissão e selecione uma entrada.",
+			);
+			refreshDevices();
+		}
 		setStatus("requesting");
 		setError(null);
-
-		void (async () => {
+		setTrack(null);
+		setActiveDeviceId(null);
+		setActiveLabel(null);
+		media.addEventListener("devicechange", refreshDevices);
+		// Let a discarded StrictMode mount cancel before asking for permission.
+		void Promise.resolve().then(async () => {
+			if (cancelled) return;
 			try {
-				const stream = await navigator.mediaDevices.getUserMedia({
+				const stream = await media.getUserMedia({
 					audio: preferredMicDeviceId
 						? {
 								...PREVIEW_CONSTRAINTS,
@@ -116,92 +117,49 @@ export function useMicrophoneCheck(active: boolean): MicrophoneCheck {
 						: PREVIEW_CONSTRAINTS,
 				});
 				if (cancelled) {
-					for (const track of stream.getTracks()) track.stop();
+					for (const input of stream.getTracks()) input.stop();
 					return;
 				}
-
-				stopPreview();
-				streamRef.current = stream;
-
-				// The browser is the authority on which device it actually opened —
-				// read it back instead of assuming the request was honoured.
-				const track = stream.getAudioTracks()[0] ?? null;
-				const settings = track?.getSettings();
-				setActiveDeviceId(settings?.deviceId ?? null);
-				setActiveLabel(track?.label ?? null);
-
-				// Labels are only populated once a grant exists, so the list is worth
-				// re-reading now even if it was read before.
-				await refreshDevices();
-
-				const context = new AudioContext();
-				contextRef.current = context;
-				const source = context.createMediaStreamSource(stream);
-				const analyser = context.createAnalyser();
-				analyser.fftSize = 1024;
-				analyser.smoothingTimeConstant = 0.5;
-				source.connect(analyser);
-				const samples = new Float32Array(analyser.fftSize);
-
-				const tick = () => {
-					analyser.getFloatTimeDomainData(samples);
-					let sum = 0;
-					for (const sample of samples) sum += sample * sample;
-					setLevel(Math.sqrt(sum / samples.length));
-					frame = requestAnimationFrame(tick);
-				};
-				frame = requestAnimationFrame(tick);
-
+				owned = stream;
+				const input = stream.getAudioTracks()[0];
+				if (!input || input.readyState === "ended") {
+					ended();
+					return;
+				}
+				input.addEventListener("ended", ended);
+				setTrack(input);
+				setActiveDeviceId(input.getSettings().deviceId ?? null);
+				setActiveLabel(input.label);
 				setStatus("ready");
+				refreshDevices();
 			} catch (err) {
 				if (cancelled) return;
-				const isDenied =
-					err instanceof DOMException &&
-					(err.name === "NotAllowedError" || err.name === "SecurityError");
-				const isMissingDevice =
-					err instanceof DOMException &&
-					(err.name === "OverconstrainedError" || err.name === "NotFoundError");
-
-				if (isMissingDevice && preferredMicDeviceId) {
-					// A stored id from a device that is no longer plugged in: drop the
-					// preference and let the effect re-run against the default.
-					console.warn("[Audio] Microfone salvo indisponível:", err);
+				const name = err instanceof DOMException ? err.name : "";
+				if (
+					preferredMicDeviceId &&
+					(name === "OverconstrainedError" || name === "NotFoundError")
+				) {
 					setPreferredMicDeviceId(null);
 					return;
 				}
-
-				setStatus(isDenied ? "denied" : "unavailable");
+				const denied = name === "NotAllowedError" || name === "SecurityError";
+				setStatus(denied ? "denied" : "unavailable");
 				setError(
-					isDenied
+					denied
 						? "Permita o acesso ao microfone na barra do navegador para continuar."
-						: err instanceof Error
-							? err.message
-							: "Não foi possível acessar o microfone.",
+						: "Não foi possível acessar o microfone.",
 				);
 			}
-		})();
-
+		});
 		return () => {
 			cancelled = true;
-			cancelAnimationFrame(frame);
+			media.removeEventListener("devicechange", refreshDevices);
+			for (const input of owned?.getTracks() ?? []) {
+				input.removeEventListener("ended", ended);
+				input.stop();
+			}
 		};
-	}, [
-		active,
-		preferredMicDeviceId,
-		refreshDevices,
-		setPreferredMicDeviceId,
-		stopPreview,
-	]);
-
-	useEffect(() => {
-		const mediaDevices = navigator.mediaDevices;
-		if (!mediaDevices?.addEventListener) return;
-		const handleChange = () => void refreshDevices();
-		mediaDevices.addEventListener("devicechange", handleChange);
-		return () => mediaDevices.removeEventListener("devicechange", handleChange);
-	}, [refreshDevices]);
-
-	useEffect(() => stopPreview, [stopPreview]);
+	}, [active, preferredMicDeviceId, setPreferredMicDeviceId]);
 
 	const select = useCallback(
 		(deviceId: string | null) => {
@@ -215,9 +173,8 @@ export function useMicrophoneCheck(active: boolean): MicrophoneCheck {
 		devices,
 		activeDeviceId,
 		activeLabel,
-		level,
+		track: active ? track : null,
 		error,
 		select,
-		release,
 	};
 }

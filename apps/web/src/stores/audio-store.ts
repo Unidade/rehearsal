@@ -11,6 +11,8 @@ interface AudioStore {
 	// ── State ──
 	liveAgentConnection: LiveAgentConnectionState;
 	isMicReady: boolean;
+	/** Borrowed from LiveKit. Only the runtime may stop it. */
+	microphoneTrack: MediaStreamTrack | null;
 	isAudioPlayerReady: boolean;
 	hasUserInteracted: boolean;
 	isMuted: boolean;
@@ -98,6 +100,7 @@ function writeStoredMicDeviceId(deviceId: string | null): void {
 const initialState = {
 	liveAgentConnection: LIVE_AGENT_IDLE_CONNECTION_STATE,
 	isMicReady: false,
+	microphoneTrack: null as MediaStreamTrack | null,
 	isAudioPlayerReady: false,
 	hasUserInteracted: false,
 	isMuted: false,
@@ -161,6 +164,7 @@ export const useAudioStore = create<AudioStore>((set) => ({
 			isAudioPlayerReady: state.isAudioPlayerReady,
 			isUserSpeaking: false,
 			userMediaStream: null,
+			microphoneTrack: null,
 		})),
 
 	reset: () =>

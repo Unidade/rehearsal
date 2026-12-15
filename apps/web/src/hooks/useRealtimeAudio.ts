@@ -31,7 +31,6 @@ export function useRealtimeAudio(
 	enabled: boolean,
 	isVoiceEnabled: boolean,
 ) {
-	const isMuted = useAudioStore((s) => s.isMuted);
 	const isDebugMode = isDebugAIModeClient();
 	const debugEnabled = enabled && isDebugMode;
 	const liveEnabled = enabled && !isDebugMode;
@@ -155,13 +154,6 @@ export function useRealtimeAudio(
 			conversation.disconnect();
 		};
 	}, [conversation, enabled, isDebugMode]);
-
-	// Mute survives reconnection: a fresh session publishes the microphone
-	// enabled, so the preference has to be reapplied.
-	useEffect(() => {
-		if (!isVoiceEnabled) return;
-		conversation.setMicMuted(isMuted);
-	}, [conversation, isMuted, isVoiceEnabled]);
 
 	// This command is caused by a debug-menu click, so it runs in that event's
 	// call stack instead of waiting for a state render followed by an Effect.

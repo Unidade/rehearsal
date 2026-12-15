@@ -1,5 +1,6 @@
 import { AlertTriangle, Loader2, Mic, MicOff } from "lucide-react";
-import { memo, useEffect } from "react";
+import { memo, useEffect, useRef } from "react";
+import { observeMicrophoneLevel } from "@/lib/microphone-level";
 import { useMicrophoneCheck } from "@/hooks/useMicrophoneCheck";
 
 /**
@@ -14,15 +15,27 @@ export const MicrophoneCheckPanel = memo(function MicrophoneCheckPanel({
 	/** Set once the Student starts, so the preview hands the device back. */
 	release: boolean;
 }) {
-	const check = useMicrophoneCheck(true);
+	const check = useMicrophoneCheck(!release);
 	const isBlocked = check.status === "denied" || check.status === "unavailable";
-	// The meter reads RMS, which sits low for ordinary speech; the gain only
-	// affects the bar, never a decision.
-	const meterValue = Math.min(1, check.level * 6);
-
+	const meter = useRef<HTMLDivElement>(null);
 	useEffect(() => {
-		if (release) check.release();
-	}, [release, check.release]);
+		const element = meter.current;
+		const bar = element?.firstElementChild;
+		if (!element || !(bar instanceof HTMLElement) || !check.track) return;
+		let announced = 0;
+		const stop = observeMicrophoneLevel(check.track, (level, time) => {
+			bar.style.transform = `scaleX(${level})`;
+			if (time - announced >= 250) {
+				element.setAttribute("aria-valuenow", level.toFixed(2));
+				announced = time;
+			}
+		});
+		return () => {
+			stop();
+			bar.style.transform = "scaleX(0)";
+			element.setAttribute("aria-valuenow", "0");
+		};
+	}, [check.track]);
 
 	return (
 		<section className="rounded-lg border border-border p-5">
@@ -45,7 +58,7 @@ export const MicrophoneCheckPanel = memo(function MicrophoneCheckPanel({
 				<select
 					value={check.activeDeviceId ?? ""}
 					onChange={(event) => check.select(event.target.value || null)}
-					disabled={isBlocked}
+					disabled={check.status === "denied"}
 					className="w-full rounded-lg border border-border bg-background px-2.5 py-2 text-sm disabled:opacity-50"
 				>
 					{check.devices.length === 0 ? (
@@ -79,11 +92,12 @@ export const MicrophoneCheckPanel = memo(function MicrophoneCheckPanel({
 					aria-label="Nível do microfone"
 					aria-valuemin={0}
 					aria-valuemax={1}
-					aria-valuenow={Number(check.level.toFixed(2))}
+					ref={meter}
+					aria-valuenow={0}
 				>
 					<div
-						className="h-full rounded-full bg-primary transition-[width] duration-75"
-						style={{ width: `${meterValue * 100}%` }}
+						className="h-full rounded-full bg-primary origin-left"
+						style={{ transform: "scaleX(0)" }}
 					/>
 				</div>
 			</div>

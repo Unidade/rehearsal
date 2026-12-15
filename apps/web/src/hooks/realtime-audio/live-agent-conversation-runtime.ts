@@ -2,6 +2,8 @@ import {
 	ConnectionState,
 	DisconnectReason,
 	type LocalParticipant,
+	type LocalTrack,
+	TrackEvent,
 	ParticipantKind,
 	type RemoteAudioTrack,
 	type RemoteParticipant,
@@ -93,7 +95,12 @@ interface LiveAgentConversationPlayback {
 /** The part of a LiveKit Room this runtime uses. */
 export type LiveAgentConversationRoom = Pick<
 	Room,
-	"state" | "canPlaybackAudio" | "connect" | "disconnect" | "startAudio" | "registerTextStreamHandler"
+	| "state"
+	| "canPlaybackAudio"
+	| "connect"
+	| "disconnect"
+	| "startAudio"
+	| "registerTextStreamHandler"
 > & {
 	on<Event extends keyof RoomEventCallbacks>(
 		event: Event,
@@ -223,6 +230,39 @@ export class LiveAgentConversationRuntime {
 	#playback: LiveAgentConversationPlayback | null = null;
 	#playbackGestureCleanup: (() => void) | null = null;
 	#greetingSeen = false;
+	#releaseMicrophone: (() => void) | null = null;
+	#mutePending = false;
+
+	#observePublication(track: LocalTrack) {
+		this.#releaseMicrophone?.();
+		const update = () => {
+			useAudioStore.setState({ microphoneTrack: track.mediaStreamTrack });
+		};
+		const ended = () => {
+			if (
+				track.mediaStreamTrack.readyState === "ended" &&
+				!useAudioStore.getState().isMuted
+			) {
+				this.#microphoneFailed();
+			}
+		};
+		track.on(TrackEvent.Restarted, update);
+		track.on(TrackEvent.Muted, ended);
+		this.#releaseMicrophone = () => {
+			track.off(TrackEvent.Restarted, update);
+			track.off(TrackEvent.Muted, ended);
+			useAudioStore.setState({ microphoneTrack: null });
+		};
+		update();
+	}
+
+	#microphoneFailed() {
+		this.#shouldStayConnected = false;
+		this.#teardown();
+		this.#setConnectionFailure({
+			code: LIVE_AGENT_FAILURE_CODE.CONNECTION_FAILED,
+		});
+	}
 
 	constructor(options: LiveAgentConversationRuntimeOptions) {
 		this.#options = options;
@@ -285,6 +325,9 @@ export class LiveAgentConversationRuntime {
 	/** Invalidates the current attempt, then releases what it held. Idempotent. */
 	#teardown() {
 		this.#generation += 1;
+		this.#releaseMicrophone?.();
+		this.#releaseMicrophone = null;
+		this.#mutePending = false;
 		this.#isConnecting = false;
 		this.#clearAgentReadyTimer();
 		const room = this.#room;
@@ -303,7 +346,7 @@ export class LiveAgentConversationRuntime {
 		audio.resetReadiness();
 		audio.setLeiaGenerating(false);
 		audio.setLeiaSpeaking(false);
-		audio.setMuted(false);
+		if (!this.#shouldStayConnected) audio.setMuted(false);
 	}
 
 	/**
@@ -396,10 +439,6 @@ export class LiveAgentConversationRuntime {
 				this.#setConnectionFailure(failure);
 				return;
 			}
-			const agentIsReady = hasConnectedLiveAgentParticipant(
-				room.remoteParticipants.values(),
-			);
-
 			// The microphone permission gesture is also what unlocks playback, so
 			// both are settled by this one call — but only where voice is allowed.
 			// In a text-only Room publishing is skipped entirely, which is what
@@ -411,9 +450,15 @@ export class LiveAgentConversationRuntime {
 				);
 			}
 			if (!isCurrent()) {
+				for (const publication of room.localParticipant.audioTrackPublications.values())
+					publication.track?.stop();
 				void room.disconnect().catch(() => {});
 				return;
 			}
+
+			const agentIsReady = hasConnectedLiveAgentParticipant(
+				room.remoteParticipants.values(),
+			);
 
 			this.#isConnecting = false;
 			this.#reconnectAttempts = 0;
@@ -467,7 +512,9 @@ export class LiveAgentConversationRuntime {
 		room.registerTextStreamHandler(TOPIC_TRANSCRIPTION, (reader, info) => {
 			if (!isCurrent()) return;
 			const startedAt = new Date().toISOString();
-			const projectLiveAgentTranscriptTurn = (turn: LiveAgentTranscriptTurn) => {
+			const projectLiveAgentTranscriptTurn = (
+				turn: LiveAgentTranscriptTurn,
+			) => {
 				if (!isCurrent()) return;
 				useChatStore.getState().upsertLiveAgentTranscriptMessage({
 					...turn,
@@ -520,6 +567,22 @@ export class LiveAgentConversationRuntime {
 		);
 
 		room
+			.on(RoomEvent.LocalTrackPublished, (publication) => {
+				if (
+					!isCurrent() ||
+					!this.#options.isVoiceEnabled() ||
+					publication.source !== Track.Source.Microphone ||
+					!publication.track
+				)
+					return;
+				this.#observePublication(publication.track);
+			})
+			.on(RoomEvent.LocalTrackUnpublished, (publication) => {
+				if (!isCurrent() || publication.source !== Track.Source.Microphone)
+					return;
+				this.#releaseMicrophone?.();
+				this.#releaseMicrophone = null;
+			})
 			.on(RoomEvent.ParticipantConnected, (participant) => {
 				if (participant.kind !== ParticipantKind.AGENT) return;
 				markLiveAgentParticipantConnected();
@@ -538,7 +601,7 @@ export class LiveAgentConversationRuntime {
 					useAudioStore.getState().outputVolume,
 				);
 				void room.startAudio().catch(() => {
-					this.#recoverBlockedRoomAudioPlayback(room);
+					if (isCurrent()) this.#recoverBlockedRoomAudioPlayback(room);
 				});
 			})
 			.on(RoomEvent.TrackUnsubscribed, (track) => {
@@ -587,7 +650,10 @@ export class LiveAgentConversationRuntime {
 				// A transport blip is a reconnection, not a dead rehearsal: report
 				// it so the dock says "Reconectando" rather than implying the
 				// Rehearsal restarted.
-				if (state === ConnectionState.Reconnecting && this.#shouldStayConnected) {
+				if (
+					state === ConnectionState.Reconnecting &&
+					this.#shouldStayConnected
+				) {
 					useAudioStore
 						.getState()
 						.setLiveAgentConnection({ status: "reconnecting" });
@@ -609,17 +675,20 @@ export class LiveAgentConversationRuntime {
 			// The Agent leaving is the end of the conversation: the API deletes
 			// the room on Stop, and the Rehearsal's own lifecycle does the same
 			// when its conversation window closes.
-			.on(RoomEvent.ParticipantDisconnected, (participant: RemoteParticipant) => {
-				if (!isCurrent()) return;
-				if (participant.kind !== ParticipantKind.AGENT) return;
-				console.log("[Audio] Agent left the room", participant.identity);
-				if (this.#shouldStayConnected) {
-					// The room itself can remain connected after the Agent leaves.
-					// Drop that stale room before the reconnect policy evaluates it.
-					this.#teardown();
-					this.scheduleReconnect("agente desconectado");
-				}
-			})
+			.on(
+				RoomEvent.ParticipantDisconnected,
+				(participant: RemoteParticipant) => {
+					if (!isCurrent()) return;
+					if (participant.kind !== ParticipantKind.AGENT) return;
+					console.log("[Audio] Agent left the room", participant.identity);
+					if (this.#shouldStayConnected) {
+						// The room itself can remain connected after the Agent leaves.
+						// Drop that stale room before the reconnect policy evaluates it.
+						this.#teardown();
+						this.scheduleReconnect("agente desconectado");
+					}
+				},
+			)
 			.on(RoomEvent.Disconnected, (reason) => {
 				if (!isCurrent()) return;
 				console.warn("[Audio] Room disconnected", reason);
@@ -671,9 +740,20 @@ export class LiveAgentConversationRuntime {
 		// Unmuting a text-only Room would publish the track the join step
 		// deliberately never published.
 		if (!this.#options.isVoiceEnabled()) return;
-		void this.#room?.localParticipant
+		const room = this.#room;
+		if (!room || this.#mutePending) return;
+		this.#mutePending = true;
+		void room.localParticipant
 			.setMicrophoneEnabled(!muted)
-			.catch(() => {});
+			.then(() => {
+				if (this.#room !== room) return;
+				this.#mutePending = false;
+				const latest = useAudioStore.getState().isMuted;
+				if (latest !== muted) this.setMicMuted(latest);
+			})
+			.catch(() => {
+				if (this.#room === room) this.#microphoneFailed();
+			});
 	};
 
 	setOutputVolume = (volume: number) => {

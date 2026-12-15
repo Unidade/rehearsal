@@ -4,6 +4,8 @@ import {
 	DisconnectReason,
 	ParticipantKind,
 	RoomEvent,
+	TrackEvent,
+	Track,
 } from "livekit-client";
 import {
 	LIVE_AGENT_FAILURE_ATTRIBUTE,
@@ -19,14 +21,22 @@ import {
 	type LiveAgentConversationRuntimeDependencies,
 } from "./live-agent-conversation-runtime";
 
-const AGENT = { kind: ParticipantKind.AGENT, identity: "agent", attributes: {} };
+const AGENT = {
+	kind: ParticipantKind.AGENT,
+	identity: "agent",
+	attributes: {},
+};
 
 class FakeLiveKitRoom extends EventEmitter {
 	state = ConnectionState.Disconnected;
 	canPlaybackAudio = true;
 	readonly remoteParticipants = new Map<
 		string,
-		{ kind: ParticipantKind; identity: string; attributes: Record<string, string> }
+		{
+			kind: ParticipantKind;
+			identity: string;
+			attributes: Record<string, string>;
+		}
 	>();
 	readonly microphoneTrack = { stop: vi.fn() };
 	readonly localParticipant = {
@@ -119,7 +129,8 @@ describe("LiveAgentConversationRuntime", () => {
 	});
 
 	it("joins, publishes the microphone, and reports a present Agent as connected", async () => {
-		const { runtime, rooms, dependencies } = createLiveAgentConversationHarness();
+		const { runtime, rooms, dependencies } =
+			createLiveAgentConversationHarness();
 		dependencies.createRoom.mockImplementationOnce(() => {
 			const room = new FakeLiveKitRoom();
 			room.joinAgent();
@@ -129,7 +140,9 @@ describe("LiveAgentConversationRuntime", () => {
 
 		await runtime.connect();
 
-		expect(rooms[0].localParticipant.setMicrophoneEnabled).toHaveBeenCalledWith(true);
+		expect(rooms[0].localParticipant.setMicrophoneEnabled).toHaveBeenCalledWith(
+			true,
+		);
 		expect(connectionStatus()).toEqual({ status: "connected" });
 		expect(runtime.isConnected()).toBe(true);
 	});
@@ -142,7 +155,9 @@ describe("LiveAgentConversationRuntime", () => {
 		await runtime.connect();
 		runtime.setMicMuted(false);
 
-		expect(rooms[0].localParticipant.setMicrophoneEnabled).not.toHaveBeenCalled();
+		expect(
+			rooms[0].localParticipant.setMicrophoneEnabled,
+		).not.toHaveBeenCalled();
 		expect(useAudioStore.getState().isMicReady).toBe(false);
 	});
 
@@ -175,14 +190,19 @@ describe("LiveAgentConversationRuntime", () => {
 	});
 
 	it("ignores events from a Room it has already replaced", async () => {
-		const { runtime, rooms, dependencies } = createLiveAgentConversationHarness();
+		const { runtime, rooms, dependencies } =
+			createLiveAgentConversationHarness();
 		await runtime.connect();
 		runtime.retryWithReplacementAttempt();
 		await vi.waitFor(() => expect(rooms).toHaveLength(2));
 		await vi.waitFor(() => expect(runtime.isConnected()).toBe(true));
 
 		rooms[0].emit(RoomEvent.Disconnected, DisconnectReason.SERVER_SHUTDOWN);
-		rooms[0].emit(RoomEvent.ParticipantAttributesChanged, { "lk.agent.state": "speaking" }, AGENT);
+		rooms[0].emit(
+			RoomEvent.ParticipantAttributesChanged,
+			{ "lk.agent.state": "speaking" },
+			AGENT,
+		);
 		await vi.runAllTimersAsync();
 
 		expect(dependencies.acquireAttachment).toHaveBeenCalledTimes(2);
@@ -202,7 +222,8 @@ describe("LiveAgentConversationRuntime", () => {
 	});
 
 	it("cancels a scheduled reconnect when the Student stops", async () => {
-		const { runtime, rooms, dependencies } = createLiveAgentConversationHarness();
+		const { runtime, rooms, dependencies } =
+			createLiveAgentConversationHarness();
 		await runtime.connect();
 		rooms[0].state = ConnectionState.Disconnected;
 		rooms[0].emit(RoomEvent.Disconnected, DisconnectReason.SIGNAL_CLOSE);
@@ -216,7 +237,8 @@ describe("LiveAgentConversationRuntime", () => {
 	});
 
 	it("backs off and reports a lost connection once retries are exhausted", async () => {
-		const { runtime, rooms, dependencies } = createLiveAgentConversationHarness();
+		const { runtime, rooms, dependencies } =
+			createLiveAgentConversationHarness();
 		await runtime.connect();
 		rooms[0].state = ConnectionState.Disconnected;
 		dependencies.acquireAttachment.mockImplementation(async () => {
@@ -256,7 +278,8 @@ describe("LiveAgentConversationRuntime", () => {
 	});
 
 	it("releases the Room when the Agent had already failed before the join, so a retry can connect", async () => {
-		const { runtime, rooms, dependencies } = createLiveAgentConversationHarness();
+		const { runtime, rooms, dependencies } =
+			createLiveAgentConversationHarness();
 		dependencies.createRoom.mockImplementationOnce(() => {
 			const room = new FakeLiveKitRoom();
 			room.joinAgent({
@@ -277,7 +300,8 @@ describe("LiveAgentConversationRuntime", () => {
 	});
 
 	it("waits for a gesture when autoplay is blocked and drops that wait on release", async () => {
-		const { runtime, rooms, gestureTarget } = createLiveAgentConversationHarness();
+		const { runtime, rooms, gestureTarget } =
+			createLiveAgentConversationHarness();
 		const addListener = vi.spyOn(gestureTarget, "addEventListener");
 		const removeListener = vi.spyOn(gestureTarget, "removeEventListener");
 		await runtime.connect();
@@ -291,5 +315,51 @@ describe("LiveAgentConversationRuntime", () => {
 		expect(removeListener).toHaveBeenCalledTimes(2);
 		gestureTarget.dispatchEvent(new Event("pointerdown"));
 		expect(rooms[0].startAudio).not.toHaveBeenCalled();
+	});
+
+	it("borrows the published track, follows replacements and drops stale listeners", async () => {
+		const { rooms, runtime } = createLiveAgentConversationHarness();
+		await runtime.connect();
+		const track = Object.assign(new EventEmitter(), {
+			mediaStreamTrack: { readyState: "live" },
+		});
+		rooms[0].emit(RoomEvent.LocalTrackPublished, {
+			source: Track.Source.Microphone,
+			track,
+		});
+		expect(useAudioStore.getState().microphoneTrack).toBe(
+			track.mediaStreamTrack,
+		);
+		track.mediaStreamTrack = { readyState: "live" };
+		track.emit(TrackEvent.Restarted);
+		expect(useAudioStore.getState().microphoneTrack).toBe(
+			track.mediaStreamTrack,
+		);
+		track.mediaStreamTrack.readyState = "ended";
+		track.emit(TrackEvent.Muted);
+		expect(connectionStatus().status).toBe("failed");
+		expect(track.listenerCount(TrackEvent.Restarted)).toBe(0);
+		expect(useAudioStore.getState().microphoneTrack).toBeNull();
+	});
+	it("serializes rapid mute and unmute, then fails closed when mute is rejected", async () => {
+		const { rooms, runtime } = createLiveAgentConversationHarness();
+		await runtime.connect();
+		const publish = rooms[0].localParticipant.setMicrophoneEnabled;
+		publish.mockClear();
+		const pending = deferred<undefined>();
+		publish.mockImplementationOnce(() => pending.promise);
+		for (const muted of [true, false, true, false]) {
+			useAudioStore.getState().setMuted(muted);
+			runtime.setMicMuted(muted);
+		}
+		expect(publish.mock.calls).toEqual([[false]]);
+		pending.resolve(undefined);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(publish.mock.calls).toEqual([[false], [true]]);
+		publish.mockRejectedValueOnce(new Error());
+		runtime.setMicMuted(true);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(rooms[0].microphoneTrack.stop).toHaveBeenCalledOnce();
+		expect(connectionStatus().status).toBe("failed");
 	});
 });
