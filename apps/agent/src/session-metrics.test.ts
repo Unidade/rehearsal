@@ -1,4 +1,5 @@
 import type { AgentMetrics } from '@livekit/agents';
+import { LIVE_AGENT_FAILURE_CODE, LIVE_AGENT_FAILURE_STAGE } from '@rehearsal/shared';
 import { describe, expect, it } from 'vitest';
 import { createSessionMetrics } from './session-metrics.ts';
 
@@ -61,7 +62,54 @@ describe('createSessionMetrics', () => {
       cancelledLlmRequests: 0,
       cancelledTtsRequests: 0,
       interruptions: 0,
+      transcriptAppend: {
+        latency: undefined,
+        stored: 0,
+        revoked: 0,
+        failed: 0,
+        skippedAfterFailure: 0,
+      },
+      recoverableProviderErrors: [],
+      unsettledTranscriptTurns: 0,
     });
+  });
+
+  it('counts transcript appends by outcome and times every one of them', () => {
+    const metrics = createSessionMetrics();
+    metrics.recordTranscriptAppend({ durationMs: 40, outcome: 'stored' });
+    metrics.recordTranscriptAppend({ durationMs: 60, outcome: 'stored' });
+    metrics.recordTranscriptAppend({ durationMs: 10_000, outcome: 'failed' });
+    metrics.recordTranscriptAppend({ durationMs: 30, outcome: 'revoked' });
+    metrics.recordTranscriptTurnSkipped();
+    metrics.recordTranscriptTurnSkipped();
+
+    expect(metrics.summarize().transcriptAppend).toEqual({
+      latency: { count: 4, meanMs: 2533, maxMs: 10_000 },
+      stored: 2,
+      revoked: 1,
+      failed: 1,
+      skippedAfterFailure: 2,
+    });
+  });
+
+  it('reports turns left unsettled at close as the latest count', () => {
+    const metrics = createSessionMetrics();
+    metrics.recordUnsettledTranscriptTurns(3);
+    metrics.recordUnsettledTranscriptTurns(1);
+    expect(metrics.summarize().unsettledTranscriptTurns).toBe(1);
+  });
+
+  it('counts recoverable provider errors per stage and code, in first-seen order', () => {
+    const metrics = createSessionMetrics();
+    const code = LIVE_AGENT_FAILURE_CODE.PROVIDER_UNAVAILABLE;
+    metrics.recordRecoverableProviderError({ stage: LIVE_AGENT_FAILURE_STAGE.TEXT_TO_SPEECH, code });
+    metrics.recordRecoverableProviderError({ stage: LIVE_AGENT_FAILURE_STAGE.SPEECH_TO_TEXT, code });
+    metrics.recordRecoverableProviderError({ stage: LIVE_AGENT_FAILURE_STAGE.TEXT_TO_SPEECH, code });
+
+    expect(metrics.summarize().recoverableProviderErrors).toEqual([
+      { stage: LIVE_AGENT_FAILURE_STAGE.TEXT_TO_SPEECH, code, count: 2 },
+      { stage: LIVE_AGENT_FAILURE_STAGE.SPEECH_TO_TEXT, code, count: 1 },
+    ]);
   });
 
   it('folds each latency series into a count, a mean and a max', () => {

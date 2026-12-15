@@ -1,4 +1,9 @@
 import type { AgentMetrics } from '@livekit/agents';
+import {
+  LIVE_AGENT_TRANSCRIPT_APPEND_OUTCOME,
+  type LiveAgentTranscriptAppendOutcome,
+} from './live-agent-transcript-writer.ts';
+import type { LiveAgentFailureStage, LiveAgentPipelineFailureCode } from '@rehearsal/shared';
 
 /**
  * One latency series, folded as it arrives.
@@ -49,6 +54,22 @@ export type SeriesSummary = {
   maxMs: number;
 };
 
+export type TranscriptAppendSummary = {
+  /** Time from starting each append to its answer, across every outcome. */
+  latency: SeriesSummary | undefined;
+  stored: number;
+  revoked: number;
+  failed: number;
+  /** Turns not attempted because an earlier append had failed. */
+  skippedAfterFailure: number;
+};
+
+export type RecoverableProviderErrorSummary = {
+  stage: LiveAgentFailureStage;
+  code: LiveAgentPipelineFailureCode;
+  count: number;
+};
+
 export type SessionMetricsSummary = {
   /** Time from the Student falling silent to the turn being called complete. */
   endOfUtterance: SeriesSummary | undefined;
@@ -64,11 +85,26 @@ export type SessionMetricsSummary = {
   cancelledLlmRequests: number;
   cancelledTtsRequests: number;
   interruptions: number;
+  transcriptAppend: TranscriptAppendSummary;
+  /** Provider errors the SDK recovered from, by stage and code. Retries are unchanged. */
+  recoverableProviderErrors: RecoverableProviderErrorSummary[];
+  /** Turns still unwritten when the close wait ended. Non-zero means Evidence was lost. */
+  unsettledTranscriptTurns: number;
 };
 
 export type SessionMetrics = {
   /** Fold one framework metric into the running totals. Allocation-free. */
   record: (metrics: AgentMetrics) => void;
+  recordTranscriptAppend: (observation: {
+    durationMs: number;
+    outcome: LiveAgentTranscriptAppendOutcome;
+  }) => void;
+  recordTranscriptTurnSkipped: () => void;
+  recordUnsettledTranscriptTurns: (unsettledTurns: number) => void;
+  recordRecoverableProviderError: (error: {
+    stage: LiveAgentFailureStage;
+    code: LiveAgentPipelineFailureCode;
+  }) => void;
   /** The whole session as one flat object, for a single log line at close. */
   summarize: () => SessionMetricsSummary;
 };
@@ -91,8 +127,43 @@ export function createSessionMetrics(): SessionMetrics {
   let cancelledLlmRequests = 0;
   let cancelledTtsRequests = 0;
   let interruptions = 0;
+  const transcriptAppendLatency = emptySeries();
+  let transcriptAppendsStored = 0;
+  let transcriptAppendsRevoked = 0;
+  let transcriptAppendsFailed = 0;
+  let transcriptTurnsSkipped = 0;
+  let unsettledTranscriptTurns = 0;
+  // Keyed by stage and code, in first-seen order. The map holds counts only:
+  // no provider message or transcript text ever reaches it.
+  const recoverableErrors = new Map<string, RecoverableProviderErrorSummary>();
 
   return {
+    recordTranscriptAppend({ durationMs, outcome }) {
+      observe(transcriptAppendLatency, durationMs);
+      switch (outcome) {
+        case LIVE_AGENT_TRANSCRIPT_APPEND_OUTCOME.STORED:
+          transcriptAppendsStored += 1;
+          return;
+        case LIVE_AGENT_TRANSCRIPT_APPEND_OUTCOME.REVOKED:
+          transcriptAppendsRevoked += 1;
+          return;
+        case LIVE_AGENT_TRANSCRIPT_APPEND_OUTCOME.FAILED:
+          transcriptAppendsFailed += 1;
+          return;
+      }
+    },
+    recordTranscriptTurnSkipped() {
+      transcriptTurnsSkipped += 1;
+    },
+    recordUnsettledTranscriptTurns(unsettledTurns) {
+      unsettledTranscriptTurns = unsettledTurns;
+    },
+    recordRecoverableProviderError({ stage, code }) {
+      const key = `${stage}/${code}`;
+      const existing = recoverableErrors.get(key);
+      if (existing) existing.count += 1;
+      else recoverableErrors.set(key, { stage, code, count: 1 });
+    },
     record(metrics) {
       switch (metrics.type) {
         case 'eou_metrics':
@@ -130,6 +201,15 @@ export function createSessionMetrics(): SessionMetrics {
       cancelledLlmRequests,
       cancelledTtsRequests,
       interruptions,
+      transcriptAppend: {
+        latency: summarizeSeries(transcriptAppendLatency),
+        stored: transcriptAppendsStored,
+        revoked: transcriptAppendsRevoked,
+        failed: transcriptAppendsFailed,
+        skippedAfterFailure: transcriptTurnsSkipped,
+      },
+      recoverableProviderErrors: Array.from(recoverableErrors.values(), (entry) => ({ ...entry })),
+      unsettledTranscriptTurns,
     }),
   };
 }

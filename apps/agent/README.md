@@ -37,9 +37,18 @@ could not store ends the attempt. The worker publishes the stable code and
 stage on `rehearsal.live_agent.failure` for the browser, waits for transcript
 writes already queued, and reports the stage, code, whether the Stakeholder had
 begun speaking the reply, and a correlation id to the API. The API records the
-failure against the attempt and ends the attempt; provider details stay in the
-worker log under the correlation id. The Rehearsal and its Evidence are
+failure against the attempt and ends the attempt; the worker logs the stable code and correlation id. The Rehearsal and its Evidence are
 untouched, and the Student's retry starts a new attempt.
+
+Transcript writes go one at a time and are not retried by the worker. After the
+first rejected write, later turns are skipped rather than stored after a gap.
+Waiting for queued writes, on failure or at close, is bounded to twelve seconds to allow one ten-second API timeout. The queue accepts up to 64 unsettled writes. Overflow ends the attempt and drains the accepted prefix. Any turns still unwritten when it ends are logged and counted.
+
+Each Rehearsal closes with one `live agent session metrics` log line. It holds
+latency for provider stages and transcript appends, appends by outcome (stored,
+revoked, failed, skipped), recoverable provider errors by stage and code, turns
+unwritten at close, and the failure's correlation id when there was one. It
+contains no transcript text or provider messages.
 
 ## Running it
 
@@ -85,7 +94,8 @@ it — naming the variable and what it is for, rather than surfacing whatever
 | `src/environment.ts`   | Which variables are needed, when, and what each one is for.          |
 | `src/job-metadata.ts`  | Parses the dispatch metadata carrying the session token.             |
 | `src/live-agent-greeting.ts` | Speaks the opening line once the Student has joined the room. |
-| `src/live-agent-transcript-order.ts` | Holds turns reported while the Stakeholder speaks and writes them in conversation order. |
+| `src/live-agent-transcript-order.ts` | Holds turns reported while the Stakeholder speaks and releases them in conversation order. |
+| `src/live-agent-transcript-writer.ts` | Writes released turns one at a time, latches the first failed append, and bounds the wait for queued writes. |
 | `src/live-agent-language-model.ts` | The DeepSeek language model, with thinking disabled. |
 
 The Agent is dispatched before the Student's browser joins, so it waits for
