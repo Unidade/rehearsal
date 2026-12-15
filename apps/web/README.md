@@ -80,3 +80,7 @@ Run `pnpm --dir apps/web exec vite --port 5189 --strictPort`, then `pnpm exec no
 These are development component measurements. Callback time includes instrumentation. The original probe checked all bars and detected no pulse. The new probe checks just the newest bar to exclude residual history. Neither measures scanout, physical devices, WebGL load or a full conversation.
 
 The inline audio error button invokes the same workspace retry command as the boot overlay. It replaces the failed live attempt without navigating away or discarding local Activity edits. After microphone denial, restore permission before retrying.
+
+### Practice rendering
+
+The practice canvas follows its own visible frame times. When at least 12 of 16 frames exceed 40 ms, it reduces WebGL pixel ratio to 0.65. It restores normal resolution after 240 consecutive frames below 22 ms. Hidden intervals and pauses over a second reset the sample. The policy trades detail for rendering time on slow devices. Instructor preview framing, the microphone canvas and transcript resolution are independent.

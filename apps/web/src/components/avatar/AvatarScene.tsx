@@ -1,4 +1,5 @@
-import { Canvas } from "@react-three/fiber";
+import { createAvatarFrameBudget } from "@/lib/avatar-frame-budget";
+import { Canvas, useFrame } from "@react-three/fiber";
 import { memo, Suspense, useMemo, useRef, useState } from "react";
 import { ScenePerf } from "@/devtools/ScenePerf";
 import type { AvatarLipsyncDriver } from "@/lib/lipsync";
@@ -18,6 +19,19 @@ import { Experience } from "./Experience";
 const AVATAR_SCENE_CANVAS_RESIZE = {
 	debounce: { resize: 120, scroll: 50 },
 } as const;
+
+function PracticeFrameMonitor({
+	onChange,
+}: {
+	onChange: (reduced: boolean) => void;
+}) {
+	const sample = useMemo(createAvatarFrameBudget, []);
+	useFrame((_, delta) => {
+		const next = sample(delta, document.visibilityState === "visible");
+		if (next !== undefined) onChange(next);
+	});
+	return null;
+}
 
 /**
  * One avatar scene. Its visuals, speech input, framing, and greeting come in as
@@ -46,6 +60,7 @@ export const AvatarScene = memo(function AvatarScene({
 	/** The owner's current failure; clearing it retries with a fresh subtree. */
 	assetError: string | null;
 } & AvatarSceneReports) {
+	const [reducedResolution, setReducedResolution] = useState(false);
 	const sceneKey = createAvatarSceneKey(modelPath, backgroundImage);
 	const sceneKeyRef = useRef(sceneKey);
 	sceneKeyRef.current = sceneKey;
@@ -88,7 +103,7 @@ export const AvatarScene = memo(function AvatarScene({
 				 * instead of stretching it.
 				 */}
 				<Canvas
-					dpr={[1, 1.5]}
+					dpr={!framing && reducedResolution ? 0.65 : [1, 1.5]}
 					resize={AVATAR_SCENE_CANVAS_RESIZE}
 					className="[&_canvas]:object-cover"
 					camera={{
@@ -98,6 +113,9 @@ export const AvatarScene = memo(function AvatarScene({
 					style={{ height: "100%", width: "100%" }}
 				>
 					<Suspense fallback={null} key={sceneKey}>
+						{!framing ? (
+							<PracticeFrameMonitor onChange={setReducedResolution} />
+						) : null}
 						<Experience
 							modelPath={modelPath}
 							backgroundImage={backgroundImage}
