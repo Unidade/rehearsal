@@ -21,14 +21,14 @@ const errorHandlerPlugin: FastifyPluginAsync = async (app) => {
     if (error instanceof HttpError) return sendValidatedHttpErrorResponse(reply, error.statusCode, { message: error.message })
 
     if ((error as NodeJS.ErrnoException).code === 'ECONNREFUSED') {
-      request.log.error(error)
+      request.log.error({ err: error }, 'request failed')
       return sendValidatedHttpErrorResponse(reply, StatusCodes.SERVICE_UNAVAILABLE, { message: 'Database is unavailable' })
     }
 
     if (hasZodFastifySchemaValidationErrors(error)) {
       const first = error.validation[0]
       const msg = first?.message ?? 'Request validation failed'
-      request.log.warn({ validation: error.validation }, 'request validation failed')
+      request.log.warn({ invalidFields: error.validation.length }, 'request validation failed')
       return sendValidatedHttpErrorResponse(reply, StatusCodes.BAD_REQUEST, { message: msg })
     }
 
@@ -41,7 +41,7 @@ const errorHandlerPlugin: FastifyPluginAsync = async (app) => {
       return sendValidatedHttpErrorResponse(reply, fastifyClientError.data.statusCode, { message: fastifyClientError.data.message })
     }
 
-    request.log.error(error)
+    request.log.error({ err: error }, 'request failed')
     return sendValidatedHttpErrorResponse(reply, StatusCodes.INTERNAL_SERVER_ERROR, HTTP_INTERNAL_SERVER_ERROR_RESPONSE)
   })
 }

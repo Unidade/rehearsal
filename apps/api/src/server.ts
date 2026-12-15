@@ -14,6 +14,7 @@ import closeWithGrace from 'close-with-grace'
 // Import your application as a normal plugin.
 import serviceApp from './app.js'
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod'
+import { resolveRequestCorrelationId } from './shared/observability/request-correlation.js'
 
 /**
  * Do not use NODE_ENV to determine what logger (or any env related feature) to use
@@ -38,7 +39,16 @@ function getLoggerOptions() {
 }
 
 const app = Fastify({
-  logger: getLoggerOptions(),
+  logger: {
+    ...getLoggerOptions(),
+    serializers: {
+      req: (request) => ({ method: request.method }),
+      err: (error) => ({ type: error.name, message: 'request failed', stack: '', status: error.statusCode }),
+    },
+  },
+  // Validated inbound ids are kept; others get a UUID unique across API processes.
+  requestIdHeader: false,
+  genReqId: resolveRequestCorrelationId,
   // Apply recommended timeouts to prevent slow or idle clients from holding connections open
   connectionTimeout: 120_000,
   requestTimeout: 60_000,
