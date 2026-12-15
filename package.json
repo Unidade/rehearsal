@@ -41,6 +41,6 @@
     "lint": "turbo run lint",
     "prepare": "lefthook install",
     "test": "turbo run test",
-    "verify": "pnpm env:check && pnpm env:scan && turbo run lint check-types test build"
+    "verify": "pnpm env:check && pnpm env:scan && node --test scripts/check-deployment.test.mjs && turbo run lint check-types test build"
   }
 }

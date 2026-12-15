@@ -1,0 +1,23 @@
+# Use only with an isolated project name and pnpm compose.
+services:
+  api:
+    ports: !override ["127.0.0.1:13001:3001"]
+    environment:
+      PUBLIC_URL: http://localhost:13001
+      LIVEKIT_URL: ws://localhost:17880
+  livekit:
+    ports: !override ["127.0.0.1:17880:7880","127.0.0.1:17881:17881","127.0.0.1:17882:17882/udp"]
+    volumes: !reset []
+    configs:
+      - source: smoke_livekit
+        target: /etc/livekit.yaml
+configs:
+  smoke_livekit:
+    content: |
+      port: 7880
+      rtc:
+        tcp_port: 17881
+        udp_port: 17882
+        use_external_ip: false
+      turn:
+        enabled: false
