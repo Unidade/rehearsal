@@ -11,6 +11,7 @@ import type {
 import { ServerOptions, cli, defineAgent, voice } from '@livekit/agents';
 import {
   LIVE_AGENT_FAILURE_ATTRIBUTE,
+  LIVE_AGENT_SPEECH_ATTRIBUTE,
   LIVE_AGENT_FAILURE_CODE,
   LIVE_AGENT_FAILURE_STAGE,
   REHEARSAL_MESSAGE_ROLE,
@@ -228,12 +229,10 @@ export default defineAgent({
       try {
         if (!ctx.room.isConnected) await ctx.connect();
         await ctx.room.localParticipant?.setAttributes({
-          [LIVE_AGENT_FAILURE_ATTRIBUTE]: serializeLiveAgentFailure({ code, stage }),
+          [LIVE_AGENT_FAILURE_ATTRIBUTE]: serializeLiveAgentFailure({ code, stage, correlationId }),
         });
       } catch {
-        console.error(
-          `live agent failure ${correlationId}: could not tell the browser`,
-        );
+        console.error(`live agent failure ${correlationId}: could not tell the browser`);
       }
       // Turns already spoken are stored before the attempt's token is revoked,
       // within the drain bound.
@@ -272,9 +271,7 @@ export default defineAgent({
     try {
       context = await readLiveAgentSessionContext(liveAgentSessionToken);
     } catch {
-      console.error(
-        `rehearsal ${jobMetadata.rehearsalId}: could not read the live agent session`,
-      );
+      console.error(`rehearsal ${jobMetadata.rehearsalId}: could not read the live agent session`);
       ctx.shutdown('live agent session unavailable');
       return;
     }
@@ -313,14 +310,48 @@ export default defineAgent({
     const persistedItemIds = new Set<string>();
     let authoredOpeningRequested = false;
 
-    /**
-     * `record` only folds numbers into counters, which is deliberate: this
-     * handler runs on the session's own task, once per stage per turn, so any
-     * work here is charged straight to the Student's turn latency. Nothing is
-     * written to the API and no timer is started.
-     */
-    session.on(voice.AgentSessionEventTypes.MetricsCollected, (event) => {
-      sessionMetrics.record(event.metrics);
+    // LiveKit's speech handle joins the SDK stages without comparing clocks.
+    session.on(voice.AgentSessionEventTypes.SpeechCreated, ({ speechHandle }) => {
+      void ctx.room.localParticipant
+        ?.setAttributes({
+          [LIVE_AGENT_SPEECH_ATTRIBUTE]: speechHandle.id,
+        })
+        .catch(() => {});
+    });
+    session.on(voice.AgentSessionEventTypes.MetricsCollected, ({ metrics }) => {
+      sessionMetrics.record(metrics);
+      if (
+        metrics.type !== 'llm_metrics' &&
+        metrics.type !== 'tts_metrics' &&
+        metrics.type !== 'eou_metrics'
+      )
+        return;
+      const timing =
+        metrics.type === 'llm_metrics'
+          ? {
+              firstTokenMs: metrics.ttftMs,
+              durationMs: metrics.durationMs,
+              cancelled: metrics.cancelled,
+            }
+          : metrics.type === 'tts_metrics'
+            ? {
+                firstByteMs: metrics.ttfbMs,
+                durationMs: metrics.durationMs,
+                cancelled: metrics.cancelled,
+              }
+            : {
+                transcriptionMs: metrics.transcriptionDelayMs,
+                endOfTurnMs: metrics.endOfUtteranceDelayMs,
+              };
+      console.info(
+        JSON.stringify({
+          event: 'live_agent',
+          stage: metrics.type,
+          liveSessionId: context.liveSessionId,
+          turnId: metrics.speechId,
+          ...timing,
+        }),
+      );
     });
 
     // Whether the Stakeholder had begun speaking the reply in progress.
@@ -383,9 +414,7 @@ export default defineAgent({
     // drain bound.
     ctx.addShutdownCallback(async () => {
       await drainTranscriptWrites();
-      // One line per Rehearsal rather than one per turn: enough to tell a slow
-      // provider from a slow turn without the log becoming the hot path. The
-      // failure, when there was one, carries the correlation id the API stored.
+      // This summary includes cancelled requests and unsettled writes.
       console.log(
         JSON.stringify({
           msg: 'live agent session metrics',

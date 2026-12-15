@@ -132,3 +132,5 @@ pnpm format:check
 
 See `AGENTS.md` for the working guide, including how to reach current LiveKit
 documentation.
+
+The SDK speech handle links provider timing events to a best-effort participant attribute. See [live diagnostics](../../docs/live-diagnostics.md) for the measured boundaries and limits. A failure attribute also carries the same correlation UUID sent to Fastify. Registration health alone cannot establish provider availability.

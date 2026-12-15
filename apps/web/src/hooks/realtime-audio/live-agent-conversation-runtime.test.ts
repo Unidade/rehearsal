@@ -116,6 +116,7 @@ function connectionStatus() {
 describe("LiveAgentConversationRuntime", () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
+		vi.spyOn(console, "info").mockImplementation(() => {});
 		vi.spyOn(console, "log").mockImplementation(() => {});
 		vi.spyOn(console, "warn").mockImplementation(() => {});
 		vi.spyOn(console, "error").mockImplementation(() => {});
@@ -361,5 +362,39 @@ describe("LiveAgentConversationRuntime", () => {
 		await vi.advanceTimersByTimeAsync(0);
 		expect(rooms[0].microphoneTrack.stop).toHaveBeenCalledOnce();
 		expect(connectionStatus().status).toBe("failed");
+	});
+
+	it("reports a denied microphone and waits for an explicit retry", async () => {
+		const { runtime, dependencies, rooms } =
+			createLiveAgentConversationHarness();
+		dependencies.createRoom.mockImplementationOnce(() => {
+			const room = new FakeLiveKitRoom();
+			room.localParticipant.setMicrophoneEnabled.mockRejectedValueOnce(
+				new DOMException("", "NotAllowedError"),
+			);
+			rooms.push(room);
+			return room;
+		});
+		await runtime.connect();
+		expect(connectionStatus()).toEqual({
+			status: "failed",
+			failure: { code: LIVE_AGENT_FAILURE_CODE.MICROPHONE_UNAVAILABLE },
+		});
+		runtime.scheduleReconnect("visibility");
+		await vi.runAllTimersAsync();
+		expect(rooms).toHaveLength(1);
+		expect(rooms[0].disconnect).toHaveBeenCalledOnce();
+	});
+	it("retains mute when replacing a dropped connection", async () => {
+		const { runtime, rooms } = createLiveAgentConversationHarness();
+		await runtime.connect();
+		useAudioStore.getState().setMuted(true);
+		rooms[0].state = ConnectionState.Disconnected;
+		rooms[0].emit(RoomEvent.Disconnected, DisconnectReason.SIGNAL_CLOSE);
+		await vi.advanceTimersByTimeAsync(LIVE_AGENT_RECONNECT_DELAYS_MS[0]);
+		expect(rooms[1].localParticipant.setMicrophoneEnabled).toHaveBeenCalledWith(
+			false,
+		);
+		runtime.release();
 	});
 });

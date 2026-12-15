@@ -1,3 +1,4 @@
+import { LiveAgentDiagnostics } from "./live-agent-diagnostics";
 import {
 	ConnectionState,
 	DisconnectReason,
@@ -14,6 +15,7 @@ import {
 } from "livekit-client";
 import {
 	LIVE_AGENT_FAILURE_ATTRIBUTE,
+	LIVE_AGENT_SPEECH_ATTRIBUTE,
 	LIVE_AGENT_FAILURE_CODE,
 	parseLiveAgentFailure,
 	REHEARSAL_TYPED_MESSAGE_CLIENT_ID_ATTRIBUTE,
@@ -130,6 +132,7 @@ export interface LiveAgentConversationRuntimeDependencies {
 	openPlayback(
 		track: RemoteAudioTrack,
 		volume: number,
+		diagnostics: LiveAgentDiagnostics,
 	): LiveAgentConversationPlayback;
 	/** Where a pointer or key press can unblock autoplay. */
 	gestureTarget: Pick<EventTarget, "addEventListener" | "removeEventListener">;
@@ -158,15 +161,21 @@ const BROWSER_LIVE_AGENT_CONVERSATION_DEPENDENCIES: LiveAgentConversationRuntime
 		// The playback module owns one LiveKit-managed graph and exposes the
 		// analyser inside it. Playback and lipsync therefore share one context, one
 		// autoplay lifecycle, and the spectrum of the rendered path.
-		openPlayback: (track, volume) => {
+		openPlayback: (track, volume, diagnostics) => {
 			const playback = openLiveAgentAudioPlayback(
 				track,
 				volume,
 				getSharedAudioContext(),
 			);
-			connectFrequencySourceToLipsync(
-				frequencySourceFromAnalyser(playback.analyser),
-			);
+			const source = frequencySourceFromAnalyser(playback.analyser);
+			const read = source.readRms;
+			if (read)
+				source.readRms = () => {
+					const rms = read();
+					diagnostics.playbackFrame(rms, track);
+					return rms;
+				};
+			connectFrequencySourceToLipsync(source);
 			return {
 				trackSid: track.sid,
 				setVolume: (nextVolume) => playback.setVolume(nextVolume),
@@ -232,10 +241,12 @@ export class LiveAgentConversationRuntime {
 	#greetingSeen = false;
 	#releaseMicrophone: (() => void) | null = null;
 	#mutePending = false;
+	#diagnostics?: LiveAgentDiagnostics;
 
 	#observePublication(track: LocalTrack) {
 		this.#releaseMicrophone?.();
 		const update = () => {
+			this.#diagnostics?.record("microphone_track");
 			useAudioStore.setState({ microphoneTrack: track.mediaStreamTrack });
 		};
 		const ended = () => {
@@ -258,9 +269,10 @@ export class LiveAgentConversationRuntime {
 
 	#microphoneFailed() {
 		this.#shouldStayConnected = false;
+		this.#diagnostics?.record("microphone_failed");
 		this.#teardown();
 		this.#setConnectionFailure({
-			code: LIVE_AGENT_FAILURE_CODE.CONNECTION_FAILED,
+			code: LIVE_AGENT_FAILURE_CODE.MICROPHONE_UNAVAILABLE,
 		});
 	}
 
@@ -308,8 +320,8 @@ export class LiveAgentConversationRuntime {
 		const { gestureTarget } = this.#dependencies;
 		const resumePlayback = () => {
 			this.#clearAudioPlaybackGesture();
-			void room.startAudio().catch((error) => {
-				console.error("[Audio] Browser still blocked Agent playback:", error);
+			void room.startAudio().catch(() => {
+				if (this.#room === room) this.#recoverBlockedRoomAudioPlayback(room);
 			});
 		};
 		gestureTarget.addEventListener("pointerdown", resumePlayback, {
@@ -325,6 +337,8 @@ export class LiveAgentConversationRuntime {
 	/** Invalidates the current attempt, then releases what it held. Idempotent. */
 	#teardown() {
 		this.#generation += 1;
+		this.#diagnostics?.close();
+		this.#diagnostics = undefined;
 		this.#releaseMicrophone?.();
 		this.#releaseMicrophone = null;
 		this.#mutePending = false;
@@ -388,6 +402,7 @@ export class LiveAgentConversationRuntime {
 		useAudioStore.getState().setLiveAgentConnection({ status: "connecting" });
 
 		const generation = ++this.#generation;
+		const started = performance.now();
 		const isCurrent = () => this.#generation === generation;
 
 		try {
@@ -417,10 +432,22 @@ export class LiveAgentConversationRuntime {
 			// The attempt owns the room before any fallible join/publication step so
 			// every failure and route cleanup can dispose the exact local attachment.
 			this.#room = room;
-			this.#listenToRoom(room, isCurrent);
+			const diagnostics = new LiveAgentDiagnostics(
+				session.data.liveSessionId,
+				started,
+			);
+			this.#diagnostics = diagnostics;
+			diagnostics.record("attached", {
+				rehearsalId: this.#options.getRehearsalId(),
+			});
+			this.#listenToRoom(room, isCurrent, diagnostics);
 
 			this.#attachedLiveSessionId = session.data.liveSessionId;
+			const connecting = performance.now();
 			await room.connect(session.data.url, session.data.token);
+			diagnostics.record("joined", {
+				durationMs: performance.now() - connecting,
+			});
 			if (!isCurrent()) {
 				void room.disconnect().catch(() => {});
 				return;
@@ -434,6 +461,10 @@ export class LiveAgentConversationRuntime {
 					participant.attributes[LIVE_AGENT_FAILURE_ATTRIBUTE],
 				);
 				if (!failure) continue;
+				diagnostics.record("pipeline_failure", {
+					code: failure.code,
+					correlationId: failure.correlationId,
+				});
 				this.#shouldStayConnected = false;
 				this.#teardown();
 				this.#setConnectionFailure(failure);
@@ -445,9 +476,18 @@ export class LiveAgentConversationRuntime {
 			// keeps `getUserMedia` (and its permission prompt) out of the boot.
 			const isVoiceEnabled = this.#options.isVoiceEnabled();
 			if (isVoiceEnabled) {
-				await room.localParticipant.setMicrophoneEnabled(
-					!useAudioStore.getState().isMuted,
-				);
+				const publishing = performance.now();
+				try {
+					await room.localParticipant.setMicrophoneEnabled(
+						!useAudioStore.getState().isMuted,
+					);
+					diagnostics.record("microphone_ready", {
+						durationMs: performance.now() - publishing,
+					});
+				} catch {
+					if (isCurrent()) this.#microphoneFailed();
+					return;
+				}
 			}
 			if (!isCurrent()) {
 				for (const publication of room.localParticipant.audioTrackPublications.values())
@@ -465,6 +505,7 @@ export class LiveAgentConversationRuntime {
 			useAudioStore.getState().setLiveAgentConnection({
 				status: agentIsReady ? "connected" : "connecting",
 			});
+			if (agentIsReady) diagnostics.record("agent_ready");
 			if (!agentIsReady) {
 				this.#agentReadyTimer = setTimeout(() => {
 					this.#agentReadyTimer = null;
@@ -477,12 +518,10 @@ export class LiveAgentConversationRuntime {
 				}, LIVE_AGENT_READY_TIMEOUT_MS);
 			}
 			useAudioStore.getState().setMicReady(isVoiceEnabled);
-			console.log("[Audio] Live agent session connected", {
-				room: session.data.roomName,
-			});
-		} catch (error) {
+			diagnostics.record("ready_for_input");
+		} catch {
 			if (!isCurrent()) return;
-			console.error("[Audio] Connect failed:", error);
+			this.#diagnostics?.record("connect_failed");
 			this.#teardown();
 			this.#setConnectionFailure({
 				code: LIVE_AGENT_FAILURE_CODE.CONNECTION_FAILED,
@@ -496,10 +535,20 @@ export class LiveAgentConversationRuntime {
 		void this.connect({ replaceAttempt: true });
 	};
 
-	#listenToRoom(room: LiveAgentConversationRoom, isCurrent: () => boolean) {
+	#listenToRoom(
+		room: LiveAgentConversationRoom,
+		isCurrent: () => boolean,
+		diagnostics: LiveAgentDiagnostics,
+	) {
 		const markLiveAgentParticipantConnected = () => {
 			if (!isCurrent()) return;
+			if (
+				this.#isConnecting ||
+				useAudioStore.getState().liveAgentConnection.status === "connected"
+			)
+				return;
 			this.#clearAgentReadyTimer();
+			diagnostics.record("agent_ready");
 			useAudioStore.getState().setLiveAgentConnection({ status: "connected" });
 		};
 
@@ -535,8 +584,8 @@ export class LiveAgentConversationRuntime {
 					if (!turn) return;
 					projectLiveAgentTranscriptTurn(turn);
 				})
-				.catch((error) => {
-					console.error("[Audio] Failed to read live transcript:", error);
+				.catch(() => {
+					diagnostics.record("transcript_read_failed");
 				});
 		});
 
@@ -552,15 +601,13 @@ export class LiveAgentConversationRuntime {
 						const clientMessageId =
 							RehearsalTypedMessageClientIdSchema.safeParse(text);
 						if (!isCurrent() || !clientMessageId.success) return;
+						diagnostics.acknowledged(clientMessageId.data);
 						useChatStore
 							.getState()
 							.confirmRehearsalTypedMessages([clientMessageId.data]);
 					},
-					(error) => {
-						console.error(
-							"[Audio] Failed to read a typed message acknowledgement:",
-							error,
-						);
+					() => {
+						diagnostics.record("ack_read_failed");
 					},
 				);
 			},
@@ -599,6 +646,7 @@ export class LiveAgentConversationRuntime {
 				this.#playback = this.#dependencies.openPlayback(
 					track as RemoteAudioTrack,
 					useAudioStore.getState().outputVolume,
+					diagnostics,
 				);
 				void room.startAudio().catch(() => {
 					if (isCurrent()) this.#recoverBlockedRoomAudioPlayback(room);
@@ -618,10 +666,16 @@ export class LiveAgentConversationRuntime {
 					if (!isCurrent()) return;
 					if (participant === room.localParticipant) return;
 					if (participant.kind !== ParticipantKind.AGENT) return;
+					const speech = changed[LIVE_AGENT_SPEECH_ATTRIBUTE];
+					if (speech) diagnostics.speechCreated(speech);
 					const pipelineFailure = parseLiveAgentFailure(
 						changed[LIVE_AGENT_FAILURE_ATTRIBUTE],
 					);
 					if (pipelineFailure) {
+						diagnostics.record("pipeline_failure", {
+							code: pipelineFailure.code,
+							correlationId: pipelineFailure.correlationId,
+						});
 						this.#shouldStayConnected = false;
 						this.#teardown();
 						this.#setConnectionFailure(pipelineFailure);
@@ -637,13 +691,12 @@ export class LiveAgentConversationRuntime {
 			)
 			.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
 				if (!isCurrent()) return;
-				useAudioStore
-					.getState()
-					.setUserSpeaking(
-						speakers.some(
-							(speaker) => speaker.identity === room.localParticipant.identity,
-						),
-					);
+				const audio = useAudioStore.getState();
+				const speaking = speakers.some(
+					(speaker) => speaker.identity === room.localParticipant.identity,
+				);
+				if (audio.isUserSpeaking && !speaking) diagnostics.inputStopped();
+				if (speaking !== audio.isUserSpeaking) audio.setUserSpeaking(speaking);
 			})
 			.on(RoomEvent.ConnectionStateChanged, (state) => {
 				if (!isCurrent()) return;
@@ -665,6 +718,7 @@ export class LiveAgentConversationRuntime {
 			})
 			.on(RoomEvent.Reconnected, () => {
 				if (!isCurrent()) return;
+				diagnostics.record("reconnected");
 				const agentIsPresent = hasConnectedLiveAgentParticipant(
 					room.remoteParticipants.values(),
 				);
@@ -680,7 +734,7 @@ export class LiveAgentConversationRuntime {
 				(participant: RemoteParticipant) => {
 					if (!isCurrent()) return;
 					if (participant.kind !== ParticipantKind.AGENT) return;
-					console.log("[Audio] Agent left the room", participant.identity);
+					diagnostics.record("agent_left");
 					if (this.#shouldStayConnected) {
 						// The room itself can remain connected after the Agent leaves.
 						// Drop that stale room before the reconnect policy evaluates it.
@@ -691,7 +745,7 @@ export class LiveAgentConversationRuntime {
 			)
 			.on(RoomEvent.Disconnected, (reason) => {
 				if (!isCurrent()) return;
-				console.warn("[Audio] Room disconnected", reason);
+				diagnostics.record("disconnected", { reason });
 				if (
 					reason === DisconnectReason.CLIENT_INITIATED ||
 					!this.#shouldStayConnected
@@ -717,6 +771,8 @@ export class LiveAgentConversationRuntime {
 
 		const attempt = this.#reconnectAttempts;
 		if (attempt >= LIVE_AGENT_RECONNECT_DELAYS_MS.length) {
+			this.#shouldStayConnected = false;
+			this.#teardown();
 			console.error("[Audio] Reconnection gave up after", attempt, "tries");
 			this.#setConnectionFailure(mapLiveKitDisconnectFailure());
 			return;
@@ -782,6 +838,7 @@ export class LiveAgentConversationRuntime {
 			};
 		}
 		try {
+			this.#diagnostics?.sent(clientMessageId);
 			await room.localParticipant.sendText(text, {
 				topic: TOPIC_CHAT,
 				attributes: {
@@ -789,8 +846,8 @@ export class LiveAgentConversationRuntime {
 				},
 			});
 			return { ok: true };
-		} catch (error) {
-			console.error("[Audio] Failed to send a typed message:", error);
+		} catch {
+			if (this.#room === room) this.#diagnostics?.record("typed_send_failed");
 			return {
 				ok: false,
 				message: REHEARSAL_TYPED_MESSAGE_LIVE_SEND_FAILURE_MESSAGE,

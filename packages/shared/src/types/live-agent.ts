@@ -6,6 +6,7 @@ export const LIVE_AGENT_FAILURE_CODE = {
 	PROVIDER_CREDITS_EXHAUSTED: "LIVE_AGENT_PROVIDER_CREDITS_EXHAUSTED",
 	PROVIDER_CONFIGURATION_INVALID: "LIVE_AGENT_PROVIDER_CONFIGURATION_INVALID",
 	PROVIDER_UNAVAILABLE: "LIVE_AGENT_PROVIDER_UNAVAILABLE",
+	MICROPHONE_UNAVAILABLE: "LIVE_AGENT_MICROPHONE_UNAVAILABLE",
 	CONNECTION_FAILED: "LIVE_AGENT_CONNECTION_FAILED",
 	CONNECTION_LOST: "LIVE_AGENT_CONNECTION_LOST",
 	/** The Agent could not build or start the recorded speech pipeline. */
@@ -50,10 +51,12 @@ export const LiveAgentFailureSchema = z.object({
 	code: LiveAgentFailureCodeSchema,
 	/** Present when the Agent reported the failure for one pipeline stage. */
 	stage: LiveAgentFailureStageSchema.optional(),
+	correlationId: z.uuid().optional(),
 });
 export type LiveAgentFailure = z.infer<typeof LiveAgentFailureSchema>;
 
 /** Agent participant attribute used for terminal pipeline failures. */
+export const LIVE_AGENT_SPEECH_ATTRIBUTE = "rehearsal.live_agent.speech";
 export const LIVE_AGENT_FAILURE_ATTRIBUTE = "rehearsal.live_agent.failure";
 
 export const LiveAgentJobMetadataSchema = z.object({

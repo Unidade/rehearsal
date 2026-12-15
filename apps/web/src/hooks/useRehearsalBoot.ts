@@ -200,6 +200,8 @@ function describeLiveAgentFailure(code: LiveAgentFailureCode): string {
 			return "O serviço de voz não está disponível neste ambiente.";
 		case LIVE_AGENT_FAILURE_CODE.CONNECTION_LOST:
 			return "A conexão de voz foi perdida. Tente novamente.";
+		case LIVE_AGENT_FAILURE_CODE.MICROPHONE_UNAVAILABLE:
+			return "Verifique a conexão e a permissão do microfone no navegador e tente novamente.";
 		case LIVE_AGENT_FAILURE_CODE.CONNECTION_FAILED:
 			return "Não foi possível abrir a conexão de voz.";
 		case LIVE_AGENT_FAILURE_CODE.PROVIDER_UNAVAILABLE:
