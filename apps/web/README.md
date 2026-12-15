@@ -78,3 +78,5 @@ Run `pnpm --dir apps/web exec vite --port 5189 --strictPort`, then `pnpm exec no
 | Mute to canvas clear ms | no active signal | 10.6 / 69 |
 
 These are development component measurements. Callback time includes instrumentation. The original probe checked all bars and detected no pulse. The new probe checks just the newest bar to exclude residual history. Neither measures scanout, physical devices, WebGL load or a full conversation.
+
+The inline audio error button invokes the same workspace retry command as the boot overlay. It replaces the failed live attempt without navigating away or discarding local Activity edits. After microphone denial, restore permission before retrying.

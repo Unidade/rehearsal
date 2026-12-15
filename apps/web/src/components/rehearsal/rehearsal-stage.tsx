@@ -114,7 +114,7 @@ export const RehearsalStage = memo(function RehearsalStage({
 						<Button
 							size="sm"
 							className="rounded-full px-5"
-							onClick={() => window.location.reload()}
+							onClick={onRetry}
 						>
 							Tentar novamente
 						</Button>
