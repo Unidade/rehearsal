@@ -2,7 +2,8 @@ name: rehearsal
 
 # Development stack: three services. The API serves the web SPA and the API on
 # one origin (http://localhost:3001); the browser also talks to LiveKit
-# directly for WebRTC. There is no reverse proxy in front.
+# directly for WebRTC. There is no reverse proxy in front: production adds one
+# through deploy/compose.production.yaml (`pnpm compose:production`).
 #
 # RUN THIS WITH `pnpm compose up`, not `docker compose up`. Six credentials in
 # the root .env are dotenvx ciphertext; bare compose interpolates the

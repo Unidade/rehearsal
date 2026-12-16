@@ -27,6 +27,8 @@
     "build:images": "dotenvx run -f .env -fk .env.keys -- docker compose -f compose.rehearsal.yaml build",
     "check-types": "turbo run check-types",
     "compose": "dotenvx run -f .env -fk .env.keys -- docker compose -f compose.rehearsal.yaml",
+    "compose:production": "dotenvx run -f .env -fk .env.keys -- docker compose -f compose.rehearsal.yaml -f deploy/compose.production.yaml",
+    "compose:production:check": "dotenvx run -f .env -fk .env.keys -- node scripts/check-production-compose.mjs",
     "dev": "turbo run dev",
     "deploy:check": "dotenvx run -f .env -fk .env.keys -- node scripts/check-deployment.mjs",
     "env:check": "pnpm env:check:root && pnpm env:check:api && pnpm env:check:web && pnpm env:check:agent",
@@ -41,6 +43,6 @@
     "lint": "turbo run lint",
     "prepare": "lefthook install",
     "test": "turbo run test",
-    "verify": "pnpm env:check && pnpm env:scan && node --test scripts/check-deployment.test.mjs && turbo run lint check-types test build"
+    "verify": "pnpm env:check && pnpm env:scan && node --test scripts/check-deployment.test.mjs scripts/check-production-compose.test.mjs && turbo run lint check-types test build"
   }
 }
