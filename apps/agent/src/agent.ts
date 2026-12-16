@@ -37,7 +37,7 @@ export function createLiveAgent(context: LiveAgentSessionContext, languageModel:
   return Agent.create({
     // The same persona the API builds for a typed turn. A Rehearsal that loses
     // voice and continues as text has to keep talking to one character.
-    instructions: buildStakeholderPersona(context.stakeholder),
+    instructions: buildStakeholderPersona(context.stakeholder, context.setup.pipeline.locale),
     chatCtx: buildChatContext(context),
     // Built from the attempt's recorded setup by `createLiveAgentSpeechPipeline`.
     llm: languageModel,
