@@ -1,36 +1,25 @@
 # Rehearsal
 
-Rehearsal is the only product name. Start with [docs/README.md](docs/README.md): the [architecture plan](docs/architecture-plan.md) holds the target architecture and remaining steps, and [CONTEXT.md](CONTEXT.md) holds the domain vocabulary.
+Start with [docs/README.md](docs/README.md). See the [architecture plan](docs/architecture-plan.md) for ownership and open work and [CONTEXT.md](CONTEXT.md) for domain names.
 
-## Toolchain
+## Working agreements
 
-- Use the standalone pnpm 12.11.2 CLI for packages, scripts, tests, and builds. Do not install or enable Corepack. Applications run on Node 24; Bun is not part of the toolchain.
-- `pnpm verify` is the full gate (env checks, secret scan, lint, types, tests, build), and lefthook runs it on pre-push. There is no hosted CI; the hooks are the gate.
-- Before completion, audit the requirements and run the relevant type checks, tests, and builds.
-- Keep changes focused and commit working checkpoints without co-author trailers.
+- Use standalone pnpm and Node at the versions in [package.json](package.json). Leave Corepack disabled.
+- Check requested behavior and run relevant type checks, tests and builds. Lefthook runs `pnpm verify` before push.
+- Commit focused, working changes with their [documentation](docs/README.md#writing-docs). Omit co-author trailers.
 
-## Architecture
+## Code boundaries
 
-- Fastify owns authentication, authorization, domain behavior, AI orchestration, and persistence, and serves the web build from the same origin.
-- `apps/web` is a static single-page app (Vite and TanStack Router) with no server code. It calls `/api` on its own origin through `src/lib/api-client.ts` and `src/api/`. Keep domain rules out of routes, stores, and UI modules.
-- Use SQLite with Drizzle schemas and generated migrations.
-- Prefer deep domain modules with small validated interfaces; delete obsolete adapters and abstractions.
-- Represent expected domain failures with Better Result v3 tagged errors inside Fastify modules. Map them exhaustively to stable HTTP error codes at the transport seam; never expose Result classes to the browser.
-- Keep lifecycle states, transitions, clock calculations, and error codes in their owning domain module. Never reproduce them with raw strings or inline conditional state logic in routes, stores, or UI modules.
-- Use explicit, domain-qualified Java-style names for classes, functions, constants, and error codes. A name identifies its domain and behavior without relying on caller context; prefer a precise medium-length name over a generic short one, without words that convey nothing.
+- Fastify owns access control, domain rules, AI orchestration and persistence. Use Drizzle schemas and generated migrations for SQLite.
+- Keep transitions, clock calculations and errors in the owning module behind a small validated interface. Use domain-qualified names.
+- Model expected failures as Better Result tagged errors. Map them exhaustively to stable HTTP error codes at the transport boundary.
+- Keep `apps/web` a static SPA. Call same-origin `/api` through `src/api/` and `src/lib/api-client.ts`. Keep domain decisions and Result classes on the server.
 
-## Environment
+## Configuration
 
-- `.env` files are managed with [dotenvx](https://dotenvx.com) and are committed. The root `.env` holds every credential, encrypted, plus plaintext Compose config; each app's `.env` holds plaintext config only. `.env.keys` holds the private key and is gitignored; a clone needs that file and nothing else.
-- Each `.env` is declared by the `Dotenv.toml` beside it ([spec](https://dotenvx.com/docs/dotenv-toml/)). `pnpm env:check` uses `dotenvx run --strict --no-exec` on every plane. Launchers apply the same rules before starting a process. Declare a new variable in its Dotenv.toml. Do not hand-write env validation or secret scanning.
-- Anything that reads a credential goes through dotenvx: `dev`/`start`/`test` scripts wrap their process in `dotenvx run`, and Compose is `pnpm compose`, never bare `docker compose`, which would interpolate the ciphertext and start the stack with it.
-- Add or rotate a credential with `pnpm env:set NAME`, which prompts for the value and pins `-f .env -fk .env.keys`. Non-interactively, use `pnpm -s env:set NAME value`; without `-s`, pnpm echoes the plaintext. Never run an unqualified mutating dotenvx command from a child directory. Add a new credential name to the pattern rule in `.secretlintrc.json`.
-- `pnpm env:scan` (Docker protection and Secretlint, with Secretlint also checking staged files) is the guard against a plaintext credential. Declare storage and redaction explicitly in `Dotenv.toml`.
-- dotenvx is pinned to the same version in `package.json` and `mise.toml`. Keys stay in `.env.keys`. Restore the matching key before mutation. Use `--algo mlkem768 --custody env-keys` for ML-KEM-768 and AES-256-GCM. See [deployment](docs/deployment.md) for CLI selection and key distribution.
-
-## Documentation
-
-Docs describe how the system works and what remains, not when it changed: no dates, commit hashes, or test counts. Update the affected docs in the commit that changes the behavior, and delete a doc once nothing current depends on it.
+- Commit encrypted credentials in the root `.env`. App `.env` files contain plaintext settings only. Keep `.env.keys` private.
+- Declare variables, storage and redaction in the adjacent `Dotenv.toml`. Add credential names to `.secretlintrc.json`. Run `pnpm env:check` and `pnpm env:scan`.
+- Use dotenvx-backed scripts and `pnpm compose`. Bare Compose can pass ciphertext to services. See [deployment](docs/deployment.md) for production and credential rotation.
 
 <!-- BEGIN:turborepo-agent-rules -->
 
