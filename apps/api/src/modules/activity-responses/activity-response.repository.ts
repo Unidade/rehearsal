@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { and, asc, eq } from 'drizzle-orm'
-import { Result, TaggedError } from 'better-result'
+import { TaggedError } from 'better-result'
 import {
   ACTIVITY_TYPE,
   ActivityAnswerSchema,
@@ -89,98 +89,54 @@ export async function listActivityResponsesForRehearsal(
   )
 }
 
-export async function saveActivityResponse(
+/**
+ * Stores one answer submitted by Finalize at its first and only Student
+ * revision, with its automatic assessment when the Activity grades itself.
+ * Later revisions belong to Instructor review alone.
+ */
+export async function insertSubmittedActivityResponse(
   transaction: AppDatabaseTransaction,
   input: {
     activityId: string
     rehearsalId: string
     answer: ActivityAnswer
     resolution: ActivityResolution
-    expectedRevision: number | null
     now: Date
   },
 ) {
-  const existing = await transaction
-    .select()
-    .from(activityResponses)
-    .where(
-      and(
-        eq(activityResponses.rehearsalId, input.rehearsalId),
-        eq(activityResponses.activityId, input.activityId),
-      ),
-    )
+  const row = await transaction
+    .insert(activityResponses)
+    .values({
+      id: randomUUID(),
+      rehearsalId: input.rehearsalId,
+      activityId: input.activityId,
+      textValue:
+        input.answer.type === ACTIVITY_TYPE.FREE_TEXT
+          ? input.answer.value
+          : null,
+      selectedOptionId:
+        input.answer.type === ACTIVITY_TYPE.SINGLE_CHOICE
+          ? input.answer.optionId
+          : null,
+      revision: 1,
+      savedAt: input.now,
+    })
+    .returning()
     .get()
-  if ((existing?.revision ?? null) !== input.expectedRevision) {
-    return Result.err(
-      new ActivityResponseRevisionConflictError({
-        activityId: input.activityId,
-        expectedRevision: input.expectedRevision,
-        currentRevision: existing?.revision ?? null,
-      }),
-    )
-  }
-  const id = existing?.id ?? randomUUID()
-  await transaction
-    .delete(activityResponseAssessments)
-    .where(eq(activityResponseAssessments.activityResponseId, id))
-    .run()
-  const values = {
-    textValue:
-      input.answer.type === ACTIVITY_TYPE.FREE_TEXT ? input.answer.value : null,
-    selectedOptionId:
-      input.answer.type === ACTIVITY_TYPE.SINGLE_CHOICE
-        ? input.answer.optionId
-        : null,
-    revision: (existing?.revision ?? 0) + 1,
-    savedAt: input.now,
-  }
-  const row = existing
-    ? await transaction
-        .update(activityResponses)
-        .set(values)
-        .where(
-          and(
-            eq(activityResponses.id, id),
-            eq(activityResponses.revision, existing.revision),
-          ),
-        )
-        .returning()
-        .get()
-    : await transaction
-        .insert(activityResponses)
-        .values({
-          id,
-          rehearsalId: input.rehearsalId,
-          activityId: input.activityId,
-          ...values,
-        })
-        .returning()
-        .get()
-  if (!row)
-    return Result.err(
-      new ActivityResponseRevisionConflictError({
-        activityId: input.activityId,
-        expectedRevision: input.expectedRevision,
-        currentRevision: null,
-      }),
-    )
   const feedback = input.resolution.feedback
-  const assessment = feedback
-    ? await transaction
-        .insert(activityResponseAssessments)
-        .values({
-          activityResponseId: row.id,
-          responseRevision: row.revision,
-          source: feedback.source,
-          judgment: feedback.judgment,
-          message: feedback.message,
-          reviewerId: null,
-          assessedAt: input.now,
-        })
-        .returning()
-        .get()
-    : null
-  return Result.ok(presentActivityResponse(row, assessment))
+  if (feedback)
+    await transaction
+      .insert(activityResponseAssessments)
+      .values({
+        activityResponseId: row.id,
+        responseRevision: row.revision,
+        source: feedback.source,
+        judgment: feedback.judgment,
+        message: feedback.message,
+        reviewerId: null,
+        assessedAt: input.now,
+      })
+      .run()
 }
 
 export async function findActivityResponseInRoom(

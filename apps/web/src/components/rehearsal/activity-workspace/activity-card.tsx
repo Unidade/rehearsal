@@ -25,16 +25,13 @@ type RehearsalWorkspaceActivity = RehearsalWorkspace["activities"][number];
 const EMPTY_REHEARSAL_ACTIVITY_ENTRY: RehearsalActivityWorkspaceEntry = {
 	draftValue: "",
 	status: REHEARSAL_ACTIVITY_DRAFT_STATUS.UNANSWERED,
-	saveError: null,
-	unsaved: false,
-	persisted: false,
 	feedback: null,
 };
 
 /**
  * One Activity: its number, title, whether it is required, the prompt, the
- * answer, and how that answer stands with the API. It subscribes to its own
- * entry only, so typing here re-renders this card and nothing else.
+ * answer, and where that answer lives until Finalize sends it. It subscribes
+ * to its own entry only, so typing here re-renders this card and nothing else.
  */
 export const RehearsalActivityCard = memo(function RehearsalActivityCard({
 	activity,
@@ -57,10 +54,7 @@ export const RehearsalActivityCard = memo(function RehearsalActivityCard({
 	);
 	const flagged = useRehearsalActivityWorkspaceSelection(
 		activityWorkspace,
-		(snapshot) =>
-			snapshot.missingActivityIds.includes(activity.id) ||
-			(snapshot.finalizationAttemptBlocked &&
-				snapshot.unsavedActivityIds.includes(activity.id)),
+		(snapshot) => snapshot.missingActivityIds.includes(activity.id),
 	);
 	const titleId = `${buildRehearsalActivityCardElementId(activity.id)}-titulo`;
 
@@ -132,9 +126,6 @@ export const RehearsalActivityCard = memo(function RehearsalActivityCard({
 									event.target.value,
 								)
 							}
-							onBlur={() =>
-								activityWorkspace.flushActivityDraftAutosave(activity.id)
-							}
 						/>
 					)
 				) : (
@@ -184,7 +175,7 @@ export const RehearsalActivityCard = memo(function RehearsalActivityCard({
 						})}
 					</fieldset>
 				)}
-				{readOnly ? null : <RehearsalActivitySaveStatus entry={entry} />}
+				{readOnly ? null : <RehearsalActivityDraftStatusLine entry={entry} />}
 				{entry.feedback ? (
 					<RehearsalActivityResponseFeedback feedback={entry.feedback} />
 				) : null}
@@ -193,7 +184,7 @@ export const RehearsalActivityCard = memo(function RehearsalActivityCard({
 	);
 });
 
-function RehearsalActivitySaveStatus({
+function RehearsalActivityDraftStatusLine({
 	entry,
 }: {
 	entry: RehearsalActivityWorkspaceEntry;
@@ -203,7 +194,7 @@ function RehearsalActivitySaveStatus({
 	return (
 		<p
 			role="status"
-			title={entry.saveError ?? undefined}
+			data-activity-draft-status={entry.status}
 			className="mt-1.5 flex min-h-4 items-center gap-1.5 text-xs text-muted-foreground"
 		>
 			{entry.status === REHEARSAL_ACTIVITY_DRAFT_STATUS.UNANSWERED ? null : (

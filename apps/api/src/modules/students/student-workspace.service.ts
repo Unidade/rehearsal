@@ -47,15 +47,14 @@ export type StudentRehearsalSummary = {
  * The dashboard status of a Rehearsal for its own Student. Read-only reasons
  * come from `getRehearsalReadOnlyReason`, the rule `enterRoom` applies, so the
  * dashboard never promises an entry the Rehearsal workspace will refuse. An open
- * Rehearsal is split by its phase and the Student's own Evidence: whether the
- * Student has spoken yet, and whether Finalize would still refuse a missing
- * required Activity Response.
+ * Rehearsal shows the next step based on phase, Student messages and required
+ * Activities. Drafts stay in the Student's tab.
  */
 export function resolveStudentRehearsalStatus(input: {
   roomLifecycleState: RehearsalRoomLifecycleState
   rehearsalLifecycleState: RehearsalLifecycleState
   studentMessageCount: number
-  missingRequiredActivityResponseCount: number
+  requiredActivityCount: number
 }): StudentRehearsalStatus {
   const readOnlyReason = getRehearsalReadOnlyReason(
     input.roomLifecycleState,
@@ -72,7 +71,7 @@ export function resolveStudentRehearsalStatus(input: {
       break
   }
   if (input.rehearsalLifecycleState === REHEARSAL_LIFECYCLE_STATE.COMPLETING)
-    return input.missingRequiredActivityResponseCount > 0
+    return input.requiredActivityCount > 0
       ? STUDENT_REHEARSAL_STATUS.CONVERSATION_ENDED_ACTIVITY_RESPONSES_PENDING
       : STUDENT_REHEARSAL_STATUS.CONVERSATION_ENDED_READY_TO_FINALIZE
   return input.rehearsalLifecycleState ===
@@ -140,7 +139,7 @@ export async function listStudentRehearsals(
           .select({
             total: count(),
             answered: count(activityResponses.id),
-            missingRequired: sql<number>`count(*) filter (where ${roomActivities.required} and ${activityResponses.id} is null)`,
+            required: sql<number>`count(*) filter (where ${roomActivities.required})`,
           })
           .from(roomActivities)
           .leftJoin(
@@ -160,8 +159,7 @@ export async function listStudentRehearsals(
         roomLifecycleState: room.lifecycleState,
         rehearsalLifecycleState: lifecycleState,
         studentMessageCount: messageCount,
-        missingRequiredActivityResponseCount:
-          activityTotals?.missingRequired ?? 0,
+        requiredActivityCount: activityTotals?.required ?? 0,
       })
       const feedbackVisible = resolveRehearsalStudentFeedbackVisibility({
         // This dashboard only announces Instructor reviews.

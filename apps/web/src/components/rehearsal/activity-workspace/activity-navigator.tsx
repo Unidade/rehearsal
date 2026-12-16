@@ -35,13 +35,7 @@ function selectRehearsalActivityNavigatorMarks(
 				}
 				const status =
 					entry?.status ?? REHEARSAL_ACTIVITY_DRAFT_STATUS.UNANSWERED;
-				if (
-					snapshot.missingActivityIds.includes(activity.id) ||
-					(!readOnly &&
-						activity.required &&
-						status === REHEARSAL_ACTIVITY_DRAFT_STATUS.UNANSWERED &&
-						snapshot.finalizationError !== null)
-				) {
+				if (!readOnly && snapshot.missingActivityIds.includes(activity.id)) {
 					return "missing:Obrigatória sem resposta";
 				}
 				const { tone, label } =

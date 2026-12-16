@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ActivitySchema } from "../types/activity.js";
+import { ActivityAnswerSchema, ActivitySchema } from "../types/activity.js";
 import { ChatRoleSchema } from "../types/common.js";
 import {
   RehearsalMessageModalitySchema,
@@ -149,8 +149,22 @@ export const RehearsalStartCommandSchema = z.strictObject({
 });
 export type RehearsalStartCommand = z.infer<typeof RehearsalStartCommandSchema>;
 
+/** The Student's answer to one Room Activity, submitted only with Finalize. */
+export const RehearsalFinalizationAnswerSchema = z.strictObject({
+  activityId: z.string().min(1),
+  answer: ActivityAnswerSchema,
+});
+export type RehearsalFinalizationAnswer = z.infer<
+  typeof RehearsalFinalizationAnswerSchema
+>;
+
+/**
+ * Finalize submits every answer with the completion: the server stores them
+ * and completes the Rehearsal together, or does neither.
+ */
 export const RehearsalFinalizationCommandSchema = z.strictObject({
   confirmConversationEnd: z.boolean().default(false),
+  answers: z.array(RehearsalFinalizationAnswerSchema),
 });
 export type RehearsalFinalizationCommand = z.infer<
   typeof RehearsalFinalizationCommandSchema
@@ -174,6 +188,7 @@ export const REHEARSAL_LIFECYCLE_HTTP_ERROR_CODE = {
     "REHEARSAL_CANNOT_BE_STARTED_FROM_CURRENT_STATE",
   CANNOT_BE_FINALIZED_FROM_CURRENT_STATE:
     "REHEARSAL_CANNOT_BE_FINALIZED_FROM_CURRENT_STATE",
+  DUPLICATE_ACTIVITY_ANSWERS: "REHEARSAL_DUPLICATE_ACTIVITY_ANSWERS",
   REQUIRED_ACTIVITY_RESPONSES_MISSING:
     "REHEARSAL_REQUIRED_ACTIVITY_RESPONSES_MISSING",
   ACTIVE_CONVERSATION_FINALIZATION_CONFIRMATION_REQUIRED:
@@ -200,6 +215,10 @@ export const RehearsalLifecycleHttpErrorResponseSchema = z.discriminatedUnion(
     defineDomainHttpErrorResponseSchema(
       REHEARSAL_LIFECYCLE_HTTP_ERROR_CODE.CANNOT_BE_FINALIZED_FROM_CURRENT_STATE,
       rehearsalCurrentStateDetailFields,
+    ),
+    defineDomainHttpErrorResponseSchema(
+      REHEARSAL_LIFECYCLE_HTTP_ERROR_CODE.DUPLICATE_ACTIVITY_ANSWERS,
+      { activityIds: z.array(z.string()) },
     ),
     defineDomainHttpErrorResponseSchema(
       REHEARSAL_LIFECYCLE_HTTP_ERROR_CODE.REQUIRED_ACTIVITY_RESPONSES_MISSING,

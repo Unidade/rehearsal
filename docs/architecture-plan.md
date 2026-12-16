@@ -59,4 +59,4 @@ The deployed origin defaults to `http://localhost:3001`; host Vite development u
 
 Room authoring treats provider authentication and permission refusals as unavailable configuration. The API returns HTTP 503 so an Instructor can continue manually. Check the server configuration before retrying. A healthy API and database alone do not verify provider access. Test a voice sample, generate a draft from a fictional template and listen to the generated first message.
 
-Provision dedicated accounts with the [account CLI](../apps/api/scripts/README.md) and exercise sign-in, Room entry, explicit Start, typed and voice interaction, Activity save, finalization, Instructor review, and SSE reconnect replay. Automated checks do not establish physical device behavior or provider reliability.
+Provision dedicated accounts with the [account CLI](../apps/api/scripts/README.md) and exercise sign-in, Room entry, explicit Start, typed and voice interaction, local Activity editing, final submission, Instructor review, and SSE reconnect replay. Automated checks do not establish physical device behavior or provider reliability.

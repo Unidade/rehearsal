@@ -20,7 +20,6 @@ import { resolveRehearsalStudentFeedbackVisibility } from '../../src/modules/reh
 import {
   finalizeRehearsal,
   listActivityResponses,
-  saveRehearsalActivityResponse,
 } from '../../src/modules/rehearsals/rehearsal.service'
 import { expectDomainResultValue } from '../helpers/domain-result'
 import {
@@ -99,27 +98,34 @@ async function createStudentFeedbackFixture(automaticFeedbackVisible: boolean) {
     studentId,
     lifecycleState: REHEARSAL_LIFECYCLE_STATE.CONVERSING,
   })
-  const freeText = expectDomainResultValue(
-    await saveRehearsalActivityResponse(app, rehearsalId, studentId, {
-      activityId: freeTextActivityId,
-      answer: { type: ACTIVITY_TYPE.FREE_TEXT, value: 'Login and reports.' },
-    }),
-  )
-  const singleChoice = expectDomainResultValue(
-    await saveRehearsalActivityResponse(app, rehearsalId, studentId, {
-      activityId: singleChoiceActivityId,
-      answer: { type: ACTIVITY_TYPE.SINGLE_CHOICE, optionId: 'b' },
-    }),
-  )
+  const finalizeWithAnswers = async () =>
+    expectDomainResultValue(
+      await finalizeRehearsal(app, rehearsalId, studentId, {
+        confirmConversationEnd: true,
+        answers: [
+          {
+            activityId: freeTextActivityId,
+            answer: {
+              type: ACTIVITY_TYPE.FREE_TEXT,
+              value: 'Login and reports.',
+            },
+          },
+          {
+            activityId: singleChoiceActivityId,
+            answer: { type: ACTIVITY_TYPE.SINGLE_CHOICE, optionId: 'b' },
+          },
+        ],
+      }),
+    )
   return {
     app,
     instructorId,
     studentId,
     roomId,
     rehearsalId,
-    freeText,
-    singleChoice,
+    freeTextActivityId,
     singleChoiceActivityId,
+    finalizeWithAnswers,
   }
 }
 
@@ -155,33 +161,23 @@ test('feedback reaches the Student only once the Rehearsal is read-only', () => 
     )
 })
 
-test('a Student cannot read automatic feedback while answers are editable, even when the Room shows it', async () => {
-  const fixture = await createStudentFeedbackFixture(true)
-  const { app, rehearsalId, studentId, singleChoiceActivityId } = fixture
-  assert.equal(fixture.singleChoice.feedback, null)
-  assert.equal(
-    findStudentFeedback(
-      expectDomainResultValue(
-        await listActivityResponses(app, rehearsalId, studentId),
-      ),
-      singleChoiceActivityId,
+test('automatic feedback reaches the Student with the submitted answers when the Room shows it', async () => {
+  const { app, rehearsalId, studentId, singleChoiceActivityId, finalizeWithAnswers } =
+    await createStudentFeedbackFixture(true)
+  // Before Finalize the server holds no answers to read back.
+  assert.deepEqual(
+    expectDomainResultValue(
+      await listActivityResponses(app, rehearsalId, studentId),
     ),
-    null,
+    [],
   )
-  assert.equal(
-    findStudentFeedback(
-      expectDomainResultValue(await enterRoom(app, studentId, rehearsalId))
-        .activityResponses,
-      singleChoiceActivityId,
-    ),
-    null,
+  assert.deepEqual(
+    expectDomainResultValue(await enterRoom(app, studentId, rehearsalId))
+      .activityResponses,
+    [],
   )
 
-  expectDomainResultValue(
-    await finalizeRehearsal(app, rehearsalId, studentId, {
-      confirmConversationEnd: true,
-    }),
-  )
+  await finalizeWithAnswers()
   const automaticFeedback = {
     source: FEEDBACK_SOURCE.AUTO,
     judgment: SUBMISSION_JUDGMENT.INCORRECT,
@@ -205,13 +201,9 @@ test('a Student cannot read automatic feedback while answers are editable, even 
 })
 
 test('a Room that hides automatic feedback hides it after finalization too', async () => {
-  const { app, rehearsalId, studentId, singleChoiceActivityId } =
+  const { app, rehearsalId, studentId, singleChoiceActivityId, finalizeWithAnswers } =
     await createStudentFeedbackFixture(false)
-  expectDomainResultValue(
-    await finalizeRehearsal(app, rehearsalId, studentId, {
-      confirmConversationEnd: true,
-    }),
-  )
+  await finalizeWithAnswers()
   assert.equal(
     findStudentFeedback(
       expectDomainResultValue(await enterRoom(app, studentId, rehearsalId))
@@ -222,9 +214,20 @@ test('a Room that hides automatic feedback hides it after finalization too', asy
   )
 })
 
-test('Instructor feedback invalidates the open workspace and reaches the Student once the Rehearsal is read-only', async () => {
-  const { app, instructorId, studentId, roomId, rehearsalId, freeText } =
-    await createStudentFeedbackFixture(false)
+test('Instructor feedback on submitted answers invalidates the workspace and reaches the Student', async () => {
+  const {
+    app,
+    instructorId,
+    studentId,
+    roomId,
+    rehearsalId,
+    freeTextActivityId,
+    finalizeWithAnswers,
+  } = await createStudentFeedbackFixture(false)
+  await finalizeWithAnswers()
+  const freeText = expectDomainResultValue(
+    await listActivityResponses(app, rehearsalId, studentId),
+  ).find((response) => response.activityId === freeTextActivityId)!
   const readInvalidation = async (cursor: string) =>
     expectDomainResultValue(
       await listRehearsalLiveInvalidations(
@@ -270,24 +273,6 @@ test('Instructor feedback invalidates the open workspace and reaches the Student
   assert.deepEqual(afterRehearsalReview.reasons, ['rehearsal_feedback_changed'])
   assert.equal(afterRehearsalReview.cursor.rehearsalFeedbackVersion, 2)
 
-  // While the Student is still practicing, nothing reveals the feedback.
-  const openEntry = expectDomainResultValue(
-    await enterRoom(app, studentId, rehearsalId),
-  )
-  assert.equal(openEntry.review, null)
-  assert.equal(
-    findStudentFeedback(openEntry.activityResponses, freeText.activityId),
-    null,
-  )
-  const [openSummary] = await listStudentRehearsals(app, studentId)
-  assert.equal(openSummary?.reviewedAt, null)
-  assert.equal(openSummary?.activityResponsesReviewedAt, null)
-
-  expectDomainResultValue(
-    await finalizeRehearsal(app, rehearsalId, studentId, {
-      confirmConversationEnd: true,
-    }),
-  )
   const completedEntry = expectDomainResultValue(
     await enterRoom(app, studentId, rehearsalId),
   )

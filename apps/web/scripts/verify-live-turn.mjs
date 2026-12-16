@@ -41,7 +41,10 @@ function markLiveTurnVerificationStep(step) {
 	);
 }
 const LIVE_TURN_EXPECTED_TRANSCRIPT_ROLES = ["assistant", "user", "assistant"];
-const LIVE_TURN_ACTIVITY_ANSWER = { type: "free_text", value: "Resumo de teste" };
+const LIVE_TURN_ACTIVITY_ANSWER = {
+	type: "free_text",
+	value: "Resumo de teste",
+};
 // Every message role, unfiltered, so an unexpected role fails the assertion.
 const listLiveTurnTranscriptRoles = (snapshot) =>
 	snapshot.messages.map((message) => message.role);
@@ -268,9 +271,11 @@ const listLiveTurnTranscriptRoles = (snapshot) =>
 			await page.waitForFunction(
 				() => window.liveKitSignal?.readyState === WebSocket.OPEN,
 			);
-			const restored = page.waitForEvent("console", (message) =>
-				message.text().startsWith('{"event":"live_agent"') &&
-				JSON.parse(message.text()).stage === "reconnected",
+			const restored = page.waitForEvent(
+				"console",
+				(message) =>
+					message.text().startsWith('{"event":"live_agent"') &&
+					JSON.parse(message.text()).stage === "reconnected",
 			);
 			await page.evaluate(() => window.liveKitSignal.close(4000, "smoke"));
 			await restored;
@@ -337,25 +342,19 @@ const listLiveTurnTranscriptRoles = (snapshot) =>
 			.getByRole("tab", { name: /^Atividades/, selected: true })
 			.waitFor();
 		markLiveTurnVerificationStep("activities opened");
-		// Answers autosave; there is no explicit save action.
-		const activityResponseSave = page.waitForResponse(
-			(response) =>
-				response.request().method() === "POST" &&
-				response.url().endsWith("/activity-responses"),
-		);
-		await page
-			.getByPlaceholder("Sua resposta…")
-			.fill(LIVE_TURN_ACTIVITY_ANSWER.value);
-		assert.equal(
-			(await activityResponseSave).status(),
-			201,
-			"Autosave must store the Activity Response",
-		);
-		await page
-			.getByRole("status")
-			.filter({ hasText: /^Alterações salvas$/ })
-			.waitFor();
-		markLiveTurnVerificationStep("activity response autosaved");
+		const deliveryPaths = [];
+		page.on("request", (request) => {
+			const path = new URL(request.url()).pathname;
+			if (
+				request.method() === "POST" &&
+				/\/(activity-responses|finalization)$/.test(path)
+			) {
+				deliveryPaths.push(path);
+			}
+		});
+		const answerField = page.locator("textarea[data-activity-answer]");
+		await answerField.fill(LIVE_TURN_ACTIVITY_ANSWER.value);
+		await answerField.blur();
 		await page
 			.getByRole("button", { name: "Finalizar prática", exact: true })
 			.click();
@@ -364,6 +363,16 @@ const listLiveTurnTranscriptRoles = (snapshot) =>
 			.getByRole("alertdialog")
 			.filter({ hasText: "Encerrar a conversa e finalizar?" });
 		await conversationEndConfirmation.waitFor();
+		assert.deepEqual(
+			deliveryPaths,
+			[],
+			"Editing and opening confirmation must stay local",
+		);
+		assert.deepEqual(
+			(await readLiveTurnSnapshot()).activityResponses,
+			[],
+			"Drafts must not reach Evidence",
+		);
 		markLiveTurnVerificationStep("finalization confirmation open");
 		const finalization = page.waitForResponse(
 			(response) =>
@@ -371,13 +380,16 @@ const listLiveTurnTranscriptRoles = (snapshot) =>
 				response.url().endsWith("/finalization"),
 		);
 		await conversationEndConfirmation
-			.getByRole("button", { name: "Encerrar e finalizar", exact: true })
+			.getByRole("button", { name: "Enviar e finalizar", exact: true })
 			.click();
 		assert.equal(
 			(await finalization).status(),
 			200,
 			"Finalization must succeed",
 		);
+		assert.deepEqual(deliveryPaths, [
+			`/api/rehearsals/${entry.rehearsalId}/finalization`,
+		]);
 		markLiveTurnVerificationStep("finalized");
 		await page.waitForFunction(() =>
 			window.mics.every((d) => !d.stream.active),
@@ -422,7 +434,7 @@ const listLiveTurnTranscriptRoles = (snapshot) =>
 			assert.deepEqual(
 				responses.map(({ activityId, answer }) => ({ activityId, answer })),
 				expectedActivityResponses,
-				"Exactly the autosaved Activity Response must persist",
+				"Exactly the submitted Activity Response must persist",
 			);
 		console.log(
 			"Finalized with ordered messages, the exact Activity Response and no live input tracks",

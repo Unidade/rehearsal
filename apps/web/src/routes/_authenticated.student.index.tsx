@@ -196,8 +196,16 @@ function RehearsalCard({ rehearsal }: { rehearsal: StudentRehearsalSummary }) {
 				/>
 				<Metric
 					icon={ClipboardList}
-					label={t.studentDashboardActivityResponseCountLabel}
-					value={`${rehearsal.activityResponseCount}/${rehearsal.activityCount}`}
+					label={
+						open
+							? t.studentDashboardActivityCountLabel
+							: t.studentDashboardActivityResponseCountLabel
+					}
+					value={
+						open
+							? String(rehearsal.activityCount)
+							: `${rehearsal.activityResponseCount}/${rehearsal.activityCount}`
+					}
 				/>
 				{rehearsal.dueAt ? (
 					<Metric

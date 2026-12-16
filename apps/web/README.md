@@ -14,7 +14,7 @@ The browser always calls its own origin. In a deployment Fastify serves the buil
 
 ## Presentation ownership
 
-Instructor drafts preserve Activity and option identities through editing and reordering. Student Activity payloads omit the grading rule; saves and reviews use the persisted response revision. The browser keeps unsaved work separate from server Evidence. A failed Activity save can be retried explicitly or by choosing Finalize.
+Instructor drafts preserve Activity and option identities through editing and reordering. Student Activity payloads omit the grading rule. Drafts stay in the current tab until the Student confirms Finalize. The dashboard can count submitted answers only. Rehearsal identifiers separate drafts, and read-only views use server Evidence.
 
 `src/localization/` owns typed page dictionaries for `en` and `pt-BR`. The authenticated user's locale selects UI text, document language and `Intl` formatting; it does not alter route URLs or the Stakeholder's speech locale. Translation tokens identify role, page, element/state and intent, such as `studentDashboardPageTitle`. See [TanStack's i18n boundary](https://tanstack.com/router/latest/docs/guide/internationalization-i18n).
 

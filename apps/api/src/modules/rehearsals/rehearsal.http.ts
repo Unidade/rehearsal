@@ -10,6 +10,7 @@ import {
   type RehearsalActivityNotFoundInRoomError,
   type RehearsalEntryInvitationRequiredError,
   type RehearsalEntryRoomUnavailableError,
+  type RehearsalFinalizationActivityResponseDuplicatedError,
   type RehearsalNotEnteredError,
   type RehearsalNotFoundError,
   type RehearsalNotFoundInRoomError,
@@ -34,6 +35,7 @@ export type RehearsalExpectedError =
   | RehearsalActivityNotFoundInRoomError
   | RehearsalEntryInvitationRequiredError
   | RehearsalEntryRoomUnavailableError
+  | RehearsalFinalizationActivityResponseDuplicatedError
   | RehearsalNotEnteredError
   | RehearsalNotFoundError
   | RehearsalNotFoundInRoomError
@@ -90,6 +92,12 @@ export function mapRehearsalErrorToHttp(
     RehearsalActivityNotFoundInRoomError: () => ({
       statusCode: StatusCodes.NOT_FOUND,
       message: 'activity not found in room',
+    }),
+    RehearsalFinalizationActivityResponseDuplicatedError: (matchedError) => ({
+      statusCode: StatusCodes.UNPROCESSABLE_ENTITY,
+      code: REHEARSAL_LIFECYCLE_HTTP_ERROR_CODE.DUPLICATE_ACTIVITY_ANSWERS,
+      message: 'send at most one answer per Activity',
+      details: { activityIds: matchedError.activityIds },
     }),
     RehearsalCannotBeStartedFromCurrentStateError: (matchedError) => ({
       statusCode: StatusCodes.CONFLICT,

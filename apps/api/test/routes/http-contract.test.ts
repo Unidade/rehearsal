@@ -345,7 +345,7 @@ test('serialized success and coded error bodies match the shared contracts', asy
     method: 'POST',
     url: `/api/rehearsals/${entry.rehearsalId}/finalization`,
     headers: { cookie: student.cookie },
-    payload: {},
+    payload: { confirmConversationEnd: true, answers: [] },
   })
   assert.equal(prematureFinalization.statusCode, StatusCodes.CONFLICT)
   assert.deepEqual(

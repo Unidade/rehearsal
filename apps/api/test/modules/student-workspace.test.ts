@@ -204,7 +204,7 @@ test('the Student dashboard status follows the read-only reason, the phase, and 
       roomLifecycleState: ROOM_LIFECYCLE_STATE.PUBLISHED,
       rehearsalLifecycleState: REHEARSAL_LIFECYCLE_STATE.CONVERSING,
       studentMessageCount: 0,
-      missingRequiredActivityResponseCount: 0,
+      requiredActivityCount: 0,
       ...input,
     })
   assert.equal(
@@ -222,7 +222,7 @@ test('the Student dashboard status follows the read-only reason, the phase, and 
   assert.equal(
     resolve({
       rehearsalLifecycleState: REHEARSAL_LIFECYCLE_STATE.COMPLETING,
-      missingRequiredActivityResponseCount: 1,
+      requiredActivityCount: 1,
     }),
     STUDENT_REHEARSAL_STATUS.CONVERSATION_ENDED_ACTIVITY_RESPONSES_PENDING,
   )
@@ -237,7 +237,7 @@ test('the Student dashboard status follows the read-only reason, the phase, and 
   assert.equal(
     resolve({
       rehearsalLifecycleState: REHEARSAL_LIFECYCLE_STATE.COMPLETED,
-      missingRequiredActivityResponseCount: 1,
+      requiredActivityCount: 1,
     }),
     STUDENT_REHEARSAL_STATUS.COMPLETED,
   )
@@ -287,7 +287,7 @@ test('the Student dashboard projects elapsed conversation time and withholds fee
         .run()
     }
   })
-  const seedRoomWithRequiredActivity = async (name: string) => {
+  const seedRoomWithActivity = async (name: string, required = true) => {
     const roomId = randomUUID(),
       activityId = randomUUID()
     await seedTestRoom(app.db, {
@@ -301,16 +301,16 @@ test('the Student dashboard projects elapsed conversation time and withholds fee
           id: activityId,
           title: 'Listar requisitos',
           type: ACTIVITY_TYPE.FREE_TEXT,
-          required: true,
+          required,
           configuration: { prompt: 'Liste os requisitos' },
         },
       ],
     })
     return { roomId, activityId }
   }
-  const readyRoom = await seedRoomWithRequiredActivity('Pronta')
-  const elapsedRoom = await seedRoomWithRequiredActivity('Tempo esgotado')
-  const answeredRoom = await seedRoomWithRequiredActivity('Respondida')
+  const readyRoom = await seedRoomWithActivity('Pronta')
+  const elapsedRoom = await seedRoomWithActivity('Tempo esgotado')
+  const optionalRoom = await seedRoomWithActivity('Opcional', false)
   const completedRoomId = randomUUID()
   await seedTestRoom(app.db, {
     id: completedRoomId,
@@ -335,9 +335,9 @@ test('the Student dashboard projects elapsed conversation time and withholds fee
     readyAt: earlier,
     startedAt: earlier,
   })
-  const answered = await seedTestRehearsal(app.db, {
+  await seedTestRehearsal(app.db, {
     id: randomUUID(),
-    roomId: answeredRoom.roomId,
+    roomId: optionalRoom.roomId,
     studentId,
     lifecycleState: REHEARSAL_LIFECYCLE_STATE.COMPLETING,
     readyAt: earlier,
@@ -354,16 +354,6 @@ test('the Student dashboard projects elapsed conversation time and withholds fee
     conversationEndedAt: new Date(earlier.getTime() + 60_000),
     completedAt: new Date(earlier.getTime() + 120_000),
   })
-  await app.db
-    .insert(activityResponses)
-    .values({
-      id: randomUUID(),
-      rehearsalId: answered.id,
-      activityId: answeredRoom.activityId,
-      textValue: 'Resposta',
-      savedAt: earlier,
-    })
-    .run()
   await app.db
     .insert(rehearsalReviews)
     .values(
@@ -392,11 +382,11 @@ test('the Student dashboard projects elapsed conversation time and withholds fee
   )
   assert.equal(byRoom.get(elapsedRoom.roomId)?.reviewedAt, null)
   assert.equal(
-    byRoom.get(answeredRoom.roomId)?.status,
+    byRoom.get(optionalRoom.roomId)?.status,
     STUDENT_REHEARSAL_STATUS.CONVERSATION_ENDED_READY_TO_FINALIZE,
   )
-  assert.equal(byRoom.get(answeredRoom.roomId)?.activityResponseCount, 1)
-  assert.equal(byRoom.get(answeredRoom.roomId)?.activityCount, 1)
+  assert.equal(byRoom.get(optionalRoom.roomId)?.activityResponseCount, 0)
+  assert.equal(byRoom.get(optionalRoom.roomId)?.activityCount, 1)
   assert.equal(
     byRoom.get(completedRoomId)?.status,
     STUDENT_REHEARSAL_STATUS.COMPLETED,

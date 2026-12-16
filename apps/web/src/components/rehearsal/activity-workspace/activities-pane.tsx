@@ -1,13 +1,8 @@
 import { SUBMISSION_JUDGMENT } from "@rehearsal/shared";
 import type { RehearsalReview } from "@rehearsal/shared/contracts/review";
-import { Loader2 } from "lucide-react";
 import { memo } from "react";
 import type { RehearsalWorkspace } from "@/api/rehearsals";
-import { Button } from "@/components/ui/button";
-import {
-	REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS,
-	type RehearsalActivityWorkspace,
-} from "@/lib/rehearsal-activity-workspace";
+import type { RehearsalActivityWorkspace } from "@/lib/rehearsal-activity-workspace";
 import { RehearsalInstructorReviewCard } from "../rehearsal-feedback";
 import { RehearsalActivityCard } from "./activity-card";
 import { RehearsalActivityFinalizeBar } from "./activity-finalize-bar";
@@ -39,15 +34,6 @@ export const RehearsalActivitiesPane = memo(function RehearsalActivitiesPane({
 	review: RehearsalReview | null;
 	finalizationRequiresConversationEndConfirmation: boolean;
 }) {
-	const loadStatus = useRehearsalActivityWorkspaceSelection(
-		activityWorkspace,
-		(snapshot) => snapshot.responsesLoadStatus,
-	);
-	const loadError = useRehearsalActivityWorkspaceSelection(
-		activityWorkspace,
-		(snapshot) => snapshot.responsesLoadError,
-	);
-
 	return (
 		<section
 			id={REHEARSAL_ACTIVITIES_PANE_ID}
@@ -78,37 +64,13 @@ export const RehearsalActivitiesPane = memo(function RehearsalActivitiesPane({
 						</header>
 
 						{review ? <RehearsalInstructorReviewCard review={review} /> : null}
-						{readOnly ? (
+						{readOnly && activities.length > 0 ? (
 							<RehearsalActivitiesFeedbackSummary
 								activities={activities}
 								activityWorkspace={activityWorkspace}
 							/>
 						) : null}
 
-						{loadStatus === REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.LOADING ? (
-							<p className="flex items-center gap-2 text-xs text-muted-foreground">
-								<Loader2 className="size-3.5 animate-spin" />
-								Carregando suas respostas…
-							</p>
-						) : null}
-						{loadStatus === REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.FAILED ? (
-							<div
-								role="alert"
-								className="space-y-2 rounded-lg border border-destructive p-3 text-xs"
-							>
-								<p className="text-destructive" title={loadError ?? undefined}>
-									Não foi possível carregar suas respostas.
-								</p>
-								<Button
-									type="button"
-									size="sm"
-									variant="outline"
-									onClick={activityWorkspace.retryActivityResponsesLoad}
-								>
-									Tentar novamente
-								</Button>
-							</div>
-						) : null}
 						{activities.length === 0 ? (
 							<p className="text-sm text-muted-foreground">
 								Nenhuma atividade configurada para esta sala.
@@ -127,7 +89,7 @@ export const RehearsalActivitiesPane = memo(function RehearsalActivitiesPane({
 					</div>
 				</div>
 			</div>
-			{readOnly || activities.length === 0 ? null : (
+			{readOnly ? null : (
 				<RehearsalActivityFinalizeBar
 					activityCount={activities.length}
 					activityWorkspace={activityWorkspace}

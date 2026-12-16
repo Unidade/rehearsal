@@ -68,9 +68,9 @@ export const STUDENT_REHEARSAL_STATUS = {
 	AWAITING_FIRST_STUDENT_MESSAGE: "awaiting_first_student_message",
 	/** Conversing with at least one Student message: the interview resumes. */
 	CONVERSATION_IN_PROGRESS: "conversation_in_progress",
-	/** Conversation time is over and a required Activity is still unanswered. */
+	/** Conversation time is over and required answers await submission. */
 	CONVERSATION_ENDED_ACTIVITY_RESPONSES_PENDING: "conversation_ended_activity_responses_pending",
-	/** Conversation time is over and every required Activity is answered. */
+	/** Conversation time is over and the Room has no required Activities. */
 	CONVERSATION_ENDED_READY_TO_FINALIZE: "conversation_ended_ready_to_finalize",
 	COMPLETED: REHEARSAL_LIFECYCLE_STATE.COMPLETED,
 	EXPIRED: REHEARSAL_LIFECYCLE_STATE.EXPIRED,

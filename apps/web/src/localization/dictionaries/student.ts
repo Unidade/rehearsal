@@ -17,7 +17,8 @@ export const studentPageDictionary = {
 		studentDashboardEmptyStateDescription:
 			"Ask your instructor for the invitation code. Once you join, the room appears here and you can return without the code.",
 		studentDashboardStudentMessageCountLabel: "Your messages",
-		studentDashboardActivityResponseCountLabel: "Activities answered",
+		studentDashboardActivityCountLabel: "Activities",
+		studentDashboardActivityResponseCountLabel: "Answers submitted",
 		studentDashboardRoomDueDateLabel: "Deadline",
 		studentDashboardRehearsalStartedAtPrefix: "Started",
 		studentDashboardRehearsalNotStartedLabel: "Not started yet",
@@ -33,11 +34,11 @@ export const studentPageDictionary = {
 			"Resume the interview where you left off.",
 		studentRehearsalStatusConversationInProgressActionLabel: "Resume interview",
 		studentRehearsalStatusConversationEndedActivityResponsesPendingLabel:
-			"Activities pending",
+			"Submission pending",
 		studentRehearsalStatusConversationEndedActivityResponsesPendingHint:
-			"Conversation time is over. Answer the required activities to finalize.",
+			"Interview time is up. Open Activities to review and submit your answers.",
 		studentRehearsalStatusConversationEndedActivityResponsesPendingActionLabel:
-			"Answer activities",
+			"Open activities",
 		studentRehearsalStatusConversationEndedReadyToFinalizeLabel:
 			"Ready to finalize",
 		studentRehearsalStatusConversationEndedReadyToFinalizeHint:
@@ -71,7 +72,8 @@ export const studentPageDictionary = {
 		studentDashboardEmptyStateDescription:
 			"Use o código do instrutor para adicionar sua primeira sala.",
 		studentDashboardStudentMessageCountLabel: "Suas mensagens",
-		studentDashboardActivityResponseCountLabel: "Atividades respondidas",
+		studentDashboardActivityCountLabel: "Atividades",
+		studentDashboardActivityResponseCountLabel: "Respostas enviadas",
 		studentDashboardRoomDueDateLabel: "Prazo",
 		studentDashboardRehearsalStartedAtPrefix: "Início em",
 		studentDashboardRehearsalNotStartedLabel: "Ainda não iniciada",
@@ -88,11 +90,11 @@ export const studentPageDictionary = {
 		studentRehearsalStatusConversationInProgressActionLabel:
 			"Retomar entrevista",
 		studentRehearsalStatusConversationEndedActivityResponsesPendingLabel:
-			"Atividades pendentes",
+			"Entrega pendente",
 		studentRehearsalStatusConversationEndedActivityResponsesPendingHint:
-			"O tempo da entrevista acabou. Complete as atividades obrigatórias.",
+			"O tempo da entrevista acabou. Abra Atividades para revisar e enviar as respostas.",
 		studentRehearsalStatusConversationEndedActivityResponsesPendingActionLabel:
-			"Responder atividades",
+			"Abrir atividades",
 		studentRehearsalStatusConversationEndedReadyToFinalizeLabel:
 			"Pronta para finalizar",
 		studentRehearsalStatusConversationEndedReadyToFinalizeHint:

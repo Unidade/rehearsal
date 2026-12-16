@@ -361,7 +361,7 @@ describe('Live Agent Session Capability Repository interface', () => {
       .mockRejectedValueOnce(new Error('LiveKit still unavailable'))
 
     const completed = expectDomainResultValue(await finalizeRehearsal(
-      app, grant.rehearsalId, grant.studentId, { confirmConversationEnd: true },
+      app, grant.rehearsalId, grant.studentId, { confirmConversationEnd: true, answers: [] },
     ))
     expect(completed.lifecycleState).toBe(REHEARSAL_LIFECYCLE_STATE.COMPLETED)
     expect(await repository.resolve(created.liveAgentSessionToken)).toBeNull()
@@ -690,7 +690,7 @@ describe('Live Session acquisition', () => {
         fixture.app,
         fixture.grant.rehearsalId,
         fixture.grant.studentId,
-        { confirmConversationEnd: true },
+        { confirmConversationEnd: true, answers: [] },
       ),
     )
     gateway.releaseProvisioning()

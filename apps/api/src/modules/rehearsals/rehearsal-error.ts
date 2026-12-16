@@ -7,6 +7,8 @@ export const REHEARSAL_ERROR_NAME = {
   ENTRY_ROOM_UNAVAILABLE: 'RehearsalEntryRoomUnavailableError',
   ENTRY_INVITATION_REQUIRED: 'RehearsalEntryInvitationRequiredError',
   ACTIVITY_NOT_FOUND_IN_ROOM: 'RehearsalActivityNotFoundInRoomError',
+  FINALIZATION_ACTIVITY_RESPONSE_DUPLICATED:
+    'RehearsalFinalizationActivityResponseDuplicatedError',
 } as const
 
 /** The Student's lifecycle command names a Rehearsal they do not own. */
@@ -40,4 +42,11 @@ export class RehearsalEntryInvitationRequiredError extends TaggedError(REHEARSAL
 export class RehearsalActivityNotFoundInRoomError extends TaggedError(REHEARSAL_ERROR_NAME.ACTIVITY_NOT_FOUND_IN_ROOM)<{
   activityId: string
   roomId: string
+}> {}
+
+/** A Finalize carried more than one answer for the same Room Activity. */
+export class RehearsalFinalizationActivityResponseDuplicatedError extends TaggedError(
+  REHEARSAL_ERROR_NAME.FINALIZATION_ACTIVITY_RESPONSE_DUPLICATED,
+)<{
+  activityIds: string[]
 }> {}
