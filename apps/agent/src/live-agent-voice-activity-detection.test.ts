@@ -158,4 +158,90 @@ describe('live agent Silero voice activity detection', () => {
       expect(boundaries.at(-1)?.timestamp).toBeGreaterThan(PORTUGUESE_GREETING_CLIP_MS);
     },
   );
+
+  it('measures speech boundaries under gain, noise, frame shifts and playback leakage', {
+    timeout: SILERO_TEST_TIMEOUT_MS,
+  }, async () => {
+    const greeting = await decodePortugueseGreetingClip();
+    const rate = LIVE_AGENT_ROOM_INPUT_SAMPLE_RATE;
+    const samples = convertRoomInputMillisecondsToSamples;
+    let seed = 27;
+    const noise = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 2 ** 32 - 0.5;
+    };
+    const attenuate = (decibels: number) => greeting.map((value) => value * 10 ** (decibels / 20));
+    const paused = new Int16Array(greeting.length * 2 + samples(850));
+    paused.set(greeting);
+    paused.set(greeting, greeting.length + samples(850));
+    const hesitation = new Int16Array(greeting.length + samples(250));
+    const split = samples(750);
+    hesitation.set(greeting.subarray(0, split));
+    hesitation.set(greeting.subarray(split), split + samples(250));
+    const cases = [
+      { name: 'clean', audio: greeting, expected: 1 },
+      { name: 'half-frame shift', audio: greeting, expected: 1, shiftMs: 5 },
+      { name: 'pause', audio: paused, expected: 2 },
+      { name: 'hesitation', audio: hesitation, expected: 1 },
+      {
+        name: 'hum',
+        audio: greeting.map((_, i) => 800 * Math.sin((2 * Math.PI * 60 * i) / rate)),
+        expected: 0,
+      },
+      { name: 'noise', audio: greeting.map(() => noise() * 2200), expected: 0 },
+      {
+        name: 'clicks',
+        audio: greeting.map((_, i) => (i % samples(200) < 200 ? noise() * 14000 : 0)),
+        expected: 0,
+      },
+      {
+        name: 'mixed',
+        audio: greeting.map((value) => Math.max(-32768, Math.min(32767, value + noise() * 1500))),
+        expected: 1,
+      },
+      { name: '-20 dB', audio: attenuate(-20), expected: 1 },
+      // Stress probes report failures without requiring them to persist.
+      { name: '-35 dB', audio: attenuate(-35) },
+      { name: '-50 dB', audio: attenuate(-50) },
+      {
+        name: 'playback only',
+        audio: greeting.map((value, i) => 0.09 * value + 0.04 * (greeting[i - samples(100)] ?? 0)),
+      },
+    ];
+    for (const probe of cases) {
+      const startMs = 500 + (probe.shiftMs ?? 0);
+      const endMs = startMs + (probe.audio.length * 1000) / rate;
+      // Keep the buffer frame-aligned even when the speech begins halfway through a frame.
+      const input = new Int16Array(
+        samples(500 + PORTUGUESE_GREETING_TRAILING_SILENCE_MS) + probe.audio.length,
+      );
+      input.set(probe.audio, samples(startMs));
+      const boundaries = readSpeechBoundaries(
+        await analyseWithLiveAgentVoiceActivityDetector(voiceActivityDetector, input),
+      );
+      const first = boundaries[0];
+      const last = boundaries.at(-1);
+      console.info(
+        JSON.stringify({
+          fixture: probe.name,
+          boundariesMs: boundaries.map((event) => event.timestamp),
+          onsetFromClipStartMs: first ? first.timestamp - startMs : null,
+          endFromClipEndMs: last ? last.timestamp - endMs : null,
+        }),
+      );
+      expect(boundaries.length % 2, probe.name).toBe(0);
+      for (const [index, event] of boundaries.entries()) {
+        expect(event.type, probe.name).toBe(
+          index % 2 === 0 ? VADEventType.START_OF_SPEECH : VADEventType.END_OF_SPEECH,
+        );
+      }
+      if (probe.expected !== undefined) {
+        expect(boundaries, probe.name).toHaveLength(probe.expected * 2);
+        if (probe.expected > 0) {
+          expect(first?.timestamp, probe.name).toBeLessThan(startMs + PORTUGUESE_GREETING_CLIP_MS);
+          expect(last?.timestamp, probe.name).toBeGreaterThan(endMs);
+        }
+      }
+    }
+  });
 });
