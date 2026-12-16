@@ -1,0 +1,50 @@
+# Reverse proxy for the production overlay (deploy/compose.production.yaml).
+#
+# Two sites, each with its own certificate:
+# - PUBLIC_URL: the SPA and the API, both served by Fastify on one origin.
+# - LIVEKIT_HOSTNAME: LiveKit signalling (WSS) and its HTTP validation.
+# WebRTC media never passes through here; it reaches LiveKit on 7881/tcp and
+# 7882/udp directly.
+#
+# REHEARSAL_TLS is the `tls` directive's argument: the ACME contact email for
+# publicly trusted certificates, or `internal` for Caddy's local CA when testing.
+
+{
+	# HTTP/3 would need 443/udp, which the stack does not publish.
+	servers {
+		protocols h1 h2
+	}
+}
+
+(rehearsal_tls) {
+	tls {$REHEARSAL_TLS}
+	# Caddy names itself otherwise.
+	header -Server
+}
+
+{$PUBLIC_URL} {
+	import rehearsal_tls
+
+	# The Agent's session-token routes are reached only over the Compose
+	# network (REHEARSAL_API_URL=http://api:3001). They are never public.
+	@liveAgentWorker path /api/live-agent/*
+	respond @liveAgentWorker 404
+
+	reverse_proxy api:3001 {
+		# Rehearsal events are server-sent events: pass each write through
+		# at once instead of buffering.
+		flush_interval -1
+		transport http {
+			# Below Fastify's 10-second keepAliveTimeout, so the proxy never
+			# reuses an upstream connection Fastify is about to close.
+			keepalive 5s
+		}
+	}
+}
+
+{$LIVEKIT_HOSTNAME} {
+	import rehearsal_tls
+
+	# WebSocket upgrades are proxied as-is.
+	reverse_proxy livekit:7880
+}

@@ -12,7 +12,7 @@ pnpm deploy:check http://localhost:3001 ws://localhost:7880 rehearsal
 
 The default check tests the published database health probe, SPA HTML, entry JavaScript and LiveKit signalling HTTP response. A third argument selects a local Compose project. This also executes the SDK health probe inside the Agent container, where port 8081 reports its LiveKit connection. A missing worker fails this check even if all published endpoints pass. Check `pnpm compose ps` for restart loops and port conflicts. The worker port remains private.
 
-The default stack targets localhost. Remote microphones require a secure context. Supply browser-reachable HTTPS and WSS origins, trusted certificates and an advertised LiveKit node IP reachable from the client network. Forward media separately on TCP 7881 and UDP 7882. The local configuration has no TURN service. Test from each supported network.
+The default stack targets localhost. Remote microphones require a secure context, so a remote deployment uses the [production configuration](#production-deployment), which supplies HTTPS and WSS origins and publishes media separately on TCP 7881 and UDP 7882. The advertised LiveKit node IP must be reachable from the client network. There is no TURN service. Test from each supported network.
 
 Worker registration does not exercise dispatch, provider authentication, WebRTC audio or Evidence. Use a fictional Room to verify draft generation and voice preview independently. For conversation failures see [live diagnostics](live-diagnostics.md). Check provider access for the configured Deepgram, DeepSeek and Fish Audio accounts through dotenvx. Never dump the container environment. Keep the versioned Speech Profile and same-provider retries.
 
@@ -36,6 +36,53 @@ Protected routes refuse a request without a session (401) in the authentication 
 Every response carries a Content-Security-Policy limited to this origin plus the `LIVEKIT_URL` origin for signalling, `Permissions-Policy` allowing the microphone to this origin only, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer` and one year of HSTS without subdomains (ignored over plain HTTP). Recreate the API after changing `LIVEKIT_URL`, or the browser cannot reach LiveKit. The policy allows WebAssembly compilation and `blob:` workers for the avatar decoders, and inline styles for injected component styles. It allows no inline scripts and no third-party origins. A new external asset or script origin needs a policy change.
 
 Request bodies are limited to 1 MiB. Swagger UI and `/documentation/json` are served outside `NODE_ENV=production`, and in production only when `API_DOCUMENTATION_ENABLED=true`. The OpenAPI document is still generated in every environment. With `AI_DEBUG=true` under production, the API logs a warning at startup, because typed Stakeholder replies and prompt drafts are then simulated.
+
+## Production deployment
+
+`pnpm compose:production` merges `deploy/compose.production.yaml` onto the development file, so images, environments and health checks are defined once. It adds a Caddy reverse proxy (`deploy/Caddyfile`) with two HTTPS sites. The application site at `PUBLIC_URL` proxies to Fastify. A separate LiveKit host name carries WSS signalling, because the application site serves the SPA at `/` and `pnpm deploy:check` probes LiveKit's own `/`. Caddy obtains publicly trusted certificates through ACME, so DNS for both names must point at the host and ports 80 and 443 must be reachable. WebRTC media does not pass through the proxy.
+
+Set these in the environment of the shell or service that runs Compose. A value already set there takes precedence over the root `.env`, so production host names need not be committed. The credentials stay in the encrypted root `.env`.
+
+| Variable | Value |
+| --- | --- |
+| `PUBLIC_URL` | The `https://` origin students open. |
+| `LIVEKIT_URL` | `wss://` plus `LIVEKIT_HOSTNAME`. |
+| `LIVEKIT_HOSTNAME` | LiveKit's own host name, different from the application's. |
+| `LIVEKIT_NODE_IP` | The public address clients send media to. |
+| `REHEARSAL_TLS` | The ACME contact email, or `internal` for Caddy's local CA in a test. |
+| `REHEARSAL_AGENT_MEMORY_LIMIT` | Optional voice worker memory ceiling, default `4g`. |
+
+```sh
+pnpm compose:production:check
+pnpm compose:production up -d --build --wait
+pnpm deploy:check
+```
+
+A missing value stops Compose before any container starts, naming the variable. `compose:production:check` validates the merged configuration without printing it, since it contains decrypted credentials. It checks published ports, per-service hardening, secure and consistent origins, `TRUST_PROXY` and `AI_DEBUG`. Use `pnpm compose:production` instead of `pnpm compose` for every other command against a production stack, including the maintenance commands below.
+
+Only these ports are published:
+
+| Port | Service | Purpose |
+| --- | --- | --- |
+| 80/tcp | proxy | ACME challenges and redirects to HTTPS |
+| 443/tcp | proxy | Application (HTTPS) and LiveKit signalling (WSS) |
+| 7881/tcp | livekit | WebRTC media over TCP fallback |
+| 7882/udp | livekit | WebRTC media |
+
+The API, LiveKit's 7880, the Agent's health probe and the database are reachable only on the Compose network. The proxy does not serve `/api/live-agent/*`; the Agent calls the API directly. HTTP/3 is off, because 443/udp is not published. Caddy replaces any client-supplied `X-Forwarded-For` with the address it sees. The API trusts exactly that one hop (`TRUST_PROXY=1`), so rate limits and Better Auth see the real client. Docker's default port publishing preserves the client address. With the userland proxy forced on, every client appears as the bridge gateway and shares one anonymous budget. The proxy streams Rehearsal events without buffering, passes WebSocket upgrades through, and keeps idle upstream connections for 5 seconds, below Fastify's 10-second keep-alive.
+
+Every service drops all Linux capabilities and sets `no-new-privileges`. Each runs on a read-only root filesystem with a 64 MiB `/tmp`, rotates JSON logs at 5 × 10 MB, and restarts unless stopped. Their exceptions:
+
+| Service | User | Added capabilities | Writable | Memory / PIDs |
+| --- | --- | --- | --- | --- |
+| proxy | root | `NET_BIND_SERVICE` | `caddy_data`, `caddy_config` volumes | 256 MiB / 128 |
+| api | root, then `appuser` | `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETGID`, `SETUID` for the `/data` ownership repair before `gosu` | `/data` volume | 1 GiB / 256 |
+| agent | `appuser` | none | none | `REHEARSAL_AGENT_MEMORY_LIMIT` / 1024 |
+| livekit | 65534 (nobody) | none | none | 1 GiB / 256 |
+
+Measured idle on a local run, the services used about 56 MiB (proxy), 190 MiB (API), 45 MiB (LiveKit) and 800 MiB (Agent). The Agent holds four pre-started job processes of about 200 MiB, and each concurrent conversation adds one. The ceilings contain a runaway process; they are not a capacity plan. Size the Agent ceiling for the expected class, and watch `docker stats` during the first sessions. Stop grace periods are unchanged: 20 seconds for the API and 30 seconds for the Agent's drain and transcript flush.
+
+Keep the `caddy_data` volume: it holds the certificates and the ACME account, and losing it forces re-issuance against the CA's rate limits. To roll back, stop the production stack and start the development configuration. Neither file changes the database volume.
 
 ## Browser smoke test
 

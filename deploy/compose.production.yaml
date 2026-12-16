@@ -1,0 +1,109 @@
+# Production overlay for compose.rehearsal.yaml. Run it only through
+# `pnpm compose:production`, which merges both files after dotenvx decrypts the
+# root credentials. Values set in the calling environment take precedence over
+# the root .env, so production hostnames need not be committed.
+#
+# What it changes:
+# - Caddy terminates HTTPS for PUBLIC_URL and WSS for LIVEKIT_HOSTNAME.
+# - Published ports are reset: only Caddy (80, 443) and LiveKit media
+#   (7881/tcp, 7882/udp) are reachable. The API, LiveKit signalling and the
+#   Agent's health probe stay on the Compose network.
+# - Every service drops Linux capabilities, sets no-new-privileges, runs on a
+#   read-only root filesystem, rotates its logs and has memory and PID ceilings.
+# - Missing production values stop Compose before any container starts.
+#
+# `ports: !reset []` and `!override` are needed because Compose appends list
+# entries across files: https://docs.docker.com/reference/compose-file/merge/
+
+x-rehearsal-hardening: &rehearsal-hardening
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "5"
+  restart: unless-stopped
+
+services:
+  proxy:
+    <<: *rehearsal-hardening
+    image: caddy:2.11.9-alpine
+    # Caddy's image runs as root. Root here holds no capability but binding
+    # 80 and 443, and no-new-privileges keeps it that way.
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?PUBLIC_URL must be the https:// origin students open}
+      LIVEKIT_HOSTNAME: ${LIVEKIT_HOSTNAME:?LIVEKIT_HOSTNAME must be the host name in LIVEKIT_URL}
+      REHEARSAL_TLS: ${REHEARSAL_TLS:?REHEARSAL_TLS must be the ACME contact email, or internal for a local test}
+    ports:
+      - 80:80
+      - 443:443
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates and ACME account; losing them forces re-issuance.
+      - caddy_data:/data
+      - caddy_config:/config
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    mem_limit: 256m
+    pids_limit: 128
+    depends_on:
+      api:
+        condition: service_healthy
+      livekit:
+        condition: service_healthy
+
+  livekit:
+    <<: *rehearsal-hardening
+    # The image runs as root but needs nothing root can do: every port is
+    # above 1024 and the configuration is read-only.
+    user: "65534:65534"
+    command: --config /etc/livekit.yaml --node-ip ${LIVEKIT_NODE_IP:?LIVEKIT_NODE_IP must be the address clients send media to}
+    ports: !override
+      - 7881:7881
+      - 7882:7882/udp
+    mem_limit: 1g
+    pids_limit: 256
+
+  api:
+    <<: *rehearsal-hardening
+    # The entrypoint starts as root only to repair /data ownership, then drops
+    # to appuser through gosu; these are the capabilities that step needs.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?PUBLIC_URL must be the https:// origin students open}
+      LIVEKIT_URL: ${LIVEKIT_URL:?LIVEKIT_URL must be the wss:// URL of LIVEKIT_HOSTNAME}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?}
+      # Only Caddy reaches the API from outside the Compose network, so the
+      # one hop in front of Fastify is the proxy: its X-Forwarded-For entry is
+      # the client address used for rate limits and Better Auth.
+      TRUST_PROXY: "1"
+    ports: !reset []
+    mem_limit: 1g
+    pids_limit: 256
+
+  agent:
+    <<: *rehearsal-hardening
+    environment:
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:?}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:?}
+    # Idle, the worker holds about 800 MiB: its main and inference processes
+    # plus four pre-started job processes of about 200 MiB each. Every
+    # concurrent conversation runs in one more job process, so the default
+    # leaves room for roughly ten. Size it for the expected class.
+    mem_limit: ${REHEARSAL_AGENT_MEMORY_LIMIT:-4g}
+    pids_limit: 1024
+
+volumes:
+  caddy_data:
+  caddy_config:
