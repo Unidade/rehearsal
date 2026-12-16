@@ -22,10 +22,18 @@ import {
 import { loadSynchronizedRehearsalLifecycleRecord } from '../rehearsals/rehearsal-lifecycle.repository.js'
 import {
   authorizeRehearsalCapability,
+  getRehearsalConversationEndUpperBound,
   REHEARSAL_CAPABILITY,
 } from '../rehearsals/rehearsal-lifecycle.js'
 
-const LIVE_AGENT_SESSION_CAPABILITY_TTL_MS = 2 * 60 * 60_000
+/**
+ * How long the Agent's session token outlives the latest possible end of the
+ * conversation it serves, so turns spoken before the end are still written:
+ * the Agent drains its transcript writes within seconds of the room closing.
+ * Revocation on Finalize, expiry or archival remains the primary way a token
+ * ends; this bound covers a delayed revocation, such as a stopped API.
+ */
+export const LIVE_AGENT_SESSION_TRANSCRIPT_FLUSH_GRACE_MS = 2 * 60_000
 
 /**
  * How long a `provisioning` or `ending` record may go without progress before
@@ -162,6 +170,10 @@ export class LiveAgentSessionRepository {
             .get()
           if (!experience?.voiceEnabled)
             return { claimed: false, current: undefined }
+          const conversationEndUpperBound =
+            getRehearsalConversationEndUpperBound(recordState.snapshot)
+          if (!conversationEndUpperBound)
+            return { claimed: false, current: undefined }
           const record = await transaction
             .insert(liveAgentSessions)
             .values({
@@ -172,7 +184,8 @@ export class LiveAgentSessionRepository {
               status: LIVE_AGENT_SESSION_STATUS.PROVISIONING,
               generation: (latest?.generation ?? 0) + 1,
               expiresAt: new Date(
-                now.getTime() + LIVE_AGENT_SESSION_CAPABILITY_TTL_MS,
+                conversationEndUpperBound.getTime() +
+                  LIVE_AGENT_SESSION_TRANSCRIPT_FLUSH_GRACE_MS,
               ),
               createdAt: now,
               updatedAt: now,

@@ -227,6 +227,22 @@ export function getRehearsalEffectiveConversationEnd(
   )
 }
 
+/**
+ * The latest instant this conversation could still be open. The effective end
+ * is capped by the Room due date, and a due-date extension can move it up to,
+ * never past, `startedAt + conversationDuration`; the duration itself is
+ * immutable once the Room is published.
+ */
+export function getRehearsalConversationEndUpperBound(
+  rehearsal: RehearsalLifecycleSnapshot,
+) {
+  assertRehearsalLifecycleSnapshotIsValid(rehearsal)
+  if (rehearsal.startedAt === null) return null
+  return new Date(
+    rehearsal.startedAt.getTime() + rehearsal.conversationDurationSeconds * 1_000,
+  )
+}
+
 export function getRehearsalReadOnlyReason(
   roomState: RehearsalRoomLifecycleState,
   rehearsalState: RehearsalLifecycleState,
