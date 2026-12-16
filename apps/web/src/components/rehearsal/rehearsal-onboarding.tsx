@@ -7,6 +7,7 @@ import { isRehearsalPreparationStartAllowed } from "@/lib/rehearsal-microphone-p
 import { MicrophoneCheckPanel } from "./microphone-check-panel";
 
 function formatAvailableTime(seconds: number) {
+	if (seconds < 60) return `${seconds} s`;
 	const minutes = Math.floor(seconds / 60);
 	if (minutes >= 60) {
 		const hours = Math.floor(minutes / 60);
@@ -50,7 +51,6 @@ export function RehearsalOnboarding({
 	const isMicrophoneCheckVisible = isVoiceEnabled && !isStarting;
 	const isShortened =
 		clock.remainingConversationSeconds < clock.conversationDurationSeconds;
-	const stakeholderLabel = brief.stakeholderName || "o stakeholder";
 
 	async function start() {
 		if (isStarting || !isStartAllowed) return;
@@ -62,7 +62,7 @@ export function RehearsalOnboarding({
 			setError(
 				caught instanceof Error
 					? caught.message
-					: "Não foi possível iniciar a prática. Tente novamente.",
+					: "Não foi possível iniciar a entrevista. Tente novamente.",
 			);
 			setIsStarting(false);
 		}
@@ -98,7 +98,7 @@ export function RehearsalOnboarding({
 					<div>
 						<h2 className="flex items-center gap-2 text-sm font-medium">
 							<Target className="size-4" strokeWidth={1.75} aria-hidden />
-							Seus objetivos
+							Atividades
 						</h2>
 						<ul className="mt-2 list-disc space-y-1 pl-6 text-sm text-muted-foreground">
 							{brief.goals.map((goal) => (
@@ -120,28 +120,14 @@ export function RehearsalOnboarding({
 						)}
 						{isVoiceEnabled ? "Conversa por voz" : "Conversa por texto"}
 					</h2>
-					<ul className="mt-2 list-disc space-y-1 pl-6 text-sm text-muted-foreground">
-						{isVoiceEnabled ? (
-							<>
-								<li>
-									Fale normalmente e {stakeholderLabel} responde em voz alta.
-									Não precisa segurar nenhum botão.
-								</li>
-								<li>
-									Você pode silenciar o microfone ou escrever na transcrição a
-									qualquer momento.
-								</li>
-							</>
-						) : (
-							<li>
-								Escreva suas falas na transcrição e {stakeholderLabel} responde
-								por lá.
-							</li>
-						)}
-						<li>
-							Responda às atividades, ao lado da conversa, antes de finalizar.
-						</li>
-					</ul>
+					<p className="mt-2 text-sm text-muted-foreground">
+						{isVoiceEnabled
+							? "Faça suas perguntas em voz alta ou digite na aba Conversa."
+							: "Digite suas perguntas na aba Conversa. Você não precisa de microfone."}
+						{brief.goals.length > 0
+							? " Depois, abra Atividades para registrar suas respostas."
+							: null}
+					</p>
 				</div>
 			</section>
 
@@ -157,7 +143,7 @@ export function RehearsalOnboarding({
 					<div className="flex items-center justify-between gap-3">
 						<span className="flex items-center gap-2 text-sm text-muted-foreground">
 							<Clock className="size-4" strokeWidth={1.75} aria-hidden />
-							Tempo de conversa
+							Tempo de entrevista
 						</span>
 						<span className="text-lg font-semibold tabular-nums">
 							{formatAvailableTime(clock.remainingConversationSeconds)}
@@ -165,7 +151,7 @@ export function RehearsalOnboarding({
 					</div>
 					{isShortened ? (
 						<p className="mt-1 text-xs leading-5 text-muted-foreground">
-							Menos tempo que o normal: o prazo da sala acaba antes.
+							O prazo da sala reduz o tempo disponível.
 						</p>
 					) : null}
 				</div>
@@ -176,16 +162,6 @@ export function RehearsalOnboarding({
 						statusMessageId={microphoneStatusMessageId}
 					/>
 				) : null}
-				{isVoiceEnabled ? null : (
-					<p className="flex items-start gap-2 text-sm text-muted-foreground">
-						<Keyboard
-							className="mt-0.5 size-4 shrink-0"
-							strokeWidth={1.75}
-							aria-hidden
-						/>
-						Sala só por texto: o microfone não será usado nem pedido.
-					</p>
-				)}
 
 				<div className="flex flex-col gap-2">
 					<Button
@@ -203,15 +179,15 @@ export function RehearsalOnboarding({
 						{isStarting ? (
 							<Loader2 className="size-4 animate-spin" aria-hidden />
 						) : null}
-						Iniciar prática
+						Iniciar entrevista
 					</Button>
 					<p
 						aria-live="polite"
 						className="text-center text-xs leading-5 text-muted-foreground"
 					>
 						{isStarting
-							? "Iniciando a prática…"
-							: "O cronômetro só começa quando você clicar em Iniciar."}
+							? "Iniciando a entrevista…"
+							: "O tempo começa a contar ao iniciar a entrevista."}
 					</p>
 				</div>
 

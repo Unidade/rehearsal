@@ -82,11 +82,11 @@ This is a client affordance, not authorization, and gives no exclusivity across 
 Entry ceremony:
 
 ```text
-Invitation -> Brief and goals -> Assets -> Device setup -> Start
+Invitation -> Interview brief and device check -> Iniciar entrevista -> Assets ready -> Start
 ```
 
 - Voice Rooms require a live, unmuted microphone before Start. Students can retry permission or switch inputs. The level meter helps confirm a signal without requiring speech. Text-only Rooms skip capture.
-- When less than the full conversation duration remains before the due date, the brief shows the shortened time before Start.
+- When less than the full conversation duration remains before the due date, the brief shows the shortened time before Start, including seconds in the final minute.
 - Start records the initial mode from the Room's voice availability. Typed turns use the live channel while it is connected and the Fastify typed endpoint otherwise. Initial mode and actual message modality are recorded separately.
 - Each typed message carries a browser-generated client id on every send: a LiveKit stream attribute that the Agent keeps on the conversation item, or a field of the typed-turn command. The API stores at most one message per client id in a Rehearsal, so a resend never duplicates Evidence; resending a stored fallback message returns its stored reply or generates the one it never got. API retries stay on that endpoint after a live reconnect. The API authorizes each Evidence write in its transaction, including after generation. A typed generation has a 30-second deadline and must finish with a normal provider stop. A timeout, interrupted stream or output limit leaves the Student message available for retry without storing a fragment.
 - The browser shows transport delivery and persistence separately. A typed message is shown as stored only after the typed-turn response, the Agent's acknowledgement on `rehearsal.typed_message_persisted` (sent after the API accepted the write), or a snapshot containing its client id. A failed fallback turn is reconciled against Evidence before its state is shown. Retrying is the Student's explicit command, reads Evidence first, and reuses the client id. A reload shows only stored Evidence, so a typed message that was never stored must be sent again.

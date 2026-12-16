@@ -204,7 +204,7 @@ const listLiveTurnTranscriptRoles = (snapshot) =>
 		);
 		await page.goto(origin + "/student/rehearsal/" + entry.rehearsalId);
 		const wait = (ms) => page.waitForTimeout(ms);
-		const start = page.getByText("Iniciar prática", { exact: true }).first();
+		const start = page.getByText("Iniciar entrevista", { exact: true }).first();
 		await start.waitFor();
 		markLiveTurnVerificationStep("preparation shown");
 		if (deny) {
@@ -212,7 +212,7 @@ const listLiveTurnTranscriptRoles = (snapshot) =>
 			await page.evaluate(() => (window.preparationDocument = true));
 			const startButton = (disabled) =>
 				page.getByRole("button", {
-					name: "Iniciar prática",
+					name: "Iniciar entrevista",
 					exact: true,
 					disabled,
 				});

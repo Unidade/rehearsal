@@ -21,13 +21,13 @@ const MICROPHONE_PREVIEW_STATUS_MESSAGE = {
 	[REHEARSAL_MICROPHONE_PREVIEW_STATUS.UNAVAILABLE]:
 		"Nenhum microfone disponível. Conecte um ou escolha outra entrada.",
 	[REHEARSAL_MICROPHONE_PREVIEW_STATUS.BUSY]:
-		"O microfone parece estar em uso por outro aplicativo. Feche esse aplicativo ou escolha outra entrada.",
+		"Feche outros aplicativos que usam o microfone ou escolha outra entrada.",
 	[REHEARSAL_MICROPHONE_PREVIEW_STATUS.ENDED]:
 		"O microfone foi desconectado. Escolha uma entrada ou tente de novo.",
 	[REHEARSAL_MICROPHONE_PREVIEW_STATUS.MUTED]:
 		"O microfone está silenciado no sistema ou no aparelho. Ative-o para começar.",
 	[REHEARSAL_MICROPHONE_PREVIEW_STATUS.LIVE]:
-		"Microfone pronto. Fale para ver o nível.",
+		"Fale e confira se a barra se move.",
 } satisfies Record<RehearsalMicrophonePreviewStatus, string>;
 
 function MicrophonePreviewStatusIcon({
