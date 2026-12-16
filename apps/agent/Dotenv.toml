@@ -1,0 +1,10 @@
+# Rehearsal live agent worker - host-native configuration contract.
+# Credentials come from the root .env and are declared in the root Dotenv.toml.
+# https://dotenvx.com/docs/dotenv-toml/
+strict = true
+required = true
+
+[env]
+
+LIVEKIT_URL = { type = "url", storage = "plaintext" }
+REHEARSAL_API_URL = { type = "url", storage = "plaintext" }

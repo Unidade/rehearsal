@@ -44,7 +44,7 @@ The web app is available at `http://localhost:5173`, with the API at
 
 ## Environment
 
-Declared in `Envfile` and checked by `pnpm env:check`.
+Declared in `Dotenv.toml` and checked by `pnpm env:check`.
 
 - `VITE_DEBUG_AI_MODE` enables the browser-side AI debug experience in development builds.
 

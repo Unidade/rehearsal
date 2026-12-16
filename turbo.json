@@ -3,7 +3,7 @@
 
   // Env files are build inputs: the web bundle bakes VITE_DEBUG_AI_MODE in,
   // so editing .env must miss the cache instead of replaying a stale bundle.
-  "globalDependencies": [".env", "Envfile"],
+  "globalDependencies": [".env", "Dotenv.toml"],
   "globalEnv": ["NODE_ENV"],
 
   "tasks": {
