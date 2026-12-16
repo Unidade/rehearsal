@@ -1,3 +1,4 @@
+import { stubStakeholderReplies } from '../helpers/deepseek'
 import { seedTestRoom } from '../helpers/rehearsal-domain-fixtures'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -692,6 +693,7 @@ test('room lifecycle preserves existing evidence and enforces archival', async (
   // Both sides of a turn are written by the server now — the Speech Engine
   // socket for voice, this endpoint for typed input — so every stored message
   // is server-attested. There is no client-reported path left to trust.
+  stubStakeholderReplies(app)
   const turn = await app.inject({
     method: 'POST',
     url: `/api/rehearsals/${rehearsalId}/messages`,

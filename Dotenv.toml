@@ -33,7 +33,6 @@ STUDENT_PASSWORD = { optional = true, storage = "encrypted", redacted = true }
 PUBLIC_URL = { type = "url", storage = "plaintext" }
 LIVEKIT_URL = { type = "url", storage = "plaintext" }
 LIVEKIT_NODE_IP = { type = "ip", storage = "plaintext" }
-AI_DEBUG = { type = "boolean", storage = "plaintext" }
 # Production overlay only (pnpm compose:production): the LiveKit site's host
 # name, Caddy's ACME contact email or `internal`, and the voice worker's
 # memory ceiling (default 4g). Usually set in the

@@ -20,9 +20,6 @@ const app: FastifyPluginAsync<AppOptions> = async (
   opts
 ): Promise<void> => {
   await fastify.register(FastifyEnv, EnvOptions)
-  if (process.env.NODE_ENV === 'production' && fastify.config.AI_DEBUG) {
-    fastify.log.warn('AI_DEBUG is enabled: typed Stakeholder replies and prompt drafts are simulated')
-  }
   // First, so the headers are already on the reply when any later hook, such
   // as authentication, refuses the request.
   await fastify.register(FastifyHelmet, buildHttpSecurityHeaderOptions(fastify.config.LIVEKIT_URL))

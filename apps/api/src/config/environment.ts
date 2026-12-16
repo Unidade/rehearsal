@@ -23,7 +23,6 @@ declare module 'fastify' {
       LIVEKIT_SERVER_URL?: string,
       LIVEKIT_API_KEY?: string,
       LIVEKIT_API_SECRET?: string,
-      AI_DEBUG: boolean,
       /**
        * Optional here only so that a test can decorate `config` with the
        * handful of values it cares about. The schema below gives all four a
@@ -128,10 +127,6 @@ export const envSchema = {
     },
     LIVEKIT_API_SECRET: {
       type: 'string',
-    },
-    AI_DEBUG: {
-      type: 'boolean',
-      default: false,
     },
     HOST: {
       type: 'string',

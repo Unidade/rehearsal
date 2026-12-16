@@ -104,9 +104,6 @@ export async function buildRehearsalTestServer(
     options.databasePath ?? IN_MEMORY_SQLITE_DATABASE_PATH
   process.env.BETTER_AUTH_SECRET = TEST_BETTER_AUTH_SECRET
   process.env.PUBLIC_URL = 'http://localhost:5173'
-  // Simulated Stakeholder replies, as every hand-built test config used; the
-  // typed conversation never reaches a language model provider.
-  process.env.AI_DEBUG = 'true'
 
   if (options.databasePath) {
     const client = createClient({ url: `file:${options.databasePath}` })

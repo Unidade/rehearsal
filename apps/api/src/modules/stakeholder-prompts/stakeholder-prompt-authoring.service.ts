@@ -78,50 +78,6 @@ export async function generateStakeholderPromptAuthoringDraft(
   )
   if (voiceProfileResult.isErr()) return voiceProfileResult
   const promptLanguage = voiceProfileResult.value.locale
-  if (fastify.config.AI_DEBUG) {
-    const debugDraft =
-      promptLanguage === 'pt-BR'
-        ? {
-            stakeholderName:
-              request.existingDraft?.stakeholderName || request.stakeholderRole,
-            stakeholderRole: request.stakeholderRole,
-            stakeholderDescription:
-              request.existingDraft?.stakeholderDescription ||
-              `${request.stakeholderRole} no cenário descrito pelo instrutor.`,
-            firstMessage:
-              request.existingDraft?.firstMessage ||
-              `Oi, tudo bem? Posso te contar como funciona aqui?`,
-            naturalConversationGuidance:
-              'Fale de forma cotidiana, com respostas breves e naturais. Demonstre dúvidas realistas quando o estudante usar termos técnicos.',
-            businessScenario: request.businessScenario,
-            discoverableInformation: request.discoverableInformation,
-            additionalBoundaries: request.additionalBoundaries,
-          }
-        : {
-            stakeholderName:
-              request.existingDraft?.stakeholderName || request.stakeholderRole,
-            stakeholderRole: request.stakeholderRole,
-            stakeholderDescription:
-              request.existingDraft?.stakeholderDescription ||
-              `${request.stakeholderRole} in the scenario described by the instructor.`,
-            firstMessage:
-              request.existingDraft?.firstMessage ||
-              `Hi. Can I walk you through how things work here?`,
-            naturalConversationGuidance:
-              'Use everyday language with brief, natural answers. Show realistic uncertainty when the student uses technical terms.',
-            businessScenario: request.businessScenario,
-            discoverableInformation: request.discoverableInformation,
-            additionalBoundaries: request.additionalBoundaries,
-          }
-    return Result.ok(
-      compileStakeholderPromptAuthoringResult(
-        request,
-        debugDraft,
-        promptLanguage,
-      ),
-    )
-  }
-
   if (!fastify.config.DEEPSEEK_API_KEY) {
     return Result.err(
       new StakeholderPromptAuthoringProviderUnavailableError({

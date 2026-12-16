@@ -71,7 +71,6 @@ export function findProductionComposeViolations(config) {
   if (publicUrl && liveKitUrl && publicUrl.hostname === liveKitUrl.hostname)
     violations.push('LiveKit needs its own host name: the application site serves the SPA at /')
   if (api.TRUST_PROXY !== '1') violations.push('the API must trust exactly the proxy hop (TRUST_PROXY=1)')
-  if (String(api.AI_DEBUG) === 'true') violations.push('AI_DEBUG simulates Stakeholder replies and must be off')
 
   return violations
 }

@@ -43,7 +43,7 @@ Protected routes refuse a request without a session (401) in the authentication 
 
 Every response carries a Content-Security-Policy limited to this origin plus the `LIVEKIT_URL` origin for signalling, `Permissions-Policy` allowing the microphone to this origin only, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer` and one year of HSTS without subdomains (ignored over plain HTTP). Recreate the API after changing `LIVEKIT_URL`, or the browser cannot reach LiveKit. The policy allows WebAssembly compilation and `blob:` workers for the avatar decoders, and inline styles for injected component styles. It allows no inline scripts and no third-party origins. A new external asset or script origin needs a policy change.
 
-Request bodies are limited to 1 MiB. Swagger UI and `/documentation/json` are served outside `NODE_ENV=production`, and in production only when `API_DOCUMENTATION_ENABLED=true`. The OpenAPI document is still generated in every environment. With `AI_DEBUG=true` under production, the API logs a warning at startup, because typed Stakeholder replies and prompt drafts are then simulated.
+Request bodies are limited to 1 MiB. Swagger UI and `/documentation/json` are served outside `NODE_ENV=production`, and in production only when `API_DOCUMENTATION_ENABLED=true`. The OpenAPI document is still generated in every environment.
 
 ## Production deployment
 
@@ -66,7 +66,7 @@ pnpm compose:production up -d --build --wait
 pnpm deploy:check
 ```
 
-A missing value stops Compose before any container starts, naming the variable. `compose:production:check` validates the merged configuration without printing it, since it contains decrypted credentials. It checks published ports, per-service hardening, secure and consistent origins, `TRUST_PROXY` and `AI_DEBUG`. Use `pnpm compose:production` instead of `pnpm compose` for every other command against a production stack, including the maintenance commands below.
+A missing value stops Compose before any container starts, naming the variable. `compose:production:check` validates the merged configuration without printing it, since it contains decrypted credentials. It checks published ports, per-service hardening, secure and consistent origins and `TRUST_PROXY`. Use `pnpm compose:production` instead of `pnpm compose` for every other command against a production stack, including the maintenance commands below.
 
 Only these ports are published:
 

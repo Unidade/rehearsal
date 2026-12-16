@@ -1,5 +1,6 @@
+import { stubDeepSeekClient } from '../helpers/deepseek'
 import assert from 'node:assert/strict'
-import { onTestFinished, test, vi } from 'vitest'
+import { onTestFinished, test } from 'vitest'
 import { buildRehearsalTestServer } from '../helpers/rehearsal-test-server'
 import {
   buildStakeholderPersona,
@@ -88,10 +89,33 @@ test('stakeholder prompt compiler produces English fields and safeguards for an 
   assert.doesNotMatch(result.systemPrompt, /Português|Você é|Nunca exponha/)
 })
 
+test('prompt drafting reports a missing provider key', async () => {
+  const { app, closeRehearsalTestServer } = await buildRehearsalTestServer()
+  onTestFinished(closeRehearsalTestServer)
+  const result = await generateStakeholderPromptAuthoringDraft(app, {
+    ...request,
+    speechProfileId: VOICE_PROFILE.PORTUGUESE_MALE,
+  })
+  assert.ok(result.isErr())
+  assert.ok(result.error instanceof StakeholderPromptAuthoringProviderUnavailableError)
+  assert.equal(result.error.reason, 'missing-api-key')
+})
+
 test('stakeholder prompt generation derives its language from the selected voice profile', async () => {
   const { app: fastify, closeRehearsalTestServer } =
     await buildRehearsalTestServer()
   onTestFinished(closeRehearsalTestServer)
+
+  stubDeepSeekClient(fastify, async () => {
+    const content = JSON.stringify({
+      ...request,
+      stakeholderName: 'Rafael',
+      stakeholderDescription: 'Organiza a agenda.',
+      firstMessage: 'Olá.',
+      naturalConversationGuidance: 'Use linguagem cotidiana.',
+    })
+    return Response.json({ choices: [{ message: { content } }] })
+  })
 
   const portuguese = await generateStakeholderPromptAuthoringDraft(fastify, {
     ...request,
@@ -185,22 +209,10 @@ test.each([401, 403])(
   async (status) => {
     const { app, closeRehearsalTestServer } = await buildRehearsalTestServer()
     onTestFinished(closeRehearsalTestServer)
-    vi.stubGlobal('fetch', async () =>
+    stubDeepSeekClient(app, async () =>
       Response.json({ error: { message: 'denied' } }, { status }),
     )
-    onTestFinished(() => {
-      vi.unstubAllGlobals()
-    })
-    const fastify = Object.create(app, {
-      config: {
-        value: {
-          ...app.config,
-          AI_DEBUG: false,
-          DEEPSEEK_API_KEY: 'test-provider-denied',
-        },
-      },
-    })
-    const result = await generateStakeholderPromptAuthoringDraft(fastify, {
+    const result = await generateStakeholderPromptAuthoringDraft(app, {
       ...request,
       speechProfileId: VOICE_PROFILE.PORTUGUESE_MALE,
     })

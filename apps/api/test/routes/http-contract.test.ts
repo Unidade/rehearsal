@@ -1,3 +1,4 @@
+import { stubStakeholderReplies } from '../helpers/deepseek'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { onTestFinished, test } from 'vitest'
@@ -373,6 +374,7 @@ test('serialized success and coded error bodies match the shared contracts', asy
     REHEARSAL_LIFECYCLE_STATE.CONVERSING,
   )
 
+  stubStakeholderReplies(app)
   const typedTurn = await app.inject({
     method: 'POST',
     url: `/api/rehearsals/${entry.rehearsalId}/messages`,
