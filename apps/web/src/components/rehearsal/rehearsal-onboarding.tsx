@@ -1,10 +1,13 @@
-import { useState } from "react";
-import { Keyboard, Loader2, Mic, Target } from "lucide-react";
+import { useId, useState } from "react";
+import { Clock, Keyboard, Loader2, Mic, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { RehearsalOnboardingSnapshot } from "@/api/rehearsals";
+import { useMicrophoneCheck } from "@/hooks/useMicrophoneCheck";
+import { isRehearsalPreparationStartAllowed } from "@/lib/rehearsal-microphone-preview";
 import { MicrophoneCheckPanel } from "./microphone-check-panel";
 
 function formatAvailableTime(seconds: number) {
+	if (seconds < 60) return `${seconds} s`;
 	const minutes = Math.floor(seconds / 60);
 	if (minutes >= 60) {
 		const hours = Math.floor(minutes / 60);
@@ -14,13 +17,17 @@ function formatAvailableTime(seconds: number) {
 }
 
 /**
- * The Ready ceremony: brief, goals, how the conversation will happen, and the
- * time the Student will receive. None of it consumes conversation time — only
- * Start does.
+ * The Ready ceremony, laid out like a meeting lobby: the brief (goals and how
+ * the conversation works) beside a ready-to-join panel (time, microphone,
+ * Start). The columns stack on narrow screens. None of it consumes conversation
+ * time — only Start does.
  *
  * How the Student talks to the Stakeholder is the Instructor's setting on the
  * Room, not a choice made here: a voice Room opens the microphone, a text-only
  * Room never asks for it. The screen explains whichever one the server sent.
+ * A voice Room starts only from a live, unmuted microphone preview; the preview
+ * hands the device back while Start runs, so the check is hidden then instead
+ * of asking for permission again, and it reopens if Start fails.
  */
 export function RehearsalOnboarding({
 	onboarding,
@@ -31,12 +38,22 @@ export function RehearsalOnboarding({
 }) {
 	const [isStarting, setIsStarting] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const briefHeadingId = useId();
+	const joinHeadingId = useId();
+	const microphoneStatusMessageId = useId();
 	const { brief, deviceReadiness, clock } = onboarding;
 	const isVoiceEnabled = deviceReadiness.voiceAvailable;
+	const microphoneCheck = useMicrophoneCheck(isVoiceEnabled && !isStarting);
+	const isStartAllowed = isRehearsalPreparationStartAllowed({
+		voiceAvailable: isVoiceEnabled,
+		microphonePreviewStatus: microphoneCheck.status,
+	});
+	const isMicrophoneCheckVisible = isVoiceEnabled && !isStarting;
 	const isShortened =
 		clock.remainingConversationSeconds < clock.conversationDurationSeconds;
 
 	async function start() {
+		if (isStarting || !isStartAllowed) return;
 		setIsStarting(true);
 		setError(null);
 		try {
@@ -45,138 +62,141 @@ export function RehearsalOnboarding({
 			setError(
 				caught instanceof Error
 					? caught.message
-					: "Não foi possível iniciar a prática. Tente novamente.",
+					: "Não foi possível iniciar a entrevista. Tente novamente.",
 			);
 			setIsStarting(false);
 		}
 	}
 
 	return (
-		<div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col justify-center gap-8 px-6 py-12">
-			<header className="space-y-2">
-				<p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-					Preparação
-				</p>
-				<h1 className="text-2xl font-semibold">{brief.roomName}</h1>
-				{brief.stakeholderName ? (
-					<p className="text-sm text-muted-foreground">
-						Você vai entrevistar{" "}
-						<strong className="font-medium text-foreground">
-							{brief.stakeholderName}
-						</strong>
-						{brief.stakeholderDescription
-							? ` — ${brief.stakeholderDescription}`
+		<div className="mx-auto grid min-h-dvh w-full max-w-5xl content-center gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-center lg:gap-12 lg:py-12">
+			<section
+				aria-labelledby={briefHeadingId}
+				className="space-y-5 rounded-xl bg-card p-5 text-card-foreground ring-1 ring-foreground/10 sm:p-6"
+			>
+				<header className="space-y-1.5">
+					<p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+						Preparação
+					</p>
+					<h1 id={briefHeadingId} className="text-xl font-semibold sm:text-2xl">
+						{brief.roomName}
+					</h1>
+					{brief.stakeholderName ? (
+						<p className="text-sm text-muted-foreground">
+							Você vai entrevistar{" "}
+							<strong className="font-medium text-foreground">
+								{brief.stakeholderName}
+							</strong>
+							{brief.stakeholderDescription
+								? ` — ${brief.stakeholderDescription}`
+								: null}
+						</p>
+					) : null}
+				</header>
+
+				{brief.goals.length > 0 ? (
+					<div>
+						<h2 className="flex items-center gap-2 text-sm font-medium">
+							<Target className="size-4" strokeWidth={1.75} aria-hidden />
+							Atividades
+						</h2>
+						<ul className="mt-2 list-disc space-y-1 pl-6 text-sm text-muted-foreground">
+							{brief.goals.map((goal) => (
+								<li key={goal.activityId}>
+									{goal.title}
+									{goal.required ? null : " (opcional)"}
+								</li>
+							))}
+						</ul>
+					</div>
+				) : null}
+
+				<div>
+					<h2 className="flex items-center gap-2 text-sm font-medium">
+						{isVoiceEnabled ? (
+							<Mic className="size-4" strokeWidth={1.75} aria-hidden />
+						) : (
+							<Keyboard className="size-4" strokeWidth={1.75} aria-hidden />
+						)}
+						{isVoiceEnabled ? "Conversa por voz" : "Conversa por texto"}
+					</h2>
+					<p className="mt-2 text-sm text-muted-foreground">
+						{isVoiceEnabled
+							? "Faça suas perguntas em voz alta ou digite na aba Conversa."
+							: "Digite suas perguntas na aba Conversa. Você não precisa de microfone."}
+						{brief.goals.length > 0
+							? " Depois, abra Atividades para registrar suas respostas."
 							: null}
 					</p>
-				) : null}
-			</header>
-
-			{brief.goals.length > 0 ? (
-				<section className="rounded-lg border border-border p-5">
-					<h2 className="flex items-center gap-2 text-sm font-medium">
-						<Target className="size-4" strokeWidth={1.75} /> O que você precisa
-						entregar
-					</h2>
-					<ul className="mt-3 space-y-1.5 text-sm text-muted-foreground">
-						{brief.goals.map((goal) => (
-							<li key={goal.activityId}>
-								{goal.title}
-								{goal.required ? null : " (opcional)"}
-							</li>
-						))}
-					</ul>
-				</section>
-			) : null}
-
-			<section className="rounded-lg border border-border p-5">
-				<h2 className="flex items-center gap-2 text-sm font-medium">
-					{isVoiceEnabled ? (
-						<Mic className="size-4" strokeWidth={1.75} />
-					) : (
-						<Keyboard className="size-4" strokeWidth={1.75} />
-					)}
-					Como a conversa vai acontecer
-				</h2>
-				<ul className="mt-3 space-y-1.5 text-sm text-muted-foreground">
-					{isVoiceEnabled ? (
-						<>
-							<li>
-								Esta sala é por voz: fale normalmente e o stakeholder responde
-								em voz alta. Não há botão para segurar — basta falar.
-							</li>
-							<li>
-								Você pode se silenciar a qualquer momento pelo microfone na base
-								da tela, e também escrever pela transcrição ao lado.
-							</li>
-						</>
-					) : (
-						<>
-							<li>
-								Esta sala é apenas por texto: escreva suas falas na transcrição
-								e o stakeholder responde por lá.
-							</li>
-							<li>
-								O microfone não é usado nesta sala e nenhuma permissão será
-								pedida.
-							</li>
-						</>
-					)}
-					<li>
-						As atividades ficam ao lado da conversa e podem ser respondidas a
-						qualquer momento antes de você finalizar.
-					</li>
-				</ul>
+				</div>
 			</section>
 
-			<section className="grid gap-3 sm:grid-cols-2">
-				<div className="rounded-lg border border-border p-4">
-					<p className="text-xs text-muted-foreground">Tempo de conversa</p>
-					<p className="mt-1 text-lg font-semibold tabular-nums">
-						{formatAvailableTime(clock.remainingConversationSeconds)}
-					</p>
+			<section
+				aria-labelledby={joinHeadingId}
+				className="flex flex-col gap-4 lg:px-2"
+			>
+				<h2 id={joinHeadingId} className="text-lg font-semibold">
+					Pronto para começar?
+				</h2>
+
+				<div className="rounded-lg bg-muted/50 px-4 py-3">
+					<div className="flex items-center justify-between gap-3">
+						<span className="flex items-center gap-2 text-sm text-muted-foreground">
+							<Clock className="size-4" strokeWidth={1.75} aria-hidden />
+							Tempo de entrevista
+						</span>
+						<span className="text-lg font-semibold tabular-nums">
+							{formatAvailableTime(clock.remainingConversationSeconds)}
+						</span>
+					</div>
 					{isShortened ? (
 						<p className="mt-1 text-xs leading-5 text-muted-foreground">
-							Menos que o normal: o prazo da sala termina antes da duração
-							completa da conversa.
+							O prazo da sala reduz o tempo disponível.
 						</p>
 					) : null}
 				</div>
-				<div className="rounded-lg border border-border p-4">
-					<p className="text-xs text-muted-foreground">Cenário</p>
-					<p className="mt-1 text-sm">
-						{onboarding.assets.avatarModelPath
-							? "Sendo carregado em segundo plano"
-							: "Sala sem cenário 3D"}
+
+				{isMicrophoneCheckVisible ? (
+					<MicrophoneCheckPanel
+						check={microphoneCheck}
+						statusMessageId={microphoneStatusMessageId}
+					/>
+				) : null}
+
+				<div className="flex flex-col gap-2">
+					<Button
+						type="button"
+						size="lg"
+						className="w-full justify-center gap-2"
+						disabled={isStarting || !isStartAllowed}
+						aria-describedby={
+							isMicrophoneCheckVisible && !isStartAllowed
+								? microphoneStatusMessageId
+								: undefined
+						}
+						onClick={() => void start()}
+					>
+						{isStarting ? (
+							<Loader2 className="size-4 animate-spin" aria-hidden />
+						) : null}
+						Iniciar entrevista
+					</Button>
+					<p
+						aria-live="polite"
+						className="text-center text-xs leading-5 text-muted-foreground"
+					>
+						{isStarting
+							? "Iniciando a entrevista…"
+							: "O tempo começa a contar ao iniciar a entrevista."}
 					</p>
 				</div>
+
+				{error ? (
+					<p role="alert" className="text-sm text-destructive">
+						{error}
+					</p>
+				) : null}
 			</section>
-
-			{isVoiceEnabled ? <MicrophoneCheckPanel release={isStarting} /> : null}
-
-			<div className="flex flex-col gap-2">
-				<Button
-					type="button"
-					size="lg"
-					className="justify-center gap-2"
-					disabled={isStarting}
-					onClick={() => void start()}
-				>
-					{isStarting ? <Loader2 className="size-4 animate-spin" /> : null}
-					Iniciar prática
-				</Button>
-				<p className="text-xs leading-5 text-muted-foreground">
-					O cronômetro começa apenas quando você iniciar. Revisar o briefing,
-					carregar o cenário
-					{isVoiceEnabled ? " e testar o microfone" : ""} não consomem tempo de
-					conversa.
-				</p>
-			</div>
-
-			{error ? (
-				<p role="alert" className="text-sm text-destructive">
-					{error}
-				</p>
-			) : null}
 		</div>
 	);
 }

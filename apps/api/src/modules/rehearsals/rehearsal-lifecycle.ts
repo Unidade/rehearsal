@@ -42,7 +42,7 @@ export const REHEARSAL_LIFECYCLE_ERROR_NAME = {
 
 /**
  * What a Rehearsal permits right now. Conversing allows both; Completing keeps
- * Activity Responses editable after Stakeholder interaction has closed; every
+ * Activity submission available after Stakeholder interaction closes; every
  * terminal state is read-only.
  */
 const REHEARSAL_CAPABILITY_STATES = {
@@ -381,6 +381,20 @@ export function resolveRehearsalInteractionAccess(
       !rehearsalIsReadOnly &&
       rehearsal.state === REHEARSAL_LIFECYCLE_STATE.READY,
   }
+}
+
+/**
+ * Finalize repeated after the Rehearsal completed replays the completion and
+ * writes nothing, so the answers it carries are not saved again.
+ */
+export function isRehearsalFinalizationReplay(
+  rehearsal: RehearsalLifecycleSnapshot,
+  now: Date,
+) {
+  return (
+    synchronizeRehearsalLifecycle(rehearsal, now).state ===
+    REHEARSAL_LIFECYCLE_STATE.COMPLETED
+  )
 }
 
 export function finalizeRehearsal(

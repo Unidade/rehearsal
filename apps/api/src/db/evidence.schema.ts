@@ -163,6 +163,7 @@ export const messages = sqliteTable(
       .default('server_attested'),
     content: text('conteudo').notNull(),
     clientMessageId: text('id_mensagem_cliente'),
+    replyToMessageId: text('id_mensagem_respondida'),
     liveSessionId: text('id_tentativa_voz').references(
       () => liveAgentSessions.id,
       { onDelete: 'no action' },
@@ -239,6 +240,9 @@ export const messages = sqliteTable(
         "finalidade_mensagem <> 'opening' OR (papel_emissor = 'stakeholder' AND procedencia_evidencia = 'server_attested')",
       ),
     ),
+    uniqueIndex('uq_mensagens_ensaio_resposta_digitada')
+      .on(table.rehearsalId, table.replyToMessageId)
+      .where(sql.raw('id_mensagem_respondida IS NOT NULL')),
     uniqueIndex('uq_mensagens_ensaio_abertura')
       .on(table.rehearsalId)
       .where(sql.raw("finalidade_mensagem = 'opening'")),

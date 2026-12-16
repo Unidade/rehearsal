@@ -334,7 +334,7 @@ test('publication pins the current speech version and freezes the Room reference
   const original = await app.db
     .select()
     .from(speechProfileVersions)
-    .where(eq(speechProfileVersions.id, 'male-pt-br:v1'))
+    .where(eq(speechProfileVersions.id, 'male-pt-br:v2'))
     .get()
   assert.ok(original)
   await app.db.transaction(async (tx) => {
@@ -345,7 +345,7 @@ test('publication pins the current speech version and freezes the Room reference
       .run()
     await tx
       .insert(speechProfileVersions)
-      .values({ ...original, id: 'male-pt-br:v2', version: 2, current: true })
+      .values({ ...original, id: 'male-pt-br:v3', version: 3, current: true })
       .run()
   })
   const command = {
@@ -359,7 +359,7 @@ test('publication pins the current speech version and freezes the Room reference
     .from(roomExperienceConfigurations)
     .where(eq(roomExperienceConfigurations.roomId, room.id))
     .get()
-  assert.equal(pinned?.speechProfileVersionId, 'male-pt-br:v2')
+  assert.equal(pinned?.speechProfileVersionId, 'male-pt-br:v3')
   await assert.rejects(() =>
     app.db
       .update(roomExperienceConfigurations)

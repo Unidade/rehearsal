@@ -28,15 +28,14 @@ export const RehearsalViewSwitch = memo(function RehearsalViewSwitch({
 	activityCount: number;
 	activityWorkspace: RehearsalActivityWorkspace;
 }) {
-	const savedCount = useRehearsalActivityWorkspaceSelection(
+	const answeredCount = useRehearsalActivityWorkspaceSelection(
 		activityWorkspace,
-		(snapshot) => snapshot.persistedResponseCount,
+		(snapshot) => snapshot.answeredActivityCount,
 	);
 	const needsAttention = useRehearsalActivityWorkspaceSelection(
 		activityWorkspace,
 		(snapshot) =>
-			snapshot.unsavedActivityIds.length > 0 ||
-			snapshot.missingActivityIds.length > 0,
+			!snapshot.draftStorageAvailable || snapshot.missingActivityIds.length > 0,
 	);
 	const activitiesSelected = view === REHEARSAL_WORKSPACE_VIEW.ACTIVITIES;
 
@@ -87,7 +86,7 @@ export const RehearsalViewSwitch = memo(function RehearsalViewSwitch({
 				<span>Atividades</span>
 				{activityCount > 0 ? (
 					<span className="text-[11px] tabular-nums text-muted-foreground">
-						{savedCount}/{activityCount}
+						{answeredCount}/{activityCount}
 					</span>
 				) : null}
 				{needsAttention ? (
@@ -96,7 +95,7 @@ export const RehearsalViewSwitch = memo(function RehearsalViewSwitch({
 							aria-hidden="true"
 							className="size-1.5 rounded-full bg-amber-500"
 						/>
-						<span className="sr-only">Há respostas não salvas</span>
+						<span className="sr-only">Há atividades que precisam de atenção</span>
 					</>
 				) : null}
 			</RehearsalViewTab>

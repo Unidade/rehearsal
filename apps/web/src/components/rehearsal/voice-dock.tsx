@@ -2,6 +2,11 @@ import { Mic, MicOff } from "lucide-react";
 import { memo } from "react";
 import { LiveWaveform } from "@/components/ui/live-waveform";
 import type { RehearsalBootPhase } from "@/hooks/useRehearsalBoot";
+import { useRehearsalMicrophoneSystemMute } from "@/hooks/useRehearsalMicrophoneSystemMute";
+import {
+	isRehearsalMicrophoneSystemMuteHintVisible,
+	REHEARSAL_MICROPHONE_SYSTEM_MUTE_HINT,
+} from "@/lib/rehearsal-microphone-system-mute";
 import { useAudioStore } from "@/stores/audio-store";
 
 /**
@@ -57,25 +62,27 @@ export const VoiceDock = memo(function VoiceDock({
 	/** The pre-Live wait, in the boot machine's words; empty once Live. */
 	hint?: string;
 	/**
-	 * Inside the live card: status and mute only. The waveform unmounts, which
-	 * also closes its own read-only capture and animation loop; the published
-	 * LiveKit track is untouched.
+	 * Inside the live card: status, mute and a narrower waveform. The waveform
+	 * only reads the published LiveKit track, so resizing it opens no capture.
 	 */
 	compact?: boolean;
 }) {
 	const isMuted = useAudioStore((s) => s.isMuted);
-	const isUserSpeaking = useAudioStore((s) => s.isUserSpeaking);
+	const microphoneTrack = useAudioStore((s) => s.microphoneTrack);
 	const toggleMute = useAudioStore((s) => s.toggleMute);
 	const isMicReady = useAudioStore((s) => s.isMicReady);
-	const preferredMicDeviceId = useAudioStore((s) => s.preferredMicDeviceId);
+	const mockStream = useAudioStore((s) => s.userMediaStream);
+	const isMicrophoneSystemMuted =
+		useRehearsalMicrophoneSystemMute(microphoneTrack);
+	const isSystemMuteHintVisible = isRehearsalMicrophoneSystemMuteHintVisible({
+		phase,
+		isUserMuted: isMuted,
+		isSystemMuted: isMicrophoneSystemMuted,
+	});
 
 	const isReadOnly = phase === "read-only";
 	const isLive = phase === "live";
 	const isAwaitingGesture = phase === "awaiting-gesture";
-	// LiveKit owns the published capture track, so the waveform opens its own
-	// read-only capture on the same device. It follows
-	// the microphone rather than the boot phase, which is the fastest way to
-	// tell a granted-but-silent microphone from a working one.
 	const isMicPipelineActive = isMicReady && !isMuted;
 	const { label, kind } = CONNECTION_STATUS[phase];
 	const { tone, spins } = STATUS_DOT[kind];
@@ -83,7 +90,7 @@ export const VoiceDock = memo(function VoiceDock({
 	if (isReadOnly) return null;
 
 	// One tree for both sizes: the waveform keeps its place, so shrinking to
-	// the live card resizes it instead of reopening its capture and context.
+	// the live card resizes it instead of restarting its meter.
 	return (
 		<div className="pointer-events-auto flex flex-col items-center gap-2">
 			{compact ? null : (
@@ -115,6 +122,24 @@ export const VoiceDock = memo(function VoiceDock({
 				</p>
 			) : null}
 
+			{/*
+			 * The system (a hardware switch, another app, a call) can silence the
+			 * published track while the button still reads "on". Both sizes show
+			 * it: the compact card has no waveform on phones to give it away.
+			 */}
+			{isSystemMuteHintVisible ? (
+				<p
+					role="alert"
+					className={`rounded-2xl border border-destructive/40 bg-background/85 px-3 py-1 text-center text-destructive backdrop-blur-sm ${
+						compact
+							? "max-w-56 text-[10px] leading-3.5"
+							: "max-w-xs text-[11px] leading-4"
+					}`}
+				>
+					{REHEARSAL_MICROPHONE_SYSTEM_MUTE_HINT}
+				</p>
+			) : null}
+
 			<div
 				className={
 					compact
@@ -137,24 +162,18 @@ export const VoiceDock = memo(function VoiceDock({
 					</span>
 				) : null}
 				<div
+					aria-hidden="true"
 					className={
 						compact ? "relative hidden w-12 sm:block" : "relative w-32 sm:w-40"
 					}
 				>
 					<LiveWaveform
-						active={isMicPipelineActive}
-						vadActive={isMicPipelineActive && isUserSpeaking}
-						processing={false}
-						deviceId={preferredMicDeviceId ?? undefined}
+						track={
+							isMicPipelineActive
+								? (microphoneTrack ?? mockStream?.getAudioTracks()[0] ?? null)
+								: null
+						}
 						height={compact ? 24 : 44}
-						barWidth={2}
-						barGap={2}
-						barRadius={1}
-						sensitivity={2}
-						mode="static"
-						fadeEdges={true}
-						fadeWidth={compact ? 6 : 16}
-						className="text-primary/80"
 					/>
 				</div>
 

@@ -30,7 +30,7 @@ There is no separate Student Activity or review route and no standalone Instruct
 
 ## Stakeholder preview
 
-The Stakeholder step of the Draft editor shows the selected avatar in the selected environment, framed as the Student sees it (the practice camera), head to feet, or on a small stage the Instructor can orbit. Each voice card plays a sample in that voice, and the preview can speak the authored First Message; the preview avatar lip-syncs to whichever sample plays.
+The Stakeholder step of the Draft editor shows the selected avatar in the selected environment, framed as the Student sees it (the practice camera), head to feet, or on a small stage the Instructor can orbit. Instructors choose a female or male voice in Brazilian Portuguese or US English independently of the avatar. The selected voice sets the language and gender for persona generation. Each voice card plays a sample in that voice, and the preview can speak the authored First Message; the preview avatar lip-syncs to whichever sample plays.
 
 `POST /api/instructor/speech-profiles/:speechProfileId/preview` answers `audio/mpeg` for an optional `text` of up to 400 characters, or the profile's own sample sentence. Fastify synthesizes it with the profile's recorded Fish voice, model, and Agent synthesis options, and keeps recent samples in memory, so replaying one does not call Fish again. Without `FISH_API_KEY` it answers 503 and authoring is otherwise unaffected. The preview owns its own AudioContext and lipsync driver, so it never shares audio or mouth movement with a Student's practice scene.
 
@@ -49,12 +49,12 @@ Published content is immutable. There are no unpublish, unarchive, or pause oper
 
 ## Student flow
 
-1. Join with the Invitation code or resume from My Rehearsals.
+1. Join with the Invitation code or resume from My rooms.
 2. Review the Ready brief and goals, preload assets, and check devices. Onboarding consumes no conversation time.
 3. Explicitly Start. Fastify establishes the clock after the mounted scene is ready; the initial mode follows the Room's voice availability.
-4. Converse and save editable Activity Responses. Typed turns use the LiveKit channel when connected and the Fastify text endpoint otherwise; each shows whether it was sent and whether it is stored, with an explicit retry when sending fails.
+4. Converse and draft answers in this tab. Typed turns use the LiveKit channel when connected and the Fastify text endpoint otherwise; each shows whether it was sent and whether it is stored, with an explicit retry when sending fails.
 5. At conversation timeout, Stakeholder interaction closes while Activities remain editable until the Room deadline.
-6. Explicitly Finalize after required responses are present and every edited answer is saved or discarded (Finalize is refused while a save is pending or saved responses have not loaded); confirm conversation termination if it is still running. Review the resulting read-only Evidence in the same workspace.
+6. Choose Finalize after answering all required Activities. Confirm to submit the answers and end any live conversation. Review the resulting read-only Evidence in the same workspace.
 
 The API snapshot decides Start, conversation, Activity editing, and confirmation capabilities. The countdown renders the server clock with monotonic elapsed time and locks locally at zero while requesting a fresh snapshot. It never completes a Rehearsal. SSE reconnects and visibility restoration refetch the snapshot. Tab takeover is a same-browser affordance, not a server lease or cross-device exclusivity guarantee.
 
@@ -62,15 +62,15 @@ The API snapshot decides Start, conversation, Activity editing, and confirmation
 
 | API interface | Purpose |
 | --- | --- |
-| `POST /api/rehearsals/:rehearsalId/activity-responses` | Save an editable response without completing the Rehearsal. |
-| `POST /api/rehearsals/:rehearsalId/finalization` | Validate required responses and lock Evidence. |
+| `GET /api/rehearsals/:rehearsalId/activity-responses` | Read previously submitted answers and visible feedback. |
+| `POST /api/rehearsals/:rehearsalId/finalization` | Validate and store the answer batch and complete the Rehearsal atomically. |
 | `PUT /api/instructor/rooms/:roomId/activity-responses/:activityResponseId/review` | Review a free-text response with a qualitative judgment and optional feedback. |
 | `PUT /api/instructor/rooms/:roomId/rehearsals/:rehearsalId/review` | Record strengths and improvements for the conversation. |
 
-Single-choice Activities are automatically graded from the authored correct option. Free-text responses are Instructor reviewed. Feedback uses `correct`, `partial`, or `incorrect`, not numeric scores. Fastify decides what feedback the Student sees. None of it appears until the Rehearsal is read-only (finalized, expired, or archived): practice stays focused on the interview, editable answers cannot be steered toward the correct option, and a re-save cannot replace an answer the Instructor already rated. From then on the Student sees Instructor ratings, comments, and the overall review, plus automatic feedback when the Room shows it. The browser renders what it receives. In the Student workspace, each answer shows its verdict, message, and source (automatic correction or Instructor review); the overall review appears as the "Parecer do instrutor" card at the top of the Atividades view, which the dashboard's "feedback disponível" link opens directly (`?view=atividades`). Recording either kind of Instructor review invalidates the Student's open workspace, so a read-only Rehearsal shows new feedback without a reload.
+Single-choice Activities are automatically graded from the authored correct option. Free-text responses are Instructor reviewed. Feedback uses `correct`, `partial`, or `incorrect`, not numeric scores. Fastify decides what feedback the Student sees. None of it appears until the Rehearsal is read-only (finalized, expired, or archived). From then on the Student sees Instructor ratings, comments, and the overall review, plus automatic feedback when the Room shows it. The browser renders what it receives. In the Student workspace, each answer shows its verdict, message, and source (automatic correction or Instructor review); the overall review appears as the "Parecer do instrutor" card at the top of the Atividades view, which the dashboard's "feedback disponível" link opens directly (`?view=atividades`). Recording either kind of Instructor review invalidates the Student's open workspace, so a read-only Rehearsal shows new feedback without a reload.
 
 ## Shared workspace behavior
 
-Desktop navigation uses the shared workspace shell; mobile navigation uses the Content/Full bottom Sheet. The Rehearsal page switches between its Conversa and Atividades views in place, without navigating: the view is page state remembered per Rehearsal for the tab, and a link may request Atividades once with `?view=atividades`. The timer and phase remain visible, and the shared Activity controller preserves draft/save state across views and layouts.
+Desktop navigation uses the shared workspace shell; mobile navigation uses the Content/Full bottom Sheet. The Rehearsal page switches between its Conversa and Atividades views in place, without navigating: the view is page state remembered per Rehearsal for the tab, and a link may request Atividades once with `?view=atividades`. The timer and phase remain visible, and the shared Activity controller preserves local answers across views and layouts.
 
 Loading, empty, failure/retry, forbidden, and success states should explain the task outcome in the active locale. Destructive actions explain their consequences before confirmation. Metrics/BI, an Instructor AI dashboard, arbitrary per-Room provider configuration, and automatic provider fallback are outside this delivery.

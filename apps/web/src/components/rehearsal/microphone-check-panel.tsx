@@ -1,92 +1,205 @@
-import { AlertTriangle, Loader2, Mic, MicOff } from "lucide-react";
-import { memo, useEffect } from "react";
-import { useMicrophoneCheck } from "@/hooks/useMicrophoneCheck";
+import { AlertTriangle, Loader2, Mic, MicOff, RotateCcw } from "lucide-react";
+import { useEffect, useId, useRef } from "react";
+import { Button } from "@/components/ui/button";
+import type { MicrophoneCheck } from "@/hooks/useMicrophoneCheck";
+import { observeMicrophoneLevel } from "@/lib/microphone-level";
+import {
+	isRehearsalMicrophonePreviewRetryOffered,
+	REHEARSAL_MICROPHONE_PREVIEW_CHOICE_KIND,
+	REHEARSAL_MICROPHONE_PREVIEW_STATUS,
+	type RehearsalMicrophonePreviewChoice,
+	type RehearsalMicrophonePreviewStatus,
+	resolveRehearsalMicrophonePreviewSelection,
+} from "@/lib/rehearsal-microphone-preview";
+
+const MICROPHONE_PREVIEW_STATUS_MESSAGE = {
+	[REHEARSAL_MICROPHONE_PREVIEW_STATUS.PENDING]:
+		"Permita o acesso ao microfone quando o navegador pedir.",
+	[REHEARSAL_MICROPHONE_PREVIEW_STATUS.SWITCHING]: "Trocando de microfone…",
+	[REHEARSAL_MICROPHONE_PREVIEW_STATUS.DENIED]:
+		"Acesso bloqueado. Libere o microfone nas permissões do site e tente de novo.",
+	[REHEARSAL_MICROPHONE_PREVIEW_STATUS.UNAVAILABLE]:
+		"Nenhum microfone disponível. Conecte um ou escolha outra entrada.",
+	[REHEARSAL_MICROPHONE_PREVIEW_STATUS.BUSY]:
+		"Feche outros aplicativos que usam o microfone ou escolha outra entrada.",
+	[REHEARSAL_MICROPHONE_PREVIEW_STATUS.ENDED]:
+		"O microfone foi desconectado. Escolha uma entrada ou tente de novo.",
+	[REHEARSAL_MICROPHONE_PREVIEW_STATUS.MUTED]:
+		"O microfone está silenciado no sistema ou no aparelho. Ative-o para começar.",
+	[REHEARSAL_MICROPHONE_PREVIEW_STATUS.LIVE]:
+		"Fale e confira se a barra se move.",
+} satisfies Record<RehearsalMicrophonePreviewStatus, string>;
+
+function MicrophonePreviewStatusIcon({
+	status,
+}: {
+	status: RehearsalMicrophonePreviewStatus;
+}) {
+	switch (status) {
+		case REHEARSAL_MICROPHONE_PREVIEW_STATUS.PENDING:
+		case REHEARSAL_MICROPHONE_PREVIEW_STATUS.SWITCHING:
+			return (
+				<Loader2
+					className="size-4 shrink-0 animate-spin text-muted-foreground"
+					aria-hidden
+				/>
+			);
+		case REHEARSAL_MICROPHONE_PREVIEW_STATUS.LIVE:
+			return <Mic className="size-4 shrink-0 text-primary" aria-hidden />;
+		case REHEARSAL_MICROPHONE_PREVIEW_STATUS.MUTED:
+			return (
+				<MicOff className="size-4 shrink-0 text-destructive" aria-hidden />
+			);
+		case REHEARSAL_MICROPHONE_PREVIEW_STATUS.DENIED:
+		case REHEARSAL_MICROPHONE_PREVIEW_STATUS.UNAVAILABLE:
+		case REHEARSAL_MICROPHONE_PREVIEW_STATUS.BUSY:
+		case REHEARSAL_MICROPHONE_PREVIEW_STATUS.ENDED:
+			return (
+				<AlertTriangle
+					className="size-4 shrink-0 text-destructive"
+					aria-hidden
+				/>
+			);
+	}
+}
+
+/** The browser default is always the first choice, so inputs count from 1. */
+function labelMicrophonePreviewChoice(
+	choice: RehearsalMicrophonePreviewChoice,
+	position: number,
+) {
+	switch (choice.kind) {
+		case REHEARSAL_MICROPHONE_PREVIEW_CHOICE_KIND.BROWSER_DEFAULT:
+			return "Padrão do navegador";
+		case REHEARSAL_MICROPHONE_PREVIEW_CHOICE_KIND.LISTED_INPUT:
+			return choice.label || `Microfone ${position}`;
+		case REHEARSAL_MICROPHONE_PREVIEW_CHOICE_KIND.UNLISTED_REQUEST:
+			return "Microfone escolhido";
+	}
+}
 
 /**
- * The microphone check on the preparation screen. It runs while nothing is
+ * The microphone preview on the preparation screen. It runs while nothing is
  * live, so the permission prompt, the device labels and the level preview all
  * happen before the Rehearsal claims the device — the conversation hook then
  * only ever opens a microphone the Student has already confirmed.
+ *
+ * The level bar is the track's real signal and only feedback: readiness comes
+ * from the track state, never from how loud the Student is.
  */
-export const MicrophoneCheckPanel = memo(function MicrophoneCheckPanel({
-	release,
+export function MicrophoneCheckPanel({
+	check,
+	statusMessageId,
 }: {
-	/** Set once the Student starts, so the preview hands the device back. */
-	release: boolean;
+	check: MicrophoneCheck;
+	/** Lets the Start action point at the reason it is unavailable. */
+	statusMessageId: string;
 }) {
-	const check = useMicrophoneCheck(true);
-	const isBlocked = check.status === "denied" || check.status === "unavailable";
-	// The meter reads RMS, which sits low for ordinary speech; the gain only
-	// affects the bar, never a decision.
-	const meterValue = Math.min(1, check.level * 6);
-
+	const meter = useRef<HTMLDivElement>(null);
 	useEffect(() => {
-		if (release) check.release();
-	}, [release, check.release]);
+		const element = meter.current;
+		const bar = element?.firstElementChild;
+		if (!element || !(bar instanceof HTMLElement) || !check.track) return;
+		let announced = 0;
+		const stop = observeMicrophoneLevel(check.track, (level, time) => {
+			bar.style.transform = `scaleX(${level})`;
+			if (time - announced >= 250) {
+				element.setAttribute("aria-valuenow", level.toFixed(2));
+				announced = time;
+			}
+		});
+		return () => {
+			stop();
+			bar.style.transform = "scaleX(0)";
+			element.setAttribute("aria-valuenow", "0");
+		};
+	}, [check.track]);
+
+	const headingId = useId();
+	const capturedInputId = useId();
+	const selection = resolveRehearsalMicrophonePreviewSelection({
+		inputs: check.inputs,
+		requestedDeviceId: check.requestedDeviceId,
+		capturedDeviceId: check.capturedDeviceId,
+	});
+	const capturedInputLabel = selection.capturedInput?.label || null;
 
 	return (
-		<section className="rounded-lg border border-border p-5">
-			<h2 className="flex items-center gap-2 text-sm font-medium">
-				{isBlocked ? (
-					<AlertTriangle className="size-4 text-destructive" aria-hidden />
-				) : (
-					<Mic className="size-4" strokeWidth={1.75} aria-hidden />
-				)}
-				Teste seu microfone
+		<section
+			aria-labelledby={headingId}
+			className="rounded-lg border border-border p-5"
+		>
+			<h2
+				id={headingId}
+				className="flex items-center gap-2 text-sm font-medium"
+			>
+				<Mic className="size-4" strokeWidth={1.75} aria-hidden />
+				Microfone
 			</h2>
 
-			<p className="mt-1 text-xs leading-5 text-muted-foreground">
-				{check.error ??
-					"Escolha a entrada e fale: a barra precisa se mexer antes de você começar."}
-			</p>
-
 			<label className="mt-3 block">
-				<span className="sr-only">Microfone</span>
+				<span className="sr-only">Escolher microfone</span>
 				<select
-					value={check.activeDeviceId ?? ""}
+					value={selection.requestedValue}
 					onChange={(event) => check.select(event.target.value || null)}
-					disabled={isBlocked}
-					className="w-full rounded-lg border border-border bg-background px-2.5 py-2 text-sm disabled:opacity-50"
+					aria-describedby={capturedInputLabel ? capturedInputId : undefined}
+					className="w-full rounded-lg border border-border bg-background px-2.5 py-2 text-sm"
 				>
-					{check.devices.length === 0 ? (
-						<option value="">Padrão do navegador</option>
-					) : null}
-					{check.devices.map((device) => (
-						<option key={device.deviceId} value={device.deviceId}>
-							{device.label}
+					{selection.choices.map((choice, position) => (
+						<option key={choice.value} value={choice.value}>
+							{labelMicrophonePreviewChoice(choice, position)}
 						</option>
 					))}
 				</select>
 			</label>
+			{capturedInputLabel ? (
+				<p
+					id={capturedInputId}
+					className="mt-1.5 truncate text-xs text-muted-foreground"
+				>
+					Usando: {capturedInputLabel}
+				</p>
+			) : null}
 
 			<div className="mt-3 flex items-center gap-2">
-				{check.status === "requesting" ? (
-					<Loader2
-						className="size-4 shrink-0 animate-spin text-muted-foreground"
-						aria-hidden
-					/>
-				) : check.status === "ready" ? (
-					<Mic className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-				) : (
-					<MicOff
-						className="size-4 shrink-0 text-muted-foreground"
-						aria-hidden
-					/>
-				)}
+				<MicrophonePreviewStatusIcon status={check.status} />
 				<div
 					className="h-2 flex-1 overflow-hidden rounded-full bg-muted"
 					role="progressbar"
 					aria-label="Nível do microfone"
 					aria-valuemin={0}
 					aria-valuemax={1}
-					aria-valuenow={Number(check.level.toFixed(2))}
+					ref={meter}
+					aria-valuenow={0}
 				>
 					<div
-						className="h-full rounded-full bg-primary transition-[width] duration-75"
-						style={{ width: `${meterValue * 100}%` }}
+						className="h-full rounded-full bg-primary origin-left"
+						style={{ transform: "scaleX(0)" }}
 					/>
 				</div>
 			</div>
+
+			<div className="mt-3 flex items-start justify-between gap-3">
+				<p
+					id={statusMessageId}
+					role="status"
+					className="text-xs leading-5 text-muted-foreground"
+				>
+					{MICROPHONE_PREVIEW_STATUS_MESSAGE[check.status]}
+				</p>
+				{isRehearsalMicrophonePreviewRetryOffered(check.status) ? (
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						className="shrink-0"
+						onClick={check.retry}
+					>
+						<RotateCcw aria-hidden />
+						Tentar de novo
+					</Button>
+				) : null}
+			</div>
 		</section>
 	);
-});
+}

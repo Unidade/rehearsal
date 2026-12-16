@@ -714,7 +714,7 @@ test('room lifecycle preserves existing evidence and enforces archival', async (
     method: 'POST',
     url: `/api/rehearsals/${rehearsalId}/finalization`,
     headers: { cookie },
-    payload: {},
+    payload: { confirmConversationEnd: true, answers: [] },
   })
   assert.equal(instructorCannotParticipate.statusCode, 403)
   assert.equal((await app.db.select().from(rehearsals)).length, 1)

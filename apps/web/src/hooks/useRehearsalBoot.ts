@@ -41,41 +41,38 @@ export interface RehearsalBootState {
 
 const PHASE_COPY = {
 	bootstrapping: {
-		title: "Preparando a Rehearsal…",
-		description: "Carregando a Sala e o histórico da conversa.",
+		title: "Preparando a entrevista…",
+		description: "Carregando a sala e as mensagens.",
 	},
 	"loading-assets": {
 		title: "Carregando cenário…",
-		description: "Baixando o avatar do Stakeholder Simulado e o ambiente.",
+		description: "Aguarde enquanto o avatar carrega.",
 	},
 	"starting-session": {
-		title: "Iniciando a Rehearsal…",
-		description:
-			"Registrando o início da conversa agora que o cenário está pronto.",
+		title: "Iniciando a entrevista…",
+		description: "Aguarde a confirmação do início.",
 	},
 	"session-error": {
-		title: "Não foi possível iniciar a Rehearsal",
-		description:
-			"Não foi possível confirmar o início. Consulte o estado atualizado e tente novamente.",
+		title: "Não foi possível iniciar a entrevista",
+		description: "Tente iniciar a entrevista de novo.",
 	},
 	"awaiting-gesture": {
 		title: "Toque para entrar na conversa",
-		description:
-			"O navegador exige uma interação antes de liberar o áudio e o microfone que você já testou.",
+		description: "Isso ativa o áudio e o microfone.",
 	},
 	connecting: {
 		title: "Conectando…",
-		description: "Abrindo o canal de voz com o Stakeholder Simulado.",
+		description: "Conectando à sala.",
 	},
 	live: { title: "", description: "" },
 	interrupted: {
 		title: "Reconectando…",
-		description: "A conexão de voz caiu. Retomando de onde você parou.",
+		description: "Tentando restabelecer a conexão.",
 	},
 	"conversation-closed": {
 		title: "Conversa encerrada",
 		description:
-			"O tempo de conversa terminou. Registre suas respostas em Atividades e finalize a Rehearsal.",
+			"O tempo da entrevista acabou. Abra Atividades para revisar as respostas e finalizar.",
 	},
 	"asset-error": {
 		title: "Não foi possível carregar o cenário",
@@ -96,8 +93,7 @@ const PHASE_COPY = {
 const TEXT_ONLY_PHASE_COPY = {
 	"awaiting-gesture": {
 		title: "Toque para começar",
-		description:
-			"O navegador exige uma interação antes de liberar o áudio da conversa.",
+		description: "Isso ativa o áudio da conversa.",
 	},
 	"audio-error": {
 		title: "Áudio indisponível",
@@ -200,6 +196,8 @@ function describeLiveAgentFailure(code: LiveAgentFailureCode): string {
 			return "O serviço de voz não está disponível neste ambiente.";
 		case LIVE_AGENT_FAILURE_CODE.CONNECTION_LOST:
 			return "A conexão de voz foi perdida. Tente novamente.";
+		case LIVE_AGENT_FAILURE_CODE.MICROPHONE_UNAVAILABLE:
+			return "Verifique a conexão e a permissão do microfone no navegador e tente novamente.";
 		case LIVE_AGENT_FAILURE_CODE.CONNECTION_FAILED:
 			return "Não foi possível abrir a conexão de voz.";
 		case LIVE_AGENT_FAILURE_CODE.PROVIDER_UNAVAILABLE:

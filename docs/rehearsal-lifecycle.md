@@ -32,7 +32,7 @@ Conversing --------------------> Completed
 - Invitation entry creates or resumes a Ready Rehearsal without consuming conversation time.
 - The Student's explicit Start is the only transition to Conversing and sets `startedAt`. Start is idempotent.
 - The effective conversation end is `min(startedAt + conversationDuration, currentRoomDueAt)`.
-- Conversation timeout closes text and voice and moves to Completing; Activity Responses stay editable.
+- Conversation timeout closes text and voice and moves to Completing; local answers stay editable.
 - The Room due date moves every unfinished Rehearsal to Expired and expires the Invitation code.
 - Room archival moves Ready, Conversing, and Completing Rehearsals to Archived. Completed and Expired Rehearsals keep their state.
 - Finalize is the only way to complete. It validates required Activity Responses, ends any running conversation (after confirmation), locks responses as Evidence, and moves to Completed. It is idempotent.
@@ -41,8 +41,8 @@ Conversing --------------------> Completed
 ## Activities
 
 - Room Activities belong to one Room, are ordered, and are required unless explicitly optional.
-- Saving creates or updates an editable server-persisted Activity Response and never changes lifecycle state. The Student workspace saves on its own: free text once typing rests (about 800 ms) or the field loses focus, a choice at once. An edit made during a save is sent right after it with the revision that save returned, so one Activity never has two saves in flight.
-- Responses are editable during Conversing and Completing; finalization, expiry and archival lock them. Saves and reviews require the current response revision.
+- During Conversing and Completing, answers stay in the current browser tab. Session storage preserves drafts across a refresh when available. Closing the tab can lose unsubmitted work. Expiry and archival never submit drafts.
+- Finalize checks required answers locally before asking for confirmation. Confirmation sends one batch. Fastify checks ownership, phase, activity membership, answer validity and required coverage within the submitted batch. Answers, grading and completion commit together. Failure keeps the drafts available while the Rehearsal remains editable. Repeating a successful command returns the completed Rehearsal.
 - Single-choice Activities are graded automatically from the authored correct option. Free-text responses are reviewed by the Instructor as `correct`, `partial`, or `incorrect`, with optional feedback; there are no numeric scores.
 - The Student sees feedback only once the Rehearsal is read-only, so practice stays on the interview and switching options can never reveal the correct one. Instructor feedback, per response and overall, then appears; automatic feedback appears only when the Room shows it. The Instructor may review earlier, and the Student's dashboard and workspace stay silent until then.
 - Offline queues and offline finalization are out of scope.
@@ -79,26 +79,29 @@ This is a client affordance, not authorization, and gives no exclusivity across 
 
 ## Browser experience
 
+The Student dashboard projects the server clock on each read, including deadlines reached since the last reconciliation. An open interview with no Student message offers Iniciar entrevista even if the clock has started. A greeting alone does not count. Once the Student replies, the action resumes the interview. After conversation time runs out, the card opens Atividades for submission. Open cards show the number of Activities because only the tab knows the draft contents. History counts persisted responses. Completed, expired and archived entries open for review.
+
 Entry ceremony:
 
 ```text
-Invitation -> Brief and goals -> Assets -> Device setup -> Start
+Invitation -> Interview brief and device check -> Iniciar entrevista -> Assets ready -> Start
 ```
 
-- Microphone setup is recommended, not required.
-- When less than the full conversation duration remains before the due date, the brief shows the shortened time before Start.
+- Voice Rooms require a live, unmuted microphone before Start. Students can retry permission or switch inputs. The level meter helps confirm a signal without requiring speech. Text-only Rooms skip capture.
+- When less than the full conversation duration remains before the due date, the brief shows the shortened time before Start, including seconds in the final minute.
 - Start records the initial mode from the Room's voice availability. Typed turns use the live channel while it is connected and the Fastify typed endpoint otherwise. Initial mode and actual message modality are recorded separately.
-- Each typed message carries a browser-generated client id on every send: a LiveKit stream attribute that the Agent keeps on the conversation item, or a field of the typed-turn command. The API stores at most one message per client id in a Rehearsal, so a resend never duplicates Evidence; resending a stored fallback message returns its stored reply or generates the one it never got.
+- Each typed message carries a browser-generated client id on every send: a LiveKit stream attribute that the Agent keeps on the conversation item, or a field of the typed-turn command. The API stores at most one message per client id in a Rehearsal, so a resend never duplicates Evidence; resending a stored fallback message returns its stored reply or generates the one it never got. API retries stay on that endpoint after a live reconnect. The API authorizes each Evidence write in its transaction, including after generation. A typed generation has a 30-second deadline and must finish with a normal provider stop. A timeout, interrupted stream or output limit leaves the Student message available for retry without storing a fragment.
 - The browser shows transport delivery and persistence separately. A typed message is shown as stored only after the typed-turn response, the Agent's acknowledgement on `rehearsal.typed_message_persisted` (sent after the API accepted the write), or a snapshot containing its client id. A failed fallback turn is reconciled against Evidence before its state is shown. Retrying is the Student's explicit command, reads Evidence first, and reuses the client id. A reload shows only stored Evidence, so a typed message that was never stored must be sent again.
 
 Workspace:
 
 - The timer and phase stay visible during conversation and Activity work.
+- While Live, if the system silences the published microphone (a hardware switch, another app, a call), the voice dock and the compact live card show a recovery hint. It follows the track's native `muted` state, not a level threshold, and hides when the Student mutes, the system unmutes, the track is replaced, or voice ends.
 - At conversation end, voice and chat lock immediately while the transcript and Activities remain available.
 - Finalizing during conversation requires confirming that interaction ends and responses lock permanently.
 - Completed, Expired, and Archived Rehearsals reopen the same workspace read-only, with the feedback the Student may see.
 
-Workspace views: the Rehearsal page has two views, Conversa and Atividades, switched from the header (or Alt+1 and Alt+2). Both views render the same mounted transcript, stage, and Activities in one grid; a switch only reassigns grid areas, so the avatar scene, the voice connection, and the live stream never remount, reconnect, or refetch. In Atividades the stage becomes a live card (beside the transcript on desktop, floating on phones) with the stakeholder's speaking state and mute, and the Activities show a navigator, required/optional tags, per-answer save status, and a pinned Finalize bar. Finalize first lets pending saves settle, then asks for an in-app confirmation when the conversation is still running. A read-only Rehearsal opens Atividades on its feedback: counts by verdict, the "Parecer do instrutor" card, and each answer with its verdict. See [web presentation ownership](../apps/web/README.md#presentation-ownership).
+Workspace views: the Rehearsal page has two views, Conversa and Atividades, switched from the header (or Alt+1 and Alt+2). Both views render the same mounted transcript, stage, and Activities in one grid; a switch only reassigns grid areas, so the avatar scene, the voice connection, and the live stream never remount, reconnect, or refetch. In Atividades the stage becomes a live card (beside the transcript on desktop, floating on phones) with the stakeholder's speaking state and mute, and the Activities show a navigator, required/optional tags, local answer status and a pinned Finalize bar. A read-only Rehearsal opens Atividades on its feedback: counts by verdict, the "Parecer do instrutor" card, and each answer with its verdict. See [web presentation ownership](../apps/web/README.md#presentation-ownership).
 
 ## Deferred
 

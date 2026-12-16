@@ -109,9 +109,12 @@ export function createRehearsalTypedMessageSender(dependencies: {
 			};
 		}
 		if (chat().rehearsalId !== rehearsalId) return;
+		const confirmed =
+			readTypedDelivery(clientMessageId)?.persistenceStatus ===
+			REHEARSAL_TYPED_MESSAGE_PERSISTENCE_STATUS.CONFIRMED;
 		chat().updateRehearsalTypedMessageDelivery(
 			clientMessageId,
-			result.ok
+			result.ok || confirmed
 				? {
 						deliveryStatus: REHEARSAL_TYPED_MESSAGE_DELIVERY_STATUS.DELIVERED,
 						failureMessage: null,
@@ -245,7 +248,17 @@ export function createRehearsalTypedMessageSender(dependencies: {
 			const stored =
 				readTypedDelivery(clientMessageId)?.persistenceStatus ===
 				REHEARSAL_TYPED_MESSAGE_PERSISTENCE_STATUS.CONFIRMED;
-			if (stored && transport === REHEARSAL_TYPED_MESSAGE_TRANSPORT.LIVE) {
+			// A reconnect cannot fetch the original API reply over LiveKit.
+			if (delivery.transport === REHEARSAL_TYPED_MESSAGE_TRANSPORT.API) {
+				await deliver(
+					rehearsalId,
+					clientMessageId,
+					message.content,
+					delivery.transport,
+				);
+				return;
+			}
+			if (stored) {
 				chat().updateRehearsalTypedMessageDelivery(clientMessageId, {
 					deliveryStatus: REHEARSAL_TYPED_MESSAGE_DELIVERY_STATUS.DELIVERED,
 				});

@@ -103,22 +103,12 @@ export const RehearsalStage = memo(function RehearsalStage({
 					) : (
 						<StageGesture boot={boot} />
 					)
-				) : boot.phase === "audio-error" && !isCard ? (
-					<div className="pointer-events-auto flex flex-col items-center gap-2">
-						<p
-							role="alert"
-							className="max-w-sm rounded-full bg-background/70 px-3 py-1 text-center text-[11px] leading-4 text-muted-foreground backdrop-blur-sm"
-						>
-							{boot.error ?? boot.description}
-						</p>
-						<Button
-							size="sm"
-							className="rounded-full px-5"
-							onClick={() => window.location.reload()}
-						>
-							Tentar novamente
-						</Button>
-					</div>
+				) : boot.phase === "audio-error" ? (
+					<RehearsalStageLiveAgentRecovery
+						boot={boot}
+						onRetry={onRetry}
+						compact={isCard}
+					/>
 				) : boot.isVoiceEnabled ? (
 					<VoiceDock
 						phase={boot.phase}
@@ -132,6 +122,50 @@ export const RehearsalStage = memo(function RehearsalStage({
 		</div>
 	);
 });
+
+/**
+ * The explicit retry for a failed live conversation, in both presentations:
+ * it replaces the dead attempt in place, so no presentation leaves the Student
+ * reloading the page to get the Stakeholder back. The click still reaches the
+ * window, where it doubles as the gesture that resumes playback.
+ */
+function RehearsalStageLiveAgentRecovery({
+	boot,
+	onRetry,
+	compact,
+}: {
+	boot: RehearsalBootState;
+	onRetry: () => void;
+	compact: boolean;
+}) {
+	return (
+		<div
+			className={cn(
+				"pointer-events-auto flex flex-col items-center",
+				compact ? "gap-1" : "gap-2",
+			)}
+		>
+			<p
+				role="alert"
+				className={cn(
+					"rounded-2xl bg-background/80 px-3 py-1 text-center text-muted-foreground backdrop-blur-sm",
+					compact
+						? "max-w-56 text-[10px] leading-3.5"
+						: "max-w-sm text-[11px] leading-4",
+				)}
+			>
+				{boot.error ?? boot.description}
+			</p>
+			<Button
+				size="sm"
+				className={cn("rounded-full", compact ? "h-7 px-3 text-xs" : "px-5")}
+				onClick={onRetry}
+			>
+				Tentar novamente
+			</Button>
+		</div>
+	);
+}
 
 /**
  * The live card's chrome: who is speaking and a way back to the

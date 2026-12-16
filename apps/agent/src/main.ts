@@ -1,9 +1,17 @@
 import { buildLiveAgentTranscriptCommand } from './live-agent-transcript.ts';
 import { createLiveAgentTranscriptTurnOrder } from './live-agent-transcript-order.ts';
-import type { LiveAgentTranscriptAppendCommand } from '@rehearsal/shared/contracts/live-agent';
+import {
+  createLiveAgentTranscriptWriter,
+  LIVE_AGENT_TRANSCRIPT_APPEND_OUTCOME,
+} from './live-agent-transcript-writer.ts';
+import type {
+  LiveAgentTranscriptAppendCommand,
+  LiveAgentTranscriptAppendResult,
+} from '@rehearsal/shared/contracts/live-agent';
 import { ServerOptions, cli, defineAgent, voice } from '@livekit/agents';
 import {
   LIVE_AGENT_FAILURE_ATTRIBUTE,
+  LIVE_AGENT_SPEECH_ATTRIBUTE,
   LIVE_AGENT_FAILURE_CODE,
   LIVE_AGENT_FAILURE_STAGE,
   REHEARSAL_MESSAGE_ROLE,
@@ -63,6 +71,13 @@ installUncaughtExceptionGuard();
  */
 const LIVE_AGENT_NAME = 'tcc-agent';
 
+/**
+ * How long a closing attempt waits for transcript writes it already queued. A
+ * stalled API must not hold the failure report or worker shutdown; turns still
+ * unwritten when the wait ends are counted in the close metrics.
+ */
+const LIVE_AGENT_TRANSCRIPT_DRAIN_TIMEOUT_MS = 12_000;
+
 /** One conversation turn waiting to be written, in conversation order. */
 type LiveAgentTranscriptTurn = {
   createdAt: number;
@@ -98,18 +113,91 @@ export default defineAgent({
      * The attempt's one terminal failure path. The browser learns a stable
      * code and stage through the Agent participant; the API records it
      * against the attempt's setup with whether the reply had started, then
-     * ends the attempt. Provider details stay in this log under the
-     * correlation id. The Agent never switches provider, model, or mode.
+     * ends the attempt. Only bounded failure codes reach the log. The Agent never switches provider, model, or mode.
      */
     let attemptFailed = false;
+    let attemptFailure:
+      | { correlationId: string; stage: LiveAgentFailureStage; code: LiveAgentPipelineFailureCode }
+      | undefined;
     let interactionClosed = false;
     let replyOutputStarted = false;
-    let transcriptWrites: Promise<void> = Promise.resolve();
-    // Created here so the failure path can release held turns; the writer it
-    // calls is defined once the session context is known.
+    /**
+     * Where each turn's latency went and how every transcript write ended. It is
+     * folded in place and read once, at close, so measuring makes no API call.
+     */
+    const sessionMetrics = createSessionMetrics();
+    /**
+     * Turns are written one at a time, so two appends are never in flight and
+     * the transcript keeps the conversation's order. The writer is declared
+     * before the failure path that drains it; its appends only run once the
+     * session is up, after the session context has been read.
+     */
+    const transcriptWriter = createLiveAgentTranscriptWriter<LiveAgentTranscriptTurn>({
+      appendTurn: async ({ transcriptCommand, clientMessageId }) => {
+        let result: LiveAgentTranscriptAppendResult;
+        try {
+          result = await appendLiveAgentTranscriptMessage(liveAgentSessionToken, transcriptCommand);
+        } catch (error) {
+          if (isLiveAgentSessionRevoked(error)) {
+            closeConversation('live agent session was revoked');
+            return LIVE_AGENT_TRANSCRIPT_APPEND_OUTCOME.REVOKED;
+          }
+          throw error;
+        }
+        // The API's answer is the proof the typed turn is stored Evidence;
+        // the Student's browser shows it as saved only on this signal or on
+        // a snapshot that contains the id. A lost signal leaves it unconfirmed.
+        if (clientMessageId) {
+          void ctx.room.localParticipant
+            ?.sendText(clientMessageId, {
+              topic: REHEARSAL_TYPED_MESSAGE_PERSISTED_TOPIC,
+              destinationIdentities: [jobMetadata.participantIdentity],
+            })
+            .catch(() => {
+              console.error(
+                `rehearsal ${jobMetadata.rehearsalId}: could not acknowledge a stored typed message`,
+              );
+            });
+        }
+        // The response is how the Agent learns that Stop happened, or that
+        // the conversation timer ran out, while it was mid-turn.
+        if (!result.interactionOpen) closeConversation(`rehearsal is ${result.lifecycleState}`);
+        return LIVE_AGENT_TRANSCRIPT_APPEND_OUTCOME.STORED;
+      },
+      onAppendFailed: (error) => {
+        // Evidence would be lost silently if the conversation went on, so the
+        // loss ends the attempt as an explicit failure. Not awaited: the
+        // failure path itself drains the writer.
+        void failLiveAgentAttempt(
+          LIVE_AGENT_FAILURE_STAGE.TRANSCRIPT_PERSISTENCE,
+          LIVE_AGENT_FAILURE_CODE.TRANSCRIPT_PERSISTENCE_FAILED,
+          error,
+        );
+      },
+      observeAppend: (observation) => sessionMetrics.recordTranscriptAppend(observation),
+      observeSkippedTurn: () => sessionMetrics.recordTranscriptTurnSkipped(),
+      drainTimeoutMs: LIVE_AGENT_TRANSCRIPT_DRAIN_TIMEOUT_MS,
+    });
+    // Created here so the failure path can release held turns.
     const transcriptTurnOrder = createLiveAgentTranscriptTurnOrder<LiveAgentTranscriptTurn>(
-      (turn) => persistTranscriptTurn(turn),
+      (turn) => transcriptWriter.enqueue(turn),
     );
+    /** Releases turns held for ordering, then waits a bounded time for queued writes. */
+    const drainTranscriptWrites = async () => {
+      transcriptTurnOrder.releaseHeldConversationTurns();
+      const { unsettledTurns } = await transcriptWriter.drain();
+      sessionMetrics.recordUnsettledTranscriptTurns(unsettledTurns);
+      if (unsettledTurns > 0) {
+        console.error(
+          JSON.stringify({
+            msg: 'live agent transcript turns left unwritten',
+            rehearsalId: jobMetadata.rehearsalId,
+            liveSessionId: jobMetadata.liveSessionId,
+            unsettledTurns,
+          }),
+        );
+      }
+    };
 
     const closeConversation = (reason: string) => {
       if (interactionClosed) return;
@@ -121,11 +209,12 @@ export default defineAgent({
     const failLiveAgentAttempt = async (
       stage: LiveAgentFailureStage,
       code: LiveAgentPipelineFailureCode,
-      error: unknown,
+      _error: unknown,
     ) => {
       if (attemptFailed) return;
       attemptFailed = true;
       const correlationId = randomUUID();
+      attemptFailure = { correlationId, stage, code };
       console.error(
         JSON.stringify({
           msg: 'live agent attempt failed',
@@ -136,22 +225,18 @@ export default defineAgent({
           code,
           outputStarted: replyOutputStarted,
         }),
-        error,
       );
       try {
         if (!ctx.room.isConnected) await ctx.connect();
         await ctx.room.localParticipant?.setAttributes({
-          [LIVE_AGENT_FAILURE_ATTRIBUTE]: serializeLiveAgentFailure({ code, stage }),
+          [LIVE_AGENT_FAILURE_ATTRIBUTE]: serializeLiveAgentFailure({ code, stage, correlationId }),
         });
-      } catch (attributeError) {
-        console.error(
-          `live agent failure ${correlationId}: could not tell the browser`,
-          attributeError,
-        );
+      } catch {
+        console.error(`live agent failure ${correlationId}: could not tell the browser`);
       }
-      // Turns already spoken are stored before the attempt's token is revoked.
-      transcriptTurnOrder.releaseHeldConversationTurns();
-      await transcriptWrites;
+      // Turns already spoken are stored before the attempt's token is revoked,
+      // within the drain bound.
+      await drainTranscriptWrites();
       try {
         await reportLiveAgentFailure(liveAgentSessionToken, {
           stage,
@@ -159,8 +244,8 @@ export default defineAgent({
           outputStarted: replyOutputStarted,
           correlationId,
         });
-      } catch (reportError) {
-        console.error(`live agent failure ${correlationId}: could not record it`, reportError);
+      } catch {
+        console.error(`live agent failure ${correlationId}: could not record it`);
       }
       closeConversation(`live agent failed: ${code}`);
     };
@@ -185,11 +270,8 @@ export default defineAgent({
     let context;
     try {
       context = await readLiveAgentSessionContext(liveAgentSessionToken);
-    } catch (error) {
-      console.error(
-        `rehearsal ${jobMetadata.rehearsalId}: could not read the live agent session`,
-        error,
-      );
+    } catch {
+      console.error(`rehearsal ${jobMetadata.rehearsalId}: could not read the live agent session`);
       ctx.shutdown('live agent session unavailable');
       return;
     }
@@ -203,8 +285,8 @@ export default defineAgent({
     const { setup } = context;
     void reportLiveAgentRuntime(liveAgentSessionToken, {
       packages: readLiveAgentRuntimePackages(),
-    }).catch((error: unknown) => {
-      console.error(`rehearsal ${context.rehearsalId}: could not record the Agent runtime`, error);
+    }).catch(() => {
+      console.error(`rehearsal ${context.rehearsalId}: could not record the Agent runtime`);
     });
 
     let speechPipeline;
@@ -225,28 +307,51 @@ export default defineAgent({
     }
     const session = new voice.AgentSession(speechPipeline.sessionOptions);
 
-    /**
-     * Turns are persisted one at a time through `transcriptWrites`, in the
-     * order the conversation produced them. The API assigns each stored
-     * message the next sequence number, so two writes in flight at once would
-     * be free to land out of order and the transcript would no longer read as
-     * the conversation.
-     */
     const persistedItemIds = new Set<string>();
     let authoredOpeningRequested = false;
-    let transcriptPersistenceFailed = false;
 
-    /**
-     * Where each turn's latency went. `record` only folds numbers into
-     * counters, which is deliberate: this handler runs on the session's own
-     * task, once per stage per turn, so any work here is charged straight to
-     * the Student's turn latency. Nothing is written to the API and no timer
-     * is started — the totals are read once, below, when the session is
-     * already closing.
-     */
-    const sessionMetrics = createSessionMetrics();
-    session.on(voice.AgentSessionEventTypes.MetricsCollected, (event) => {
-      sessionMetrics.record(event.metrics);
+    // LiveKit's speech handle joins the SDK stages without comparing clocks.
+    session.on(voice.AgentSessionEventTypes.SpeechCreated, ({ speechHandle }) => {
+      void ctx.room.localParticipant
+        ?.setAttributes({
+          [LIVE_AGENT_SPEECH_ATTRIBUTE]: speechHandle.id,
+        })
+        .catch(() => {});
+    });
+    session.on(voice.AgentSessionEventTypes.MetricsCollected, ({ metrics }) => {
+      sessionMetrics.record(metrics);
+      if (
+        metrics.type !== 'llm_metrics' &&
+        metrics.type !== 'tts_metrics' &&
+        metrics.type !== 'eou_metrics'
+      )
+        return;
+      const timing =
+        metrics.type === 'llm_metrics'
+          ? {
+              firstTokenMs: metrics.ttftMs,
+              durationMs: metrics.durationMs,
+              cancelled: metrics.cancelled,
+            }
+          : metrics.type === 'tts_metrics'
+            ? {
+                firstByteMs: metrics.ttfbMs,
+                durationMs: metrics.durationMs,
+                cancelled: metrics.cancelled,
+              }
+            : {
+                transcriptionMs: metrics.transcriptionDelayMs,
+                endOfTurnMs: metrics.endOfUtteranceDelayMs,
+              };
+      console.info(
+        JSON.stringify({
+          event: 'live_agent',
+          stage: metrics.type,
+          liveSessionId: context.liveSessionId,
+          turnId: metrics.speechId,
+          ...timing,
+        }),
+      );
     });
 
     // Whether the Stakeholder had begun speaking the reply in progress.
@@ -257,14 +362,15 @@ export default defineAgent({
     });
 
     session.on(voice.AgentSessionEventTypes.Error, (event) => {
-      if (event.error.recoverable) return;
       const providerError = 'error' in event.error ? event.error.error : event.error;
       const failure = classifyLiveAgentPipelineFailure(providerError);
-      void failLiveAgentAttempt(
-        resolveLiveAgentFailureStage(event.error),
-        failure.code,
-        providerError,
-      );
+      const stage = resolveLiveAgentFailureStage(event.error);
+      // The SDK retries recoverable errors itself; they are counted, not acted on.
+      if (event.error.recoverable) {
+        sessionMetrics.recordRecoverableProviderError({ stage, code: failure.code });
+        return;
+      }
+      void failLiveAgentAttempt(stage, failure.code, providerError);
     });
 
     session.on(voice.AgentSessionEventTypes.ConversationItemAdded, (event) => {
@@ -303,61 +409,12 @@ export default defineAgent({
       });
     });
 
-    const persistTranscriptTurn = ({
-      transcriptCommand,
-      clientMessageId,
-    }: LiveAgentTranscriptTurn) => {
-      transcriptWrites = transcriptWrites.then(async () => {
-        // After one turn is lost, later ones would leave a transcript with a
-        // hole that reads as the conversation; the attempt is ending instead.
-        if (transcriptPersistenceFailed) return;
-        try {
-          const result = await appendLiveAgentTranscriptMessage(
-            liveAgentSessionToken,
-            transcriptCommand,
-          );
-          // The API's answer is the proof the typed turn is stored Evidence;
-          // the Student's browser shows it as saved only on this signal or on
-          // a snapshot that contains the id. A lost signal leaves it unconfirmed.
-          if (clientMessageId) {
-            void ctx.room.localParticipant
-              ?.sendText(clientMessageId, {
-                topic: REHEARSAL_TYPED_MESSAGE_PERSISTED_TOPIC,
-                destinationIdentities: [jobMetadata.participantIdentity],
-              })
-              .catch((error: unknown) => {
-                console.error(
-                  `rehearsal ${context.rehearsalId}: could not acknowledge a stored typed message`,
-                  error,
-                );
-              });
-          }
-          // The response is how the Agent learns that Stop happened, or that
-          // the conversation timer ran out, while it was mid-turn.
-          if (!result.interactionOpen) closeConversation(`rehearsal is ${result.lifecycleState}`);
-        } catch (error) {
-          if (isLiveAgentSessionRevoked(error)) {
-            closeConversation('live agent session was revoked');
-            return;
-          }
-          // Evidence would be lost silently if the conversation went on, so
-          // the loss ends the attempt as an explicit failure. Not awaited:
-          // the failure path waits for this very write chain.
-          transcriptPersistenceFailed = true;
-          void failLiveAgentAttempt(
-            LIVE_AGENT_FAILURE_STAGE.TRANSCRIPT_PERSISTENCE,
-            LIVE_AGENT_FAILURE_CODE.TRANSCRIPT_PERSISTENCE_FAILED,
-            error,
-          );
-        }
-      });
-    };
-
     // A turn spoken just before the worker goes down still belongs in the
-    // transcript, so shutdown waits for the writes already queued.
+    // transcript, so shutdown waits for the writes already queued, up to the
+    // drain bound.
     ctx.addShutdownCallback(async () => {
-      // One line per Rehearsal rather than one per turn: enough to tell a slow
-      // provider from a slow turn without the log becoming the hot path.
+      await drainTranscriptWrites();
+      // This summary includes cancelled requests and unsettled writes.
       console.log(
         JSON.stringify({
           msg: 'live agent session metrics',
@@ -365,11 +422,10 @@ export default defineAgent({
           liveSessionId: context.liveSessionId,
           profileId: setup.profileId,
           profileVersion: setup.profileVersion,
+          failure: attemptFailure ?? null,
           ...sessionMetrics.summarize(),
         }),
       );
-      transcriptTurnOrder.releaseHeldConversationTurns();
-      await transcriptWrites;
     });
 
     /**
@@ -378,11 +434,12 @@ export default defineAgent({
      * Stakeholder's first word, and the two halves fail for different reasons.
      * `connect` is LiveKit; `start` is the speech pipeline coming up.
      */
-    const connectStartedAt = Date.now();
-    await ctx.connect();
-    const connectedAt = Date.now();
+    const connectStartedAt = performance.now();
+    let connectedAt: number;
 
     try {
+      await ctx.connect();
+      connectedAt = performance.now();
       await session.start({
         agent: createLiveAgent(context, speechPipeline.llm),
         room: ctx.room,
@@ -401,11 +458,12 @@ export default defineAgent({
       );
       return;
     }
-    const startedAt = Date.now();
+    const startedAt = performance.now();
     console.log(
       JSON.stringify({
         msg: 'live agent session startup',
         rehearsalId: context.rehearsalId,
+        liveSessionId: context.liveSessionId,
         roomConnectMs: connectedAt - connectStartedAt,
         pipelineStartMs: startedAt - connectedAt,
       }),
@@ -430,6 +488,7 @@ export default defineAgent({
           JSON.stringify({
             msg: 'live agent greeting dispatched',
             rehearsalId: context.rehearsalId,
+            liveSessionId: context.liveSessionId,
             studentJoinWaitMs: greetingSpokenAt - greetingRequestedAt,
           }),
         );
@@ -442,5 +501,6 @@ cli.runApp(
   new ServerOptions({
     agent: fileURLToPath(import.meta.url),
     agentName: LIVE_AGENT_NAME,
+    drainTimeout: 15_000,
   }),
 );

@@ -1,9 +1,4 @@
 import {
-	ActivityResponseListSchema,
-	type ActivityResponseSaveCommand,
-	ActivityResponseSchema,
-} from "@rehearsal/shared/contracts/activity-response";
-import {
 	type TypedStakeholderTurnCommand,
 	TypedStakeholderTurnResultSchema,
 } from "@rehearsal/shared/contracts/conversation";
@@ -121,8 +116,9 @@ export function startRehearsal(
 }
 
 /**
- * The sole completion action. Finalizing during Conversing requires the
- * Student's explicit confirmation that Stakeholder interaction ends now.
+ * The sole completion action, and the only write of Activity answers.
+ * Finalizing during Conversing requires the Student's explicit confirmation
+ * that Stakeholder interaction ends now.
  */
 export function finalizeRehearsal(
 	rehearsalId: string,
@@ -133,29 +129,6 @@ export function finalizeRehearsal(
 		path: `${rehearsalPath(rehearsalId)}/finalization`,
 		body: command,
 		responseSchema: RehearsalFinalizationResultSchema,
-	});
-}
-
-export function listRehearsalActivityResponses(
-	rehearsalId: string,
-	signal?: AbortSignal,
-) {
-	return requestRehearsalApi({
-		path: `${rehearsalPath(rehearsalId)}/activity-responses`,
-		responseSchema: ActivityResponseListSchema,
-		signal,
-	});
-}
-
-export function saveRehearsalActivityResponse(
-	rehearsalId: string,
-	command: ActivityResponseSaveCommand,
-) {
-	return requestRehearsalApi({
-		method: "POST",
-		path: `${rehearsalPath(rehearsalId)}/activity-responses`,
-		body: command,
-		responseSchema: ActivityResponseSchema,
 	});
 }
 

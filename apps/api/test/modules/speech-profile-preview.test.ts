@@ -145,3 +145,21 @@ test('speech preview without a Fish key refuses without calling the provider', a
     message: 'voice preview is not configured',
   })
 })
+
+test.each([401, 403])(
+  'provider access denial (%i) reports a configuration problem without exposing the response',
+  async (status) => {
+    const gateway = createFishSpeechPreviewGateway(
+      'fish-test-key',
+      async () => new Response('provider details', { status }),
+    )
+    const failure = expectDomainResultError(
+      await gateway.synthesizeLiveAgentSpeechPreview(previewRequest),
+      LiveAgentSpeechProfilePreviewSynthesisFailedError,
+    )
+    assert.deepEqual(mapLiveAgentErrorToHttp(failure), {
+      statusCode: 503,
+      message: 'voice preview is not configured',
+    })
+  },
+)

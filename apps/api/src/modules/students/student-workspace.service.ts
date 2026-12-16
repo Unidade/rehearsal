@@ -1,4 +1,4 @@
-import { and, count, desc, eq, max } from 'drizzle-orm'
+import { and, count, desc, eq, max, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import {
   FEEDBACK_SOURCE,
@@ -16,9 +16,17 @@ import {
   rehearsalReviews,
 } from '../../db/domain.schema.js'
 import {
+  getRehearsalReadOnlyReason,
   REHEARSAL_LIFECYCLE_STATE,
+  REHEARSAL_READ_ONLY_REASON,
   type RehearsalLifecycleState,
 } from '../rehearsals/rehearsal-lifecycle.js'
+import {
+  currentRehearsalLifecycleInstant,
+  projectRehearsalLifecycleState,
+} from '../rehearsals/rehearsal-lifecycle.repository.js'
+import { resolveRehearsalStudentFeedbackVisibility } from '../rehearsals/rehearsal-student-feedback.js'
+import type { RehearsalRoomLifecycleState } from '../rooms/room-lifecycle.js'
 
 export type StudentRehearsalSummary = {
   rehearsalId: string
@@ -36,25 +44,40 @@ export type StudentRehearsalSummary = {
 }
 
 /**
- * Read-only status of a Rehearsal for its own Student. Archival and expiry win
- * over completion the same way `enterRoom` decides `readOnlyReason`, so the
- * dashboard never promises an entry the Rehearsal workspace will refuse.
+ * The dashboard status of a Rehearsal for its own Student. Read-only reasons
+ * come from `getRehearsalReadOnlyReason`, the rule `enterRoom` applies, so the
+ * dashboard never promises an entry the Rehearsal workspace will refuse. An open
+ * Rehearsal shows the next step based on phase, Student messages and required
+ * Activities. Drafts stay in the Student's tab.
  */
-function resolveStudentRehearsalStatus(
-  lifecycleState: RehearsalLifecycleState,
-): StudentRehearsalStatus {
-  switch (lifecycleState) {
-    case REHEARSAL_LIFECYCLE_STATE.COMPLETED:
-      return STUDENT_REHEARSAL_STATUS.COMPLETED
-    case REHEARSAL_LIFECYCLE_STATE.EXPIRED:
-      return STUDENT_REHEARSAL_STATUS.EXPIRED
-    case REHEARSAL_LIFECYCLE_STATE.ARCHIVED:
+export function resolveStudentRehearsalStatus(input: {
+  roomLifecycleState: RehearsalRoomLifecycleState
+  rehearsalLifecycleState: RehearsalLifecycleState
+  studentMessageCount: number
+  requiredActivityCount: number
+}): StudentRehearsalStatus {
+  const readOnlyReason = getRehearsalReadOnlyReason(
+    input.roomLifecycleState,
+    input.rehearsalLifecycleState,
+  )
+  switch (readOnlyReason) {
+    case REHEARSAL_READ_ONLY_REASON.ARCHIVED:
       return STUDENT_REHEARSAL_STATUS.ARCHIVED
-    case REHEARSAL_LIFECYCLE_STATE.READY:
-    case REHEARSAL_LIFECYCLE_STATE.CONVERSING:
-    case REHEARSAL_LIFECYCLE_STATE.COMPLETING:
-      return STUDENT_REHEARSAL_STATUS.IN_PROGRESS
+    case REHEARSAL_READ_ONLY_REASON.COMPLETED:
+      return STUDENT_REHEARSAL_STATUS.COMPLETED
+    case REHEARSAL_READ_ONLY_REASON.EXPIRED:
+      return STUDENT_REHEARSAL_STATUS.EXPIRED
+    case null:
+      break
   }
+  if (input.rehearsalLifecycleState === REHEARSAL_LIFECYCLE_STATE.COMPLETING)
+    return input.requiredActivityCount > 0
+      ? STUDENT_REHEARSAL_STATUS.CONVERSATION_ENDED_ACTIVITY_RESPONSES_PENDING
+      : STUDENT_REHEARSAL_STATUS.CONVERSATION_ENDED_READY_TO_FINALIZE
+  return input.rehearsalLifecycleState ===
+    REHEARSAL_LIFECYCLE_STATE.CONVERSING && input.studentMessageCount > 0
+    ? STUDENT_REHEARSAL_STATUS.CONVERSATION_IN_PROGRESS
+    : STUDENT_REHEARSAL_STATUS.AWAITING_FIRST_STUDENT_MESSAGE
 }
 
 export async function listStudentRehearsals(
@@ -68,14 +91,14 @@ export async function listStudentRehearsals(
     .where(eq(rehearsals.studentId, studentId))
     .orderBy(desc(rehearsals.startedAt))
 
+  const now = currentRehearsalLifecycleInstant()
   return Promise.all(
     rows.map(async ({ rehearsal, room }) => {
       const [
         messageRow,
-        activityResponseRow,
-        activityRow,
         review,
         activityResponseReview,
+        activityTotals,
       ] = await Promise.all([
         fastify.db
           .select({ value: count() })
@@ -86,16 +109,6 @@ export async function listStudentRehearsals(
               eq(messages.role, REHEARSAL_MESSAGE_ROLE.STUDENT),
             ),
           )
-          .get(),
-        fastify.db
-          .select({ value: count() })
-          .from(activityResponses)
-          .where(eq(activityResponses.rehearsalId, rehearsal.id))
-          .get(),
-        fastify.db
-          .select({ value: count() })
-          .from(roomActivities)
-          .where(eq(roomActivities.roomId, room.id))
           .get(),
         fastify.db
           .select()
@@ -122,10 +135,40 @@ export async function listStudentRehearsals(
             ),
           )
           .get(),
+        fastify.db
+          .select({
+            total: count(),
+            answered: count(activityResponses.id),
+            required: sql<number>`count(*) filter (where ${roomActivities.required})`,
+          })
+          .from(roomActivities)
+          .leftJoin(
+            activityResponses,
+            and(
+              eq(activityResponses.activityId, roomActivities.id),
+              eq(activityResponses.rehearsalId, rehearsal.id),
+            ),
+          )
+          .where(eq(roomActivities.roomId, room.id))
+          .get(),
       ])
 
-      const status = resolveStudentRehearsalStatus(rehearsal.lifecycleState)
-      const feedbackVisible = status !== STUDENT_REHEARSAL_STATUS.IN_PROGRESS
+      const lifecycleState = projectRehearsalLifecycleState(rehearsal, room, now)
+      const messageCount = messageRow?.value ?? 0
+      const status = resolveStudentRehearsalStatus({
+        roomLifecycleState: room.lifecycleState,
+        rehearsalLifecycleState: lifecycleState,
+        studentMessageCount: messageCount,
+        requiredActivityCount: activityTotals?.required ?? 0,
+      })
+      const feedbackVisible = resolveRehearsalStudentFeedbackVisibility({
+        // This dashboard only announces Instructor reviews.
+        roomAutomaticFeedbackVisible: undefined,
+        readOnlyReason: getRehearsalReadOnlyReason(
+          room.lifecycleState,
+          lifecycleState,
+        ),
+      }).instructor
       return {
         rehearsalId: rehearsal.id,
         roomId: room.id,
@@ -142,9 +185,9 @@ export async function listStudentRehearsals(
         activityResponsesReviewedAt: feedbackVisible
           ? (activityResponseReview?.assessedAt?.toISOString() ?? null)
           : null,
-        messageCount: messageRow?.value ?? 0,
-        activityCount: activityRow?.value ?? 0,
-        activityResponseCount: activityResponseRow?.value ?? 0,
+        messageCount,
+        activityCount: activityTotals?.total ?? 0,
+        activityResponseCount: activityTotals?.answered ?? 0,
       }
     }),
   )

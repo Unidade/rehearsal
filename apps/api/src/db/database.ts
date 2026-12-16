@@ -5,6 +5,15 @@ import { dirname, resolve } from 'node:path'
 import { drizzle } from 'drizzle-orm/libsql'
 import * as authSchema from './auth.schema.js'
 import * as domainSchema from './domain.schema.js'
+import {
+  OPERATIONAL_COUNTER_METRIC,
+  OPERATIONAL_DURATION_METRIC,
+  operationalMetrics,
+  SQLITE_BUSY_CODE,
+  SQLITE_WRITE_ATTEMPT_OUTCOME,
+  type SqliteBusyCode,
+  type SqliteWriteAttemptOutcome,
+} from '../shared/observability/operational-metrics.js'
 
 /**
  * A shared-cache in-memory database (https://sqlite.org/inmemorydb.html).
@@ -49,6 +58,17 @@ export type AppDatabaseTransaction = Parameters<
 
 const databaseWriteQueues = new Map<string, Promise<void>>()
 
+function recordSqliteWriteAttempt(
+  outcome: SqliteWriteAttemptOutcome,
+  startedAt: number,
+) {
+  operationalMetrics.recordDuration(
+    OPERATIONAL_DURATION_METRIC.SQLITE_WRITE_TRANSACTION,
+    { outcome },
+    performance.now() - startedAt,
+  )
+}
+
 /** Replay local database work after a competing SQLite writer releases its lock.
  * Operations must contain database effects only; provider calls stay outside.
  * Connections in this process share an asynchronous writer queue.
@@ -66,11 +86,20 @@ export async function runDatabaseWriteTransaction<T>(
     releaseWriter = resolveWriter
   })
   databaseWriteQueues.set(identity, pending)
+  const queuedAt = performance.now()
   await preceding
+  operationalMetrics.recordDuration(
+    OPERATIONAL_DURATION_METRIC.SQLITE_WRITER_QUEUE_WAIT,
+    {},
+    performance.now() - queuedAt,
+  )
   try {
     for (let attempt = 0; ; attempt++) {
+      const attemptStartedAt = performance.now()
       try {
-        return await database.transaction(operation)
+        const value = await database.transaction(operation)
+        recordSqliteWriteAttempt(SQLITE_WRITE_ATTEMPT_OUTCOME.COMMITTED, attemptStartedAt)
+        return value
       } catch (error) {
         const cause =
           error instanceof Error && 'cause' in error ? error.cause : error
@@ -80,11 +109,27 @@ export async function runDatabaseWriteTransaction<T>(
             : cause instanceof Error && 'code' in cause
               ? cause.code
               : undefined
-        if (
-          (code !== 'SQLITE_BUSY' && code !== 'SQLITE_LOCKED') ||
-          attempt >= 7
-        )
+        const busyCode: SqliteBusyCode | undefined =
+          code === SQLITE_BUSY_CODE.BUSY
+            ? SQLITE_BUSY_CODE.BUSY
+            : code === SQLITE_BUSY_CODE.LOCKED
+              ? SQLITE_BUSY_CODE.LOCKED
+              : undefined
+        if (busyCode === undefined) {
+          recordSqliteWriteAttempt(
+            error instanceof DatabaseResultTransactionRollback
+              ? SQLITE_WRITE_ATTEMPT_OUTCOME.ROLLED_BACK
+              : SQLITE_WRITE_ATTEMPT_OUTCOME.FAILED,
+            attemptStartedAt,
+          )
           throw error
+        }
+        recordSqliteWriteAttempt(SQLITE_WRITE_ATTEMPT_OUTCOME.BUSY, attemptStartedAt)
+        if (attempt >= 7) throw error
+        operationalMetrics.incrementCounter(
+          OPERATIONAL_COUNTER_METRIC.SQLITE_BUSY_RETRY,
+          { code: busyCode },
+        )
         await new Promise((resolveRetry) =>
           setTimeout(resolveRetry, Math.min(10 * 2 ** attempt, 160)),
         )

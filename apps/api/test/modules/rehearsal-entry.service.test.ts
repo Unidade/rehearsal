@@ -21,7 +21,6 @@ import { RehearsalInteractionUnavailableError } from '../../src/modules/rehearsa
 import {
   listActivityResponses,
   startRehearsalConversation,
-  saveRehearsalActivityResponse,
   finalizeRehearsal,
 } from '../../src/modules/rehearsals/rehearsal.service'
 import {
@@ -83,8 +82,7 @@ async function createEntryFixture() {
 }
 
 test('entry isolates Evidence and typed messages preserve opening, idempotency and outage recovery', async () => {
-  const { app, activityId, firstStudentId, secondStudentId } =
-    await createEntryFixture()
+  const { app, firstStudentId, secondStudentId } = await createEntryFixture()
   const first = expectDomainResultValue(
     await enterRoom(app, firstStudentId, 'invite-code'),
   )
@@ -146,22 +144,12 @@ test('entry isolates Evidence and typed messages preserve opening, idempotency a
     ).messages.length,
     0,
   )
-  expectDomainResultValue(
-    await saveRehearsalActivityResponse(
-      app,
-      first.rehearsal.id,
-      firstStudentId,
-      {
-        activityId,
-        answer: { type: ACTIVITY_TYPE.FREE_TEXT, value: 'First only' },
-      },
-    ),
-  )
+  // Answers stay with the Student until Finalize submits them.
   assert.equal(
     expectDomainResultValue(
       await listActivityResponses(app, first.rehearsal.id, firstStudentId),
     ).length,
-    1,
+    0,
   )
   assert.equal(
     expectDomainResultValue(
@@ -237,20 +225,21 @@ test('finalization and Room archival preserve Evidence and refuse new work', asy
     }),
   )
   expectDomainResultValue(
-    await saveRehearsalActivityResponse(
-      app,
-      first.rehearsal.id,
-      firstStudentId,
-      {
-        activityId,
-        answer: { type: ACTIVITY_TYPE.FREE_TEXT, value: 'Evidence' },
-      },
-    ),
-  )
-  expectDomainResultValue(
     await finalizeRehearsal(app, first.rehearsal.id, firstStudentId, {
       confirmConversationEnd: true,
+      answers: [
+        {
+          activityId,
+          answer: { type: ACTIVITY_TYPE.FREE_TEXT, value: 'Evidence' },
+        },
+      ],
     }),
+  )
+  assert.equal(
+    expectDomainResultValue(
+      await listActivityResponses(app, first.rehearsal.id, firstStudentId),
+    ).length,
+    1,
   )
   assert.equal(
     expectDomainResultValue(

@@ -19,13 +19,13 @@ function buildStakeholderReplyTestServer() {
   return { config: { AI_DEBUG: false, DEEPSEEK_API_KEY: `deepseek-test-key-${deepSeekTestKeySequence}` } } as FastifyInstance
 }
 
-function encodeDeepSeekStreamEvent(content: string) {
+function encodeDeepSeekStreamEvent(content: string, finishReason: string | null = null) {
   return `data: ${JSON.stringify({
     id: 'chatcmpl-test',
     object: 'chat.completion.chunk',
     created: 0,
     model: 'deepseek-flash',
-    choices: [{ index: 0, delta: { content }, finish_reason: null }],
+    choices: [{ index: 0, delta: { content }, finish_reason: finishReason }],
   })}\n\n`
 }
 
@@ -56,7 +56,7 @@ afterEach(() => {
 
 test('streams a DeepSeek reply with the persona first and thinking disabled', async () => {
   const fetchDeepSeek = vi.fn<typeof fetch>(async () =>
-    respondWithDeepSeekStream([encodeDeepSeekStreamEvent('O prazo'), encodeDeepSeekStreamEvent(' é o risco. ')]),
+    respondWithDeepSeekStream([encodeDeepSeekStreamEvent('O prazo'), encodeDeepSeekStreamEvent(' é o risco. ', 'stop')]),
   )
   vi.stubGlobal('fetch', fetchDeepSeek)
 
@@ -92,6 +92,16 @@ test('a provider rejection is a generation failure, not an empty reply', async (
     Response.json({ error: { message: 'Authentication Fails', type: 'authentication_error' } }, { status: 401 }),
   ))
 
+  expectDomainResultError(
+    await generateReply(buildStakeholderReplyTestServer(), stakeholderReplyRequest),
+    StakeholderReplyGenerationFailedError,
+  )
+})
+
+test.each([null, 'length', 'content_filter'])('rejects incomplete text with finish reason %s', async (reason) => {
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>(async () =>
+    respondWithDeepSeekStream([encodeDeepSeekStreamEvent('O prazo', reason)]),
+  ))
   expectDomainResultError(
     await generateReply(buildStakeholderReplyTestServer(), stakeholderReplyRequest),
     StakeholderReplyGenerationFailedError,

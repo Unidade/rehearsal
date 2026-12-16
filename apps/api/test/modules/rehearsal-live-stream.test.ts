@@ -136,8 +136,11 @@ describe('Rehearsal live stream', () => {
       },
     })
 
-    await waitForRehearsalLiveStreamTicks(150)
-    stream.close(REHEARSAL_LIVE_STREAM_CLOSE_REASON.SERVER_SHUTDOWN)
+    try {
+      await expect.poll(() => cursors.length, { timeout: 2_000 }).toBeGreaterThanOrEqual(3)
+    } finally {
+      stream.close(REHEARSAL_LIVE_STREAM_CLOSE_REASON.SERVER_SHUTDOWN)
+    }
 
     expect(maximumInFlight).toBe(1)
     expect(

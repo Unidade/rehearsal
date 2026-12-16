@@ -1,15 +1,13 @@
 import { Result } from 'better-result'
 import { eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
-import type { ActivityAnswer } from '@rehearsal/shared'
+import type { RehearsalFinalizationCommand } from '@rehearsal/shared/contracts/rehearsal'
 import {
   runDatabaseResultTransaction,
   runDatabaseWriteTransaction,
-  type AppDatabase,
+  type AppDatabaseTransaction,
 } from '../../db/database.js'
 import { roomExperienceConfigurations } from '../../db/domain.schema.js'
-import { activityHandler } from '../activities/activity-registry.js'
-import { findRoomActivityDefinition } from '../activities/activity.repository.js'
 import * as activityResponseRepository from '../activity-responses/activity-response.repository.js'
 import { endRehearsalLiveSession } from '../live-agent/live-agent-session.service.js'
 import * as rehearsalRepository from './rehearsal.repository.js'
@@ -34,10 +32,7 @@ import {
   resolveRehearsalStudentFeedbackVisibility,
   presentRehearsalActivityResponseForStudent,
 } from './rehearsal-student-feedback.js'
-import {
-  RehearsalActivityNotFoundInRoomError,
-  RehearsalNotEnteredError,
-} from './rehearsal-error.js'
+import { RehearsalNotEnteredError } from './rehearsal-error.js'
 
 /**
  * Every Student command reads its Rehearsal through here, so due transitions
@@ -86,9 +81,33 @@ export async function getRehearsalForCapability(
 ): Promise<
   Result<RehearsalLifecycleRecord, RehearsalCommandAuthorizationError>
 > {
-  const recordResult = await getRehearsal(fastify, rehearsalId, studentId)
+  return runDatabaseWriteTransaction(fastify.db, (transaction) =>
+    authorizeStudentRehearsalCommand(
+      transaction,
+      rehearsalId,
+      studentId,
+      capability,
+    ),
+  )
+}
+
+export async function authorizeStudentRehearsalCommand(
+  transaction: AppDatabaseTransaction,
+  rehearsalId: string,
+  studentId: string,
+  capability: RehearsalCapability,
+): Promise<
+  Result<RehearsalLifecycleRecord, RehearsalCommandAuthorizationError>
+> {
+  const recordResult = await loadSynchronizedRehearsalLifecycleRecord(
+    transaction,
+    rehearsalId,
+    studentId,
+    currentRehearsalLifecycleInstant(),
+  )
   if (recordResult.isErr()) return recordResult
   const record = recordResult.value
+  if (!record) return Result.err(new RehearsalNotEnteredError({ rehearsalId }))
   const capabilityResult = authorizeRehearsalCapability(
     record.roomLifecycleState,
     record.snapshot.state,
@@ -146,108 +165,17 @@ export async function listActivityResponses(
   )
 }
 
-// Activity Responses stay editable drafts through Conversing and Completing;
-// saving one never changes the lifecycle state.
-export async function savePersistedRehearsalActivityResponse(
-  database: AppDatabase,
-  rehearsalId: string,
-  studentId: string,
-  input: {
-    activityId: string
-    answer: ActivityAnswer
-    expectedRevision?: number | null
-  },
-) {
-  return runDatabaseWriteTransaction(database, async (transaction) => {
-    const recordResult = await loadSynchronizedRehearsalLifecycleRecord(
-      transaction,
-      rehearsalId,
-      studentId,
-      currentRehearsalLifecycleInstant(),
-    )
-    if (recordResult.isErr()) return recordResult
-    const record = recordResult.value
-    if (!record)
-      return Result.err(new RehearsalNotEnteredError({ rehearsalId }))
-    const authorization = authorizeRehearsalCapability(
-      record.roomLifecycleState,
-      record.snapshot.state,
-      REHEARSAL_CAPABILITY.ACTIVITY_RESPONSE,
-    )
-    if (authorization.isErr()) return authorization
-    const activity = await findRoomActivityDefinition(
-      transaction,
-      input.activityId,
-      record.roomId,
-    )
-    if (!activity)
-      return Result.err(
-        new RehearsalActivityNotFoundInRoomError({
-          activityId: input.activityId,
-          roomId: record.roomId,
-        }),
-      )
-    const resolved = activityHandler(activity.type).resolve(
-      activity.configuration,
-      input.answer,
-    )
-    if (resolved.isErr()) return resolved
-    const configuration = await transaction
-      .select()
-      .from(roomExperienceConfigurations)
-      .where(eq(roomExperienceConfigurations.roomId, record.roomId))
-      .get()
-    const saved = await activityResponseRepository.saveActivityResponse(
-      transaction,
-      {
-        activityId: activity.id,
-        rehearsalId: record.rehearsalId,
-        answer: resolved.value.answer,
-        resolution: resolved.value.resolution,
-        expectedRevision: input.expectedRevision ?? null,
-        now: currentRehearsalLifecycleInstant(),
-      },
-    )
-    if (saved.isErr()) return saved
-    return Result.ok(
-      presentRehearsalActivityResponseForStudent(
-        saved.value,
-        resolveRehearsalStudentFeedbackVisibility({
-          roomAutomaticFeedbackVisible: configuration?.automaticFeedbackVisible,
-          readOnlyReason: getRehearsalLifecycleRecordReadOnlyReason(record),
-        }),
-      ),
-    )
-  })
-}
-
-export async function saveRehearsalActivityResponse(
-  fastify: FastifyInstance,
-  rehearsalId: string,
-  studentId: string,
-  input: {
-    activityId: string
-    answer: ActivityAnswer
-    expectedRevision?: number | null
-  },
-) {
-  return savePersistedRehearsalActivityResponse(
-    fastify.db,
-    rehearsalId,
-    studentId,
-    input,
-  )
-}
-
 /**
- * Finalize is the sole completion action. From Conversing it needs the
- * Student's explicit confirmation that Stakeholder interaction ends now.
+ * Finalize is the sole completion action and the only way answers reach the
+ * server: it stores the submitted answers and completes the Rehearsal in one
+ * transaction. From Conversing it needs the Student's explicit confirmation
+ * that Stakeholder interaction ends now.
  */
 export async function finalizeRehearsal(
   fastify: FastifyInstance,
   rehearsalId: string,
   studentId: string,
-  command: { confirmConversationEnd: boolean },
+  command: RehearsalFinalizationCommand,
 ) {
   const finalizationResult =
     await rehearsalRepository.finalizePersistedRehearsal(

@@ -1,34 +1,27 @@
 import { SUBMISSION_JUDGMENT } from "@rehearsal/shared";
 import {
 	REHEARSAL_ACTIVITY_DRAFT_STATUS,
-	REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER,
 	type RehearsalActivityDraftStatus,
-	type RehearsalActivityFinalizationBlocker,
 } from "@/lib/rehearsal-activity-workspace";
 
-/** How each draft status reads beside its answer and in the navigator. */
+/** Shared by the answer footer and the activity navigator. */
 export const REHEARSAL_ACTIVITY_DRAFT_STATUS_PRESENTATION = {
 	[REHEARSAL_ACTIVITY_DRAFT_STATUS.UNANSWERED]: {
 		label: "Sem resposta",
 		tone: "idle",
 	},
-	[REHEARSAL_ACTIVITY_DRAFT_STATUS.UNSAVED]: {
-		label: "Não salva",
+	[REHEARSAL_ACTIVITY_DRAFT_STATUS.STORED_ON_DEVICE]: {
+		label: "Só nesta aba",
+		tone: "answered",
+	},
+	[REHEARSAL_ACTIVITY_DRAFT_STATUS.PAGE_ONLY]: {
+		label: "Resposta só nesta página",
 		tone: "attention",
 	},
-	[REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVE_SCHEDULED]: {
-		label: "Salvando…",
-		tone: "busy",
+	[REHEARSAL_ACTIVITY_DRAFT_STATUS.ALREADY_SENT]: {
+		label: "Resposta já enviada",
+		tone: "done",
 	},
-	[REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVING]: {
-		label: "Salvando…",
-		tone: "busy",
-	},
-	[REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVE_FAILED]: {
-		label: "Não salva",
-		tone: "attention",
-	},
-	[REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVED]: { label: "Salva", tone: "done" },
 } satisfies Record<
 	RehearsalActivityDraftStatus,
 	{ label: string; tone: RehearsalActivityStatusTone }
@@ -36,7 +29,7 @@ export const REHEARSAL_ACTIVITY_DRAFT_STATUS_PRESENTATION = {
 
 export type RehearsalActivityStatusTone =
 	| "idle"
-	| "busy"
+	| "answered"
 	| "done"
 	| "attention"
 	| "missing"
@@ -47,7 +40,7 @@ export type RehearsalActivityStatusTone =
 /** The dot each tone draws in the navigator and beside the answer. */
 export const REHEARSAL_ACTIVITY_STATUS_TONE_DOT = {
 	idle: "border border-muted-foreground/50 bg-transparent",
-	busy: "bg-primary/60 animate-pulse motion-reduce:animate-none",
+	answered: "bg-primary",
 	done: "bg-emerald-500",
 	attention: "bg-amber-500",
 	missing: "bg-destructive",
@@ -68,15 +61,6 @@ export const REHEARSAL_ACTIVITY_JUDGMENT_TONE = {
 	(typeof SUBMISSION_JUDGMENT)[keyof typeof SUBMISSION_JUDGMENT],
 	{ tone: RehearsalActivityStatusTone; label: string }
 >;
-
-export const REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER_MESSAGE = {
-	[REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER.RESPONSES_NOT_LOADED]:
-		"Suas respostas salvas ainda não foram carregadas.",
-	[REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER.SAVE_PENDING]:
-		"Aguarde o salvamento das respostas.",
-	[REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER.UNSAVED_CHANGES]:
-		"Algumas respostas não foram salvas. Tente salvar de novo ou descarte a alteração.",
-} satisfies Record<RehearsalActivityFinalizationBlocker, string>;
 
 /** The DOM id a navigator entry or a summary link jumps to. */
 export function buildRehearsalActivityCardElementId(activityId: string) {

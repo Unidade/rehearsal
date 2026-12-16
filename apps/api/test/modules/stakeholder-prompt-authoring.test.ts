@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { onTestFinished, test } from 'vitest'
+import { onTestFinished, test, vi } from 'vitest'
 import { buildRehearsalTestServer } from '../helpers/rehearsal-test-server'
 import {
   buildStakeholderPersona,
@@ -10,7 +10,10 @@ import {
   buildStakeholderPromptAuthoringModelInput,
   compileStakeholderPromptAuthoringResult,
   generateStakeholderPromptAuthoringDraft,
+  StakeholderPromptAuthoringProviderUnavailableError,
 } from '../../src/modules/stakeholder-prompts/stakeholder-prompt-authoring.service'
+import { getRehearsalAssetCatalog } from '../../src/modules/rehearsal-assets/rehearsal-asset.service'
+import { findStoredSpeechProfile } from '../../src/modules/rehearsal-assets/rehearsal-catalog.repository'
 import { VOICE_PROFILE } from '../../src/modules/live-agent/voice-profiles'
 
 const request = {
@@ -177,3 +180,69 @@ for (const locale of ['pt-BR', 'en-US'] as const) {
     )
   })
 }
+test.each([401, 403])(
+  'draft generation treats provider denial (%i) as unavailable configuration',
+  async (status) => {
+    const { app, closeRehearsalTestServer } = await buildRehearsalTestServer()
+    onTestFinished(closeRehearsalTestServer)
+    vi.stubGlobal('fetch', async () =>
+      Response.json({ error: { message: 'denied' } }, { status }),
+    )
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    const fastify = Object.create(app, {
+      config: {
+        value: {
+          ...app.config,
+          AI_DEBUG: false,
+          DEEPSEEK_API_KEY: 'test-provider-denied',
+        },
+      },
+    })
+    const result = await generateStakeholderPromptAuthoringDraft(fastify, {
+      ...request,
+      speechProfileId: VOICE_PROFILE.PORTUGUESE_MALE,
+    })
+    assert.ok(result.isErr())
+    assert.ok(
+      result.error instanceof
+        StakeholderPromptAuthoringProviderUnavailableError,
+    )
+    assert.equal(result.error.reason, 'provider-access-denied')
+  },
+)
+
+test('both authoring languages offer a distinct female voice for preview, persona and live speech', async () => {
+  const { app, closeRehearsalTestServer } = await buildRehearsalTestServer()
+  onTestFinished(closeRehearsalTestServer)
+  const { speechProfiles } = await getRehearsalAssetCatalog(app)
+  const voiceIds = new Set<string>()
+  for (const [profileId, locale, gender] of [
+    [VOICE_PROFILE.PORTUGUESE_FEMALE, 'pt-BR', 'female'],
+    [VOICE_PROFILE.ENGLISH_FEMALE, 'en-US', 'female'],
+    [VOICE_PROFILE.PORTUGUESE_MALE, 'pt-BR', 'male'],
+    [VOICE_PROFILE.ENGLISH_MALE, 'en-US', 'male'],
+  ] as const) {
+    const option = speechProfiles.find((profile) => profile.id === profileId)
+    assert.ok(option)
+    assert.equal(option.gender, gender)
+    assert.equal(option.locale, locale)
+    const stored = await findStoredSpeechProfile(app.db, profileId)
+    assert.ok(stored.isOk())
+    const profile = stored.value
+    assert.equal(profile.voiceName, option.voiceName)
+    assert.equal(profile.pipeline.locale, locale)
+    assert.ok(profile.previewSampleText.trim())
+    assert.ok(!voiceIds.has(profile.pipeline.tts.voiceId))
+    voiceIds.add(profile.pipeline.tts.voiceId)
+    const input = JSON.parse(
+      buildStakeholderPromptAuthoringModelInput(
+        { ...request, speechProfileId: profileId },
+        profile,
+      ),
+    )
+    assert.equal(input.stakeholderVoiceGender, gender)
+    assert.equal(input.requiredOutputLanguage, locale)
+  }
+})

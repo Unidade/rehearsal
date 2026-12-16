@@ -16,6 +16,7 @@ import {
 } from '@rehearsal/shared'
 import { user } from '../../src/db/auth.schema'
 import {
+  activityResponses,
   rehearsalLifecycleJournalEvents,
   rehearsals,
 } from '../../src/db/domain.schema'
@@ -24,7 +25,7 @@ import { replyToStudent } from '../../src/modules/conversations/stakeholder-repl
 import {
   finalizeRehearsal,
   getRehearsalClock,
-  saveRehearsalActivityResponse,
+  listActivityResponses,
   startRehearsalConversation,
 } from '../../src/modules/rehearsals/rehearsal.service'
 import {
@@ -161,7 +162,7 @@ const overdueStudentCommandCases = [
     },
   },
   {
-    command: 'Activity Response save',
+    command: 'Finalize carrying answers',
     storedState: REHEARSAL_LIFECYCLE_STATE.CONVERSING,
     run: async (
       app: LifecycleTestApp,
@@ -172,11 +173,26 @@ const overdueStudentCommandCases = [
       }: Awaited<ReturnType<typeof seedOverdueRehearsal>>,
     ) => {
       expectDomainResultError(
-        await saveRehearsalActivityResponse(app, rehearsalId, studentId, {
-          activityId,
-          answer: { type: ANSWER_TYPE.FREE_TEXT, value: 'Late answer' },
+        await finalizeRehearsal(app, rehearsalId, studentId, {
+          confirmConversationEnd: true,
+          answers: [
+            {
+              activityId,
+              answer: { type: ANSWER_TYPE.FREE_TEXT, value: 'Late answer' },
+            },
+          ],
         }),
-        RehearsalInteractionUnavailableError,
+        RehearsalCannotBeFinalizedFromCurrentStateError,
+      )
+      assert.equal(
+        (
+          await app.db
+            .select()
+            .from(activityResponses)
+            .where(eq(activityResponses.rehearsalId, rehearsalId))
+            .all()
+        ).length,
+        0,
       )
     },
   },
@@ -193,6 +209,7 @@ const overdueStudentCommandCases = [
       expectDomainResultError(
         await finalizeRehearsal(app, rehearsalId, studentId, {
           confirmConversationEnd: true,
+          answers: [],
         }),
         RehearsalCannotBeFinalizedFromCurrentStateError,
       )
@@ -441,8 +458,8 @@ test('the conversation deadline transitions a Conversing Rehearsal to Completing
   assert.equal(resumed.readOnlyReason, null)
   assert.notEqual(resumed.rehearsal.conversationEndedAt, null)
 
-  // Stakeholder interaction is closed, but Activity Responses stay editable
-  // drafts until the Student finalizes.
+  // Stakeholder interaction is closed, but the Student can still answer
+  // and deliver the answers with Finalize.
   expectDomainResultError(
     await replyToStudent(
       app,
@@ -453,28 +470,35 @@ test('the conversation deadline transitions a Conversing Rehearsal to Completing
     ),
     RehearsalCapabilityUnavailableInCurrentStateError,
   )
-  const savedInCompleting = expectDomainResultValue(
-    await saveRehearsalActivityResponse(app, entered.rehearsal.id, studentId, {
-      activityId,
-      answer: {
-        type: ANSWER_TYPE.FREE_TEXT,
-        value: 'Answered after the conversation',
-      },
-    }),
-  )
-  assert.equal(savedInCompleting.rehearsalId, entered.rehearsal.id)
-  assert.equal(
-    expectDomainResultValue(
-      await enterRoom(app, studentId, entered.rehearsal.id),
-    ).rehearsal.lifecycleState,
-    REHEARSAL_LIFECYCLE_STATE.COMPLETING,
-  )
 
   // Completing still accepts Finalize, which is the only completion action.
   const finalized = expectDomainResultValue(
     await finalizeRehearsal(app, entered.rehearsal.id, studentId, {
       confirmConversationEnd: false,
+      answers: [
+        {
+          activityId,
+          answer: {
+            type: ANSWER_TYPE.FREE_TEXT,
+            value: 'Answered after the conversation',
+          },
+        },
+      ],
     }),
   )
   assert.equal(finalized.lifecycleState, REHEARSAL_LIFECYCLE_STATE.COMPLETED)
+  assert.deepEqual(
+    expectDomainResultValue(
+      await listActivityResponses(app, entered.rehearsal.id, studentId),
+    ).map((response) => [response.activityId, response.answer]),
+    [
+      [
+        activityId,
+        {
+          type: ANSWER_TYPE.FREE_TEXT,
+          value: 'Answered after the conversation',
+        },
+      ],
+    ],
+  )
 })

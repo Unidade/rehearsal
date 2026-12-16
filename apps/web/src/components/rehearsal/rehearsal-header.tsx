@@ -26,7 +26,7 @@ export const RehearsalHeader = memo(function RehearsalHeader({
 			<div className="flex min-w-0 flex-1 items-center gap-3">
 				<Link
 					to="/student"
-					aria-label="Voltar para minhas rehearsals"
+					aria-label="Voltar para minhas salas"
 					className={cn(
 						buttonVariants({ variant: "ghost", size: "icon" }),
 						"size-8 shrink-0",

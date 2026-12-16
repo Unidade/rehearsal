@@ -8,17 +8,21 @@ import {
 	KeyRound,
 	MessagesSquare,
 } from "lucide-react";
-import {
-	isRehearsalOpen,
-	RehearsalStatusBadge,
-	rehearsalStatusHint,
-} from "@/components/student/rehearsal-status";
+import { StudentRehearsalStatusBadge } from "@/components/student/rehearsal-status";
 import { REHEARSAL_INSTRUCTOR_REVIEW_ANCHOR_ID } from "@/components/rehearsal/rehearsal-feedback";
 import { buttonVariants } from "@/components/ui/button";
 import { formatDueDateForViewer } from "@/lib/room-due-date";
 import { REHEARSAL_WORKSPACE_VIEW } from "@/lib/rehearsal-workspace-view";
+import {
+	presentStudentRehearsalStatus,
+	STUDENT_DASHBOARD_SECTION,
+} from "@/lib/student-rehearsal-status-presentation";
 import { cn } from "@/lib/utils";
-import { studentPageDictionary, usePageTranslations } from "@/localization";
+import {
+	studentPageDictionary,
+	usePageTranslations,
+	useUiLocale,
+} from "@/localization";
 import type { StudentRehearsalSummary } from "@rehearsal/shared/contracts/student";
 import { listStudentRehearsals } from "@/api/students";
 import { requireRouteRehearsalApiData } from "@/lib/route-api-data";
@@ -47,8 +51,16 @@ function StudentWorkspace() {
 	const reduceMotion = useReducedMotion();
 	const t = usePageTranslations(studentPageDictionary);
 
-	const open = rehearsals.filter((item) => isRehearsalOpen(item.status));
-	const closed = rehearsals.filter((item) => !isRehearsalOpen(item.status));
+	const open = rehearsals.filter(
+		(item) =>
+			presentStudentRehearsalStatus(item.status).dashboardSection ===
+			STUDENT_DASHBOARD_SECTION.CONTINUE,
+	);
+	const closed = rehearsals.filter(
+		(item) =>
+			presentStudentRehearsalStatus(item.status).dashboardSection ===
+			STUDENT_DASHBOARD_SECTION.HISTORY,
+	);
 
 	return (
 		<motion.div
@@ -157,39 +169,48 @@ function RehearsalSection({
 }
 
 function RehearsalCard({ rehearsal }: { rehearsal: StudentRehearsalSummary }) {
-	const open = isRehearsalOpen(rehearsal.status);
-	const started = Boolean(rehearsal.startedAt);
+	const t = usePageTranslations(studentPageDictionary);
+	const locale = useUiLocale();
+	const presentation = presentStudentRehearsalStatus(rehearsal.status);
+	const open =
+		presentation.dashboardSection === STUDENT_DASHBOARD_SECTION.CONTINUE;
 
 	return (
 		<li className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
 			<div className="flex flex-wrap items-start justify-between gap-3">
-				<h3 className="min-w-0 flex-1 truncate text-lg font-medium">
+				<h3 className="min-w-0 flex-auto break-words text-lg font-medium [overflow-wrap:anywhere]">
 					{rehearsal.roomName}
 				</h3>
-				<RehearsalStatusBadge status={rehearsal.status} />
+				<StudentRehearsalStatusBadge status={rehearsal.status} />
 			</div>
 
 			<p className="text-sm leading-6 text-muted-foreground">
-				{rehearsal.status === "in_progress" && !started
-					? "Sala liberada. Inicie a conversa e responda às atividades."
-					: rehearsalStatusHint(rehearsal.status)}
+				{t[presentation.hintToken]}
 			</p>
 
 			<dl className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
 				<Metric
 					icon={MessagesSquare}
-					label="Suas mensagens"
+					label={t.studentDashboardStudentMessageCountLabel}
 					value={String(rehearsal.messageCount)}
 				/>
 				<Metric
 					icon={ClipboardList}
-					label="Atividades"
-					value={`${rehearsal.activityResponseCount}/${rehearsal.activityCount}`}
+					label={
+						open
+							? t.studentDashboardActivityCountLabel
+							: t.studentDashboardActivityResponseCountLabel
+					}
+					value={
+						open
+							? String(rehearsal.activityCount)
+							: `${rehearsal.activityResponseCount}/${rehearsal.activityCount}`
+					}
 				/>
 				{rehearsal.dueAt ? (
 					<Metric
 						icon={CalendarClock}
-						label="Prazo"
+						label={t.studentDashboardRoomDueDateLabel}
 						value={formatDueDateForViewer(rehearsal.dueAt)}
 					/>
 				) : null}
@@ -198,8 +219,12 @@ function RehearsalCard({ rehearsal }: { rehearsal: StudentRehearsalSummary }) {
 			<div className="flex flex-wrap items-center justify-between gap-3 pt-1">
 				<span className="text-xs text-muted-foreground">
 					{rehearsal.startedAt
-						? `Iniciada em ${formatDateTime(rehearsal.startedAt)}`
-						: "Ainda não iniciada"}
+						? `${t.studentDashboardRehearsalStartedAtPrefix} ${formatStudentDashboardDateTime(
+								rehearsal.startedAt,
+								locale,
+								t.studentDashboardDateUnavailableLabel,
+							)}`
+						: t.studentDashboardRehearsalNotStartedLabel}
 					{rehearsal.reviewedAt || rehearsal.activityResponsesReviewedAt ? (
 						<>
 							{" · "}
@@ -216,7 +241,7 @@ function RehearsalCard({ rehearsal }: { rehearsal: StudentRehearsalSummary }) {
 								}
 								className="font-medium text-foreground underline underline-offset-2"
 							>
-								feedback disponível
+								{t.studentDashboardFeedbackAvailableActionLabel}
 							</Link>
 						</>
 					) : null}
@@ -224,12 +249,13 @@ function RehearsalCard({ rehearsal }: { rehearsal: StudentRehearsalSummary }) {
 				<Link
 					to="/student/rehearsal/$rehearsalId"
 					params={{ rehearsalId: rehearsal.rehearsalId }}
+					search={{ view: presentation.workspaceView }}
 					className={cn(
 						buttonVariants({ variant: open ? "default" : "outline" }),
 						"h-10 px-4",
 					)}
 				>
-					{open ? (started ? "Continuar" : "Iniciar") : "Revisar"}
+					{t[presentation.actionLabelToken]}
 					<ArrowRight className="size-4" />
 				</Link>
 			</div>
@@ -249,11 +275,8 @@ function Metric({
 	return (
 		<div className="flex items-center gap-2">
 			<Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-			<dt className="sr-only">{label}</dt>
-			<dd className="tabular-nums">
-				<span className="sr-only">{label}: </span>
-				{value}
-			</dd>
+			<dt className="text-xs">{label}</dt>
+			<dd className="tabular-nums">{value}</dd>
 		</div>
 	);
 }
@@ -284,28 +307,32 @@ function SummaryTile({
 }
 
 function EmptyState() {
+	const t = usePageTranslations(studentPageDictionary);
 	return (
 		<section className="rounded-2xl border border-dashed border-border p-8 text-center">
-			<p className="font-medium">Você ainda não entrou em nenhuma sala</p>
+			<p className="font-medium">{t.studentDashboardEmptyStateTitle}</p>
 			<p className="mx-auto mt-1 max-w-md text-sm leading-6 text-muted-foreground">
-				Peça o código de convite ao seu instrutor. Depois de entrar uma vez, a
-				sala aparece aqui e você retoma sem precisar do código.
+				{t.studentDashboardEmptyStateDescription}
 			</p>
 			<Link
 				to="/student/join"
 				className={cn(buttonVariants(), "mt-5 h-11 rounded-full px-5")}
 			>
-				<KeyRound className="size-4" /> Entrar com código
+				<KeyRound className="size-4" /> {t.studentDashboardJoinRoomActionLabel}
 			</Link>
 		</section>
 	);
 }
 
-function formatDateTime(value: string) {
+function formatStudentDashboardDateTime(
+	value: string,
+	locale: string,
+	unavailableLabel: string,
+) {
 	const date = new Date(value);
 	return Number.isNaN(date.getTime())
-		? "data indisponível"
-		: new Intl.DateTimeFormat("pt-BR", {
+		? unavailableLabel
+		: new Intl.DateTimeFormat(locale, {
 				day: "2-digit",
 				month: "short",
 				hour: "2-digit",

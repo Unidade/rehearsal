@@ -1,13 +1,8 @@
 import { SUBMISSION_JUDGMENT } from "@rehearsal/shared";
 import type { RehearsalReview } from "@rehearsal/shared/contracts/review";
-import { Loader2 } from "lucide-react";
 import { memo } from "react";
 import type { RehearsalWorkspace } from "@/api/rehearsals";
-import { Button } from "@/components/ui/button";
-import {
-	REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS,
-	type RehearsalActivityWorkspace,
-} from "@/lib/rehearsal-activity-workspace";
+import type { RehearsalActivityWorkspace } from "@/lib/rehearsal-activity-workspace";
 import { RehearsalInstructorReviewCard } from "../rehearsal-feedback";
 import { RehearsalActivityCard } from "./activity-card";
 import { RehearsalActivityFinalizeBar } from "./activity-finalize-bar";
@@ -39,15 +34,6 @@ export const RehearsalActivitiesPane = memo(function RehearsalActivitiesPane({
 	review: RehearsalReview | null;
 	finalizationRequiresConversationEndConfirmation: boolean;
 }) {
-	const loadStatus = useRehearsalActivityWorkspaceSelection(
-		activityWorkspace,
-		(snapshot) => snapshot.responsesLoadStatus,
-	);
-	const loadError = useRehearsalActivityWorkspaceSelection(
-		activityWorkspace,
-		(snapshot) => snapshot.responsesLoadError,
-	);
-
 	return (
 		<section
 			id={REHEARSAL_ACTIVITIES_PANE_ID}
@@ -72,43 +58,19 @@ export const RehearsalActivitiesPane = memo(function RehearsalActivitiesPane({
 							</h2>
 							<p className="mt-0.5 text-xs text-muted-foreground">
 								{readOnly
-									? "Suas respostas finais e o feedback desta Rehearsal."
-									: "Responda com base na conversa. A transcrição continua ao lado."}
+									? "Consulte suas respostas e os comentários disponíveis."
+									: "Use a entrevista para responder às perguntas."}
 							</p>
 						</header>
 
 						{review ? <RehearsalInstructorReviewCard review={review} /> : null}
-						{readOnly ? (
+						{readOnly && activities.length > 0 ? (
 							<RehearsalActivitiesFeedbackSummary
 								activities={activities}
 								activityWorkspace={activityWorkspace}
 							/>
 						) : null}
 
-						{loadStatus === REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.LOADING ? (
-							<p className="flex items-center gap-2 text-xs text-muted-foreground">
-								<Loader2 className="size-3.5 animate-spin" />
-								Carregando respostas salvas…
-							</p>
-						) : null}
-						{loadStatus === REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.FAILED ? (
-							<div
-								role="alert"
-								className="space-y-2 rounded-lg border border-destructive p-3 text-xs"
-							>
-								<p className="text-destructive">
-									Não foi possível carregar suas respostas salvas. {loadError}
-								</p>
-								<Button
-									type="button"
-									size="sm"
-									variant="outline"
-									onClick={activityWorkspace.retryActivityResponsesLoad}
-								>
-									Tentar novamente
-								</Button>
-							</div>
-						) : null}
 						{activities.length === 0 ? (
 							<p className="text-sm text-muted-foreground">
 								Nenhuma atividade configurada para esta sala.
@@ -127,7 +89,7 @@ export const RehearsalActivitiesPane = memo(function RehearsalActivitiesPane({
 					</div>
 				</div>
 			</div>
-			{readOnly || activities.length === 0 ? null : (
+			{readOnly ? null : (
 				<RehearsalActivityFinalizeBar
 					activityCount={activities.length}
 					activityWorkspace={activityWorkspace}
@@ -175,8 +137,8 @@ function RehearsalActivitiesFeedbackSummary({
 			value: count(SUBMISSION_JUDGMENT.INCORRECT),
 		},
 		{
-			singular: "sem feedback ainda",
-			plural: "sem feedback ainda",
+			singular: "sem avaliação",
+			plural: "sem avaliação",
 			value: pending,
 		},
 	].filter((item) => item.value > 0);
@@ -184,7 +146,7 @@ function RehearsalActivitiesFeedbackSummary({
 	return (
 		<ul
 			className="flex flex-wrap gap-2 text-xs"
-			aria-label="Resumo do feedback"
+			aria-label="Resumo das avaliações"
 		>
 			{items.map((item) => (
 				<li

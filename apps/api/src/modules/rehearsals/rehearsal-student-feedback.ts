@@ -11,13 +11,9 @@ export type RehearsalStudentFeedbackVisibility = {
 }
 
 /**
- * A Rehearsal is interview practice; answering Activities is the closing step.
- * Feedback therefore reaches the Student only once the Rehearsal is read-only
- * (finalized, expired, or archived). Before that, automatic feedback would let
- * a Student switch options until one reads "correct", and Instructor feedback
- * would pull attention away from the interview while a re-save could still
- * replace the reviewed answer. Automatic feedback additionally requires the
- * Room to show it. Evidence review always sees the stored feedback.
+ * Students see feedback once the Rehearsal becomes read-only. Automatic
+ * grading also requires the Room to show it. Instructors can review Evidence
+ * independently of Student visibility.
  */
 export function resolveRehearsalStudentFeedbackVisibility(input: {
   roomAutomaticFeedbackVisible: boolean | null | undefined

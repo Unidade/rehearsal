@@ -74,6 +74,18 @@ export class RehearsalRoomScheduleMissingError extends Error {
   }
 }
 
+/** Project elapsed deadlines for dashboard reads between reconciliation passes. */
+export function projectRehearsalLifecycleState(
+  rehearsal: RehearsalRow,
+  room: RoomRow,
+  now: Date,
+) {
+  return synchronizeRehearsalLifecycle(
+    toRehearsalLifecycleSnapshot(rehearsal, room),
+    now,
+  ).state
+}
+
 function toRehearsalLifecycleSnapshot(
   rehearsal: RehearsalRow,
   room: RoomRow,

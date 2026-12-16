@@ -68,4 +68,23 @@ so the browser needs no CORS and the session cookie authenticates every call.
 serves it in host development). A set `WEB_CLIENT_ROOT` without `index.html`
 fails the boot.
 
+## Runtime observability
+
+- Every response carries `x-request-id`. The API accepts UUIDv4 request IDs and generates a UUID for other inputs. Fastify logs carry
+  the same value as `reqId`, and the Live Agent attachment logs use the request
+  logger.
+- Each process keeps cumulative, fixed-bucket duration distributions and
+  counters in memory (`src/shared/observability/`): HTTP requests by route
+  template and status class; LiveKit calls by operation and outcome; Live Agent
+  attachments by outcome; SQLite writer-queue wait, per-attempt write duration,
+  and busy retries. Dimensions come from closed sets, and each kind holds at
+  most 256 series. Excess observations are counted in `droppedObservations`.
+- Snapshots are logged as `operational metrics snapshot` every five minutes and
+  at shutdown, at the logger's `info` level. There is no metrics endpoint or
+  exporter. Counts are per process, and nothing persists across restarts.
+- Metric labels are enumerated outcomes only. Snapshots include cumulative process CPU, resident memory, heap use and interval p99 event-loop delay. The Agent's failure reports use
+  bounded codes plus the attempt's correlation id.
+
 Remaining API work is in [the architecture plan](../../docs/architecture-plan.md).
+
+Bucket counts are per interval between adjacent bounds, inclusive at the upper end. `percentileUpperMs` reports conservative nearest-rank bucket ceilings for p50, p95 and p99 after at least 2, 20 and 100 observations respectively. These are coarse process-local estimates. For throughput and failure rates, difference counts by route and status class within one process lifetime. `sqlite_probe` measures the health query only. Write durations include transaction work and exclude the separately measured writer queue. No SQL text or parameter values enter the registry.

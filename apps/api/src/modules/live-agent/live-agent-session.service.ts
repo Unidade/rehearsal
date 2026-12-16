@@ -11,7 +11,13 @@ import type {
 import { and, eq, isNull, ne } from 'drizzle-orm'
 import { Result } from 'better-result'
 import { randomUUID } from 'node:crypto'
-import type { FastifyInstance } from 'fastify'
+import type { FastifyBaseLogger, FastifyInstance } from 'fastify'
+import {
+  LIVE_AGENT_ATTACHMENT_OUTCOME,
+  OPERATIONAL_DURATION_METRIC,
+  operationalMetrics,
+  type LiveAgentAttachmentOutcome,
+} from '../../shared/observability/operational-metrics.js'
 import {
   liveAgentSessions,
   rehearsals,
@@ -325,11 +331,52 @@ async function replaceRehearsalLiveSessionAttempt(
   )
 }
 
+function liveAgentAttachmentOutcomeOf(
+  result: Result<RehearsalLiveAttachment, RehearsalLiveAttachmentError>,
+): LiveAgentAttachmentOutcome {
+  if (result.isErr())
+    return result.error instanceof LiveAgentSessionUnavailableError
+      ? LIVE_AGENT_ATTACHMENT_OUTCOME.UNAVAILABLE
+      : LIVE_AGENT_ATTACHMENT_OUTCOME.REFUSED
+  return LIVE_AGENT_ATTACHMENT_OUTCOME.ATTACHED
+}
+
+/**
+ * Attaches a browser to the Rehearsal's Live Session. Every call is timed by
+ * outcome, including the bounded wait for another request's provisioning.
+ */
 export async function acquireRehearsalLiveAttachment(
   fastify: FastifyInstance,
   rehearsalId: string,
   studentId: string,
   command: LiveAgentAttachmentCommand = {},
+  log: FastifyBaseLogger = fastify.log,
+): Promise<Result<RehearsalLiveAttachment, RehearsalLiveAttachmentError>> {
+  const startedAt = performance.now()
+  const result = await acquireRehearsalLiveAttachmentUntilSettled(
+    fastify,
+    rehearsalId,
+    studentId,
+    command,
+    log,
+  )
+  if (result.isOk()) {
+    log.info({ rehearsalId, liveSessionId: result.value.liveSessionId, durationMs: performance.now() - startedAt }, 'live attachment issued')
+  }
+  operationalMetrics.recordDuration(
+    OPERATIONAL_DURATION_METRIC.LIVE_AGENT_ATTACHMENT,
+    { outcome: liveAgentAttachmentOutcomeOf(result) },
+    performance.now() - startedAt,
+  )
+  return result
+}
+
+async function acquireRehearsalLiveAttachmentUntilSettled(
+  fastify: FastifyInstance,
+  rehearsalId: string,
+  studentId: string,
+  command: LiveAgentAttachmentCommand,
+  log: FastifyBaseLogger,
 ): Promise<Result<RehearsalLiveAttachment, RehearsalLiveAttachmentError>> {
   const deadline = performance.now() + LIVE_AGENT_SESSION_ACQUISITION_WAIT_MS
   let replaceLiveSessionId = command.replaceLiveSessionId
@@ -361,8 +408,8 @@ export async function acquireRehearsalLiveAttachment(
     const step = advanced.andThen((stepResult) => stepResult)
     if (step.isErr()) {
       if (step.error instanceof LiveAgentSessionUnavailableError) {
-        fastify.log.error(
-          { error: step.error.cause, rehearsalId },
+        log.error(
+          { rehearsalId },
           'could not open the live agent room',
         )
       }
@@ -455,7 +502,7 @@ export async function endAbandonedRehearsalLiveSessions(
   outcomes.forEach((outcome, index) => {
     if (outcome.status === 'rejected') {
       fastify.log.error(
-        { err: outcome.reason, liveSessionId: abandoned[index]?.id },
+        { liveSessionId: abandoned[index]?.id },
         'could not end an abandoned live session',
       )
     }

@@ -1,5 +1,15 @@
 import { ParticipantInfo_Kind, TrackSource } from '@livekit/protocol'
 import { AccessToken, AgentDispatchClient, RoomServiceClient, ServerError } from 'livekit-server-sdk'
+import {
+  LIVE_AGENT_DISPATCH_RESULT,
+  LIVEKIT_CALL_OPERATION,
+  LIVEKIT_CALL_OUTCOME,
+  OPERATIONAL_COUNTER_METRIC,
+  OPERATIONAL_DURATION_METRIC,
+  operationalMetrics,
+  type LiveKitCallOperation,
+  type LiveKitCallOutcome,
+} from '../../shared/observability/operational-metrics.js'
 
 /** The Agent worker registers under this name; dispatch is explicit, never automatic. */
 export const LIVE_AGENT_NAME = 'tcc-agent'
@@ -46,7 +56,7 @@ export interface LiveAgentRoomGatewayConfiguration {
 
 interface LiveAgentRoomGatewayLogger {
   info(bindings: { liveKitRoomName: string }, message: string): void
-  error(bindings: { error: Error; liveKitRoomName: string }, message: string): void
+  error(bindings: { liveKitRoomName: string }, message: string): void
 }
 
 const REQUIRED_LIVE_AGENT_CONFIGURATION = [
@@ -81,6 +91,34 @@ function toLiveKitHttpHost(url: string) {
   return url.replace(/^ws/, 'http')
 }
 
+function recordLiveKitCall(
+  operation: LiveKitCallOperation,
+  outcome: LiveKitCallOutcome,
+  startedAt: number,
+) {
+  operationalMetrics.recordDuration(
+    OPERATIONAL_DURATION_METRIC.LIVEKIT_CALL,
+    { operation, outcome },
+    performance.now() - startedAt,
+  )
+}
+
+/** Times one provider call; the failure is rethrown unchanged for the caller's classification. */
+async function timeLiveKitCall<T>(
+  operation: LiveKitCallOperation,
+  call: () => Promise<T>,
+): Promise<T> {
+  const startedAt = performance.now()
+  try {
+    const result = await call()
+    recordLiveKitCall(operation, LIVEKIT_CALL_OUTCOME.OK, startedAt)
+    return result
+  } catch (error) {
+    recordLiveKitCall(operation, LIVEKIT_CALL_OUTCOME.ERROR, startedAt)
+    throw error
+  }
+}
+
 class LiveKitLiveAgentRoomGateway implements LiveAgentRoomGateway {
   readonly #configuration
   readonly #logger
@@ -109,39 +147,51 @@ class LiveKitLiveAgentRoomGateway implements LiveAgentRoomGateway {
   }
 
   async inspectRoom(liveKitRoomName: string): Promise<LiveAgentRoomPresence> {
-    if ((await this.#roomServiceClient.listRooms([liveKitRoomName])).length === 0) {
-      return { roomExists: false, agentPresent: false }
-    }
-    const participants = await this.#roomServiceClient.listParticipants(liveKitRoomName)
-    return {
-      roomExists: true,
-      agentPresent: participants.some((participant) => participant.kind === ParticipantInfo_Kind.AGENT),
-    }
+    return timeLiveKitCall(LIVEKIT_CALL_OPERATION.INSPECT_ROOM, async () => {
+      if ((await this.#roomServiceClient.listRooms([liveKitRoomName])).length === 0) {
+        return { roomExists: false, agentPresent: false }
+      }
+      const participants = await this.#roomServiceClient.listParticipants(liveKitRoomName)
+      return {
+        roomExists: true,
+        agentPresent: participants.some((participant) => participant.kind === ParticipantInfo_Kind.AGENT),
+      }
+    })
   }
 
   async ensureRoomAndAgent(command: LiveAgentRoomOpenCommand) {
-    const existingRooms = await this.#roomServiceClient.listRooms([command.liveKitRoomName])
-    if (existingRooms.length === 0) {
-      await this.#roomServiceClient.createRoom({
-        name: command.liveKitRoomName,
-        emptyTimeout: LIVE_AGENT_ROOM_EMPTY_TIMEOUT_SECONDS,
-        departureTimeout: LIVE_AGENT_ROOM_DEPARTURE_TIMEOUT_SECONDS,
-        maxParticipants: 2,
-        metadata: JSON.stringify({ liveSessionId: command.liveSessionId }),
+    return timeLiveKitCall(LIVEKIT_CALL_OPERATION.ENSURE_ROOM_AND_AGENT, async () => {
+      const existingRooms = await this.#roomServiceClient.listRooms([command.liveKitRoomName])
+      if (existingRooms.length === 0) {
+        await this.#roomServiceClient.createRoom({
+          name: command.liveKitRoomName,
+          emptyTimeout: LIVE_AGENT_ROOM_EMPTY_TIMEOUT_SECONDS,
+          departureTimeout: LIVE_AGENT_ROOM_DEPARTURE_TIMEOUT_SECONDS,
+          maxParticipants: 2,
+          metadata: JSON.stringify({ liveSessionId: command.liveSessionId }),
+        })
+      }
+      const existingDispatch = (await this.#agentDispatchClient.listDispatch(command.liveKitRoomName))
+        .find((dispatch) => dispatch.agentName === LIVE_AGENT_NAME)
+      if (existingDispatch) {
+        operationalMetrics.incrementCounter(OPERATIONAL_COUNTER_METRIC.LIVE_AGENT_DISPATCH, {
+          result: LIVE_AGENT_DISPATCH_RESULT.REUSED,
+        })
+        return existingDispatch.id
+      }
+      const dispatch = await this.#agentDispatchClient.createDispatch(command.liveKitRoomName, LIVE_AGENT_NAME, {
+        metadata: JSON.stringify({
+          liveSessionId: command.liveSessionId,
+          rehearsalId: command.rehearsalId,
+          participantIdentity: command.participantIdentity,
+          liveAgentSessionToken: command.liveAgentSessionToken,
+        }),
       })
-    }
-    const existingDispatch = (await this.#agentDispatchClient.listDispatch(command.liveKitRoomName))
-      .find((dispatch) => dispatch.agentName === LIVE_AGENT_NAME)
-    if (existingDispatch) return existingDispatch.id
-    const dispatch = await this.#agentDispatchClient.createDispatch(command.liveKitRoomName, LIVE_AGENT_NAME, {
-      metadata: JSON.stringify({
-        liveSessionId: command.liveSessionId,
-        rehearsalId: command.rehearsalId,
-        participantIdentity: command.participantIdentity,
-        liveAgentSessionToken: command.liveAgentSessionToken,
-      }),
+      operationalMetrics.incrementCounter(OPERATIONAL_COUNTER_METRIC.LIVE_AGENT_DISPATCH, {
+        result: LIVE_AGENT_DISPATCH_RESULT.CREATED,
+      })
+      return dispatch.id
     })
-    return dispatch.id
   }
 
   async mintStudentToken(command: LiveAgentStudentTokenCommand) {
@@ -162,15 +212,18 @@ class LiveKitLiveAgentRoomGateway implements LiveAgentRoomGateway {
   }
 
   async closeRoom(liveKitRoomName: string) {
+    const startedAt = performance.now()
     try {
       await this.#roomServiceClient.deleteRoom(liveKitRoomName)
+      recordLiveKitCall(LIVEKIT_CALL_OPERATION.CLOSE_ROOM, LIVEKIT_CALL_OUTCOME.OK, startedAt)
     } catch (error) {
       if (error instanceof ServerError && (error.status === 404 || error.code === 'not_found')) {
+        recordLiveKitCall(LIVEKIT_CALL_OPERATION.CLOSE_ROOM, LIVEKIT_CALL_OUTCOME.ALREADY_CLOSED, startedAt)
         this.#logger.info({ liveKitRoomName }, 'live agent room was already closed')
         return
       }
-      const providerError = error instanceof Error ? error : new Error('unknown LiveKit room closure failure')
-      this.#logger.error({ error: providerError, liveKitRoomName }, 'could not close the live agent room')
+      recordLiveKitCall(LIVEKIT_CALL_OPERATION.CLOSE_ROOM, LIVEKIT_CALL_OUTCOME.ERROR, startedAt)
+      this.#logger.error({ liveKitRoomName }, 'could not close the live agent room')
       throw error
     }
   }

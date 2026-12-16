@@ -125,6 +125,7 @@ const rehearsalRoutes: FastifyPluginAsyncZod = async (fastify) => {
     if (request.actor.role !== USER_ROLE.STUDENT) httpError(StatusCodes.FORBIDDEN, 'student role required')
     return replyWithDomainResult(reply, await finalizeRehearsal(fastify, request.params.rehearsalId, request.actor.userId, {
       confirmConversationEnd: request.body.confirmConversationEnd,
+      answers: request.body.answers,
     }))
   })
 }

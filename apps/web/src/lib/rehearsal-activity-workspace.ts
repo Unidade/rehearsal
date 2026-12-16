@@ -9,10 +9,8 @@ import {
 	ANSWER_TYPE,
 	type ActivityAnswer,
 } from "@rehearsal/shared";
-import type {
-	ActivityResponse,
-	ActivityResponseSaveCommand,
-} from "@rehearsal/shared/contracts/activity-response";
+import type { ActivityResponse } from "@rehearsal/shared/contracts/activity-response";
+import { z } from "zod";
 import type { RehearsalWorkspace } from "@/api/rehearsals";
 import {
 	narrowRehearsalApiDomainFailure,
@@ -22,36 +20,23 @@ import {
 
 type RehearsalWorkspaceActivity = RehearsalWorkspace["activities"][number];
 
-/** Whether the Student's saved Activity Responses are known yet. */
-export const REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS = {
-	LOADING: "loading",
-	LOADED: "loaded",
-	FAILED: "failed",
-} as const;
-export type RehearsalActivityResponsesLoadStatus =
-	(typeof REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS)[keyof typeof REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS];
-
-/** How one Activity's editable answer relates to its persisted Response. */
+/** Where one Activity's answer lives before Finalize sends it. */
 export const REHEARSAL_ACTIVITY_DRAFT_STATUS = {
 	UNANSWERED: "unanswered",
-	/** Differs from the API and no save will be sent on its own, such as a cleared answer. */
-	UNSAVED: "unsaved",
-	/** An autosave of this draft is due shortly. */
-	SAVE_SCHEDULED: "save_scheduled",
-	SAVING: "saving",
-	SAVE_FAILED: "save_failed",
-	SAVED: "saved",
+	/** A valid answer kept in this tab's storage; Finalize sends it. */
+	STORED_ON_DEVICE: "stored_on_device",
+	/** A valid answer the browser could not store; a reload would lose it. */
+	PAGE_ONLY: "page_only",
+	/** The answer the API already holds, unchanged here. */
+	ALREADY_SENT: "already_sent",
 } as const;
 export type RehearsalActivityDraftStatus =
 	(typeof REHEARSAL_ACTIVITY_DRAFT_STATUS)[keyof typeof REHEARSAL_ACTIVITY_DRAFT_STATUS];
 
 export const REHEARSAL_ACTIVITY_FINALIZATION_PHASE = {
 	IDLE: "idle",
-	/** Finalize was asked for; due and in-flight saves are settling first. */
-	SETTLING_SAVES: "settling_saves",
-	/** Every answer is saved; the Student still has to confirm ending the conversation. */
-	AWAITING_CONVERSATION_END_CONFIRMATION:
-		"awaiting_conversation_end_confirmation",
+	/** Every required Activity is answered; the Student still has to confirm. */
+	AWAITING_CONFIRMATION: "awaiting_confirmation",
 	FINALIZING: "finalizing",
 	/** Accepted by the API; edits stay locked until the reloaded snapshot arrives. */
 	FINALIZED: "finalized",
@@ -59,45 +44,16 @@ export const REHEARSAL_ACTIVITY_FINALIZATION_PHASE = {
 export type RehearsalActivityFinalizationPhase =
 	(typeof REHEARSAL_ACTIVITY_FINALIZATION_PHASE)[keyof typeof REHEARSAL_ACTIVITY_FINALIZATION_PHASE];
 
-/** Why the browser refuses to send Finalize; the API still validates the rest. */
-export const REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER = {
-	RESPONSES_NOT_LOADED: "responses_not_loaded",
-	SAVE_PENDING: "save_pending",
-	UNSAVED_CHANGES: "unsaved_changes",
-} as const;
-export type RehearsalActivityFinalizationBlocker =
-	(typeof REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER)[keyof typeof REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER];
-
-/**
- * How long a free-text draft rests before it saves on its own. Long enough
- * that a sentence typed at speed is one request, short enough that switching
- * views or closing the tab rarely finds an unsaved answer. A single-choice
- * answer is one deliberate click and saves at once.
- */
-export const REHEARSAL_ACTIVITY_AUTOSAVE_DELAY_MS = 800;
-
-const REHEARSAL_ACTIVITY_SAVE_FAILURE_MESSAGE =
-	"Não foi possível salvar a resposta.";
 const REHEARSAL_ACTIVITY_FINALIZATION_FAILURE_MESSAGE =
 	"Não foi possível finalizar a prática.";
-const REHEARSAL_ACTIVITY_REQUIRED_RESPONSES_MISSING_MESSAGE =
-	"Responda todas as atividades obrigatórias antes de finalizar.";
 
 export type RehearsalActivityWorkspaceEntry = {
 	/** A free-text value or a selected option id; empty when nothing is chosen. */
 	draftValue: string;
 	status: RehearsalActivityDraftStatus;
-	saveError: string | null;
-	/** The draft differs from the persisted Response (or there is none yet). */
-	unsaved: boolean;
-	/** The draft is a valid answer and no save of this Activity is in flight. */
-	saveAvailable: boolean;
-	/** A Response is persisted, whatever the draft says now. */
-	persisted: boolean;
 	/**
-	 * Feedback on the persisted Response, as far as the API lets the Student
-	 * see it: nothing until the Rehearsal is read-only, then Instructor
-	 * feedback, plus automatic feedback when the Room shows it.
+	 * Feedback on the Response the API holds, shown only while the answer here
+	 * is that Response. The API reveals it once the Rehearsal is read-only.
 	 */
 	feedback: ActivityResponse["feedback"];
 };
@@ -108,54 +64,97 @@ export type RehearsalActivityWorkspaceEntry = {
  * when that Activity changes.
  */
 export type RehearsalActivityWorkspaceSnapshot = {
-	responsesLoadStatus: RehearsalActivityResponsesLoadStatus;
-	responsesLoadError: string | null;
 	entries: Readonly<Record<string, RehearsalActivityWorkspaceEntry>>;
-	persistedResponseCount: number;
-	/** Required Activities with no persisted Response; the API stays the judge. */
+	/** Activities whose answer here is valid, which Finalize sends. */
+	answeredActivityCount: number;
+	/** Required Activities with no valid answer here; the API stays the judge. */
 	unansweredRequiredActivityIds: readonly string[];
 	editingLocked: boolean;
 	finalizationPhase: RehearsalActivityFinalizationPhase;
-	/** Current blockers; empty when Finalize may be sent. */
-	finalizationBlockers: readonly RehearsalActivityFinalizationBlocker[];
-	/** Activities with changes no save covers, to save or discard before Finalize. */
-	unsavedActivityIds: readonly string[];
-	/** Set once a Finalize click was refused locally, until it can proceed. */
-	finalizationAttemptBlocked: boolean;
 	finalizationError: string | null;
+	/** Required Activities a Finalize attempt found unanswered, here or at the API. */
 	missingActivityIds: readonly string[];
+	/** False once this tab's storage refused the drafts; a reload would lose them. */
+	draftStorageAvailable: boolean;
 };
 
 export type RehearsalActivityWorkspaceInputs = {
 	activities: readonly RehearsalWorkspaceActivity[];
+	/** Read-only Rehearsals show the API's answers and discard local drafts. */
+	rehearsalReadOnly: boolean;
 	activityResponseEditingAllowed: boolean;
-	finalizationRequiresConversationEndConfirmation: boolean;
 };
 
-type RehearsalActivityPendingSave = {
-	requestId: number;
-	submittedAnswer: ActivityAnswer;
-};
+type RehearsalActivityDraftStorage = Pick<
+	Storage,
+	"getItem" | "setItem" | "removeItem"
+>;
 
-type RehearsalActivityEntryState = {
-	draftValue: string;
-	/** Set by any local edit; an initial load never replaces such a draft. */
-	draftEditedLocally: boolean;
-	persistedResponse: ActivityResponse | null;
-	pendingSave: RehearsalActivityPendingSave | null;
-	/** An edit arrived during the pending save; the newest draft saves next. */
-	saveQueued: boolean;
-	saveError: string | null;
-};
+const REHEARSAL_ACTIVITY_DRAFT_STORAGE_VERSION = 1;
 
-const EMPTY_REHEARSAL_ACTIVITY_ENTRY_STATE: RehearsalActivityEntryState = {
-	draftValue: "",
-	draftEditedLocally: false,
-	persistedResponse: null,
-	pendingSave: null,
-	saveQueued: false,
-	saveError: null,
-};
+export function buildRehearsalActivityDraftStorageKey(rehearsalId: string) {
+	return `rehearsal:activity-drafts:${rehearsalId}`;
+}
+
+const StoredRehearsalActivityDraftsSchema = z.object({
+	version: z.literal(REHEARSAL_ACTIVITY_DRAFT_STORAGE_VERSION),
+	drafts: z.record(z.string(), z.string()),
+});
+
+/** Null when storage is blocked; an empty map when nothing usable is stored. */
+function readStoredRehearsalActivityDrafts(
+	storage: RehearsalActivityDraftStorage | null,
+	key: string,
+): Map<string, string> | null {
+	if (!storage) return null;
+	let raw: string | null;
+	try {
+		raw = storage.getItem(key);
+	} catch {
+		return null;
+	}
+	if (raw === null) return new Map();
+	try {
+		const parsed = StoredRehearsalActivityDraftsSchema.safeParse(
+			JSON.parse(raw),
+		);
+		return new Map(parsed.success ? Object.entries(parsed.data.drafts) : []);
+	} catch {
+		return new Map();
+	}
+}
+
+/** Whether the drafts are stored; quota or blocked storage answers false. */
+function writeStoredRehearsalActivityDrafts(
+	storage: RehearsalActivityDraftStorage | null,
+	key: string,
+	drafts: ReadonlyMap<string, string>,
+) {
+	if (!storage) return false;
+	try {
+		storage.setItem(
+			key,
+			JSON.stringify({
+				version: REHEARSAL_ACTIVITY_DRAFT_STORAGE_VERSION,
+				drafts: Object.fromEntries(drafts),
+			}),
+		);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+function clearStoredRehearsalActivityDrafts(
+	storage: RehearsalActivityDraftStorage | null,
+	key: string,
+) {
+	try {
+		storage?.removeItem(key);
+	} catch {
+		// Nothing to clear when storage is unavailable.
+	}
+}
 
 function convertActivityResponseToDraftValue(response: ActivityResponse) {
 	return response.answer.type === ANSWER_TYPE.FREE_TEXT
@@ -179,50 +178,6 @@ export function buildRehearsalActivityAnswerFromDraft(
 		: null;
 }
 
-function areRehearsalActivityAnswersEqual(
-	left: ActivityAnswer,
-	right: ActivityAnswer,
-) {
-	if (left.type === ANSWER_TYPE.FREE_TEXT) {
-		return right.type === ANSWER_TYPE.FREE_TEXT && left.value === right.value;
-	}
-	return (
-		right.type === ANSWER_TYPE.SINGLE_CHOICE && left.optionId === right.optionId
-	);
-}
-
-/** An absent Response with an empty draft is unanswered, not unsaved. */
-function isRehearsalActivityDraftUnsaved(
-	activity: RehearsalWorkspaceActivity,
-	entry: RehearsalActivityEntryState,
-) {
-	const answer = buildRehearsalActivityAnswerFromDraft(
-		activity,
-		entry.draftValue,
-	);
-	if (entry.persistedResponse === null) return answer !== null;
-	return (
-		answer === null ||
-		!areRehearsalActivityAnswersEqual(answer, entry.persistedResponse.answer)
-	);
-}
-
-/** The draft is exactly what its in-flight save submitted. */
-function isRehearsalActivityDraftPendingSave(
-	activity: RehearsalWorkspaceActivity,
-	entry: RehearsalActivityEntryState,
-) {
-	const answer = buildRehearsalActivityAnswerFromDraft(
-		activity,
-		entry.draftValue,
-	);
-	return (
-		entry.pendingSave !== null &&
-		answer !== null &&
-		areRehearsalActivityAnswersEqual(answer, entry.pendingSave.submittedAnswer)
-	);
-}
-
 function readActivityResponseFeedbackInstant(response: ActivityResponse) {
 	return response.feedback
 		? Date.parse(response.feedback.assessedAt)
@@ -230,15 +185,14 @@ function readActivityResponseFeedbackInstant(response: ActivityResponse) {
 }
 
 /**
- * Responses arrive from the list, from saves, and from refreshed workspace
- * snapshots, in any order. A later revision wins; within one revision the
- * read carrying newer feedback wins, so a stale read never hides feedback.
+ * Snapshots arrive in any order. A later revision wins; within one revision
+ * the read carrying newer feedback wins, so a stale read never hides feedback.
  */
 function selectNewerActivityResponse(
-	current: ActivityResponse | null,
+	current: ActivityResponse | undefined,
 	candidate: ActivityResponse,
 ) {
-	if (current === null) return candidate;
+	if (!current) return candidate;
 	if (candidate.revision !== current.revision) {
 		return candidate.revision > current.revision ? candidate : current;
 	}
@@ -255,19 +209,15 @@ function areRehearsalActivityWorkspaceEntriesEqual(
 	return (
 		left.draftValue === right.draftValue &&
 		left.status === right.status &&
-		left.saveError === right.saveError &&
-		left.unsaved === right.unsaved &&
-		left.saveAvailable === right.saveAvailable &&
-		left.persisted === right.persisted &&
 		left.feedback === right.feedback
 	);
 }
 
 /** Keeps the previous list when its content is unchanged. */
-function reuseRehearsalActivityIdList<Item>(
-	previous: readonly Item[] | undefined,
-	next: readonly Item[],
-): readonly Item[] {
+function reuseRehearsalActivityIdList(
+	previous: readonly string[] | undefined,
+	next: readonly string[],
+): readonly string[] {
 	if (
 		previous &&
 		previous.length === next.length &&
@@ -279,160 +229,108 @@ function reuseRehearsalActivityIdList<Item>(
 }
 
 /**
- * Owns the Student's Activity drafts for one Rehearsal: each Activity keeps
- * its editable answer, its last persisted Response, its pending save, and its
- * save error. A free-text draft saves on its own once typing rests, a choice
- * saves at once, and an edit made during a save is saved right after it with
- * the revision that save returned, so the newest draft always reaches the API
- * and no two saves of one Activity overlap. Completions apply only to the
- * request and connection generation that started them, so a stale answer can
- * neither clear a newer pending save nor replace a newer draft.
- *
- * Finalize first lets every due and in-flight save settle, then refuses if a
- * draft still differs from what the API holds (a failed save, or a cleared
- * answer that cannot be saved), so Finalize never silently locks an older
- * answer. Ending the conversation is confirmed through this workspace's own
- * phase, never a blocking browser dialog. The API stays the judge of required
- * Activities, capabilities, and lifecycle.
+ * Owns the Student's Activity answers for one Rehearsal. Answers are drafts in
+ * this tab's `sessionStorage`, keyed by the Rehearsal, so a reload restores
+ * them; nothing reaches the API until the Student confirms Finalize.
+ * Read-only views display only submitted answers and their feedback.
  */
 export function createRehearsalActivityWorkspace(dependencies: {
-	listActivityResponses: (
-		signal: AbortSignal,
-	) => Promise<RehearsalApiResult<ActivityResponse[]>>;
-	saveActivityResponse: (
-		command: ActivityResponseSaveCommand,
-	) => Promise<RehearsalApiResult<ActivityResponse>>;
+	rehearsalId: string;
+	/** This tab's storage, or null when the browser refuses it. */
+	draftStorage: RehearsalActivityDraftStorage | null;
 	finalizeRehearsal: (
 		command: RehearsalFinalizationCommand,
 	) => Promise<RehearsalApiResult<RehearsalFinalizationResult>>;
 	/** Reads the server again after Finalize, or after an outcome is unknown. */
 	reloadRehearsalWorkspace: () => void;
-	/** How long a free-text draft rests before saving; null turns autosave off. */
-	autosaveDelayMs?: number | null;
 }) {
-	const autosaveDelayMs =
-		dependencies.autosaveDelayMs === undefined
-			? REHEARSAL_ACTIVITY_AUTOSAVE_DELAY_MS
-			: dependencies.autosaveDelayMs;
+	const draftStorageKey = buildRehearsalActivityDraftStorageKey(
+		dependencies.rehearsalId,
+	);
 	let inputs: RehearsalActivityWorkspaceInputs = {
 		activities: [],
+		rehearsalReadOnly: false,
 		activityResponseEditingAllowed: false,
-		finalizationRequiresConversationEndConfirmation: false,
 	};
-	const entryStates = new Map<string, RehearsalActivityEntryState>();
-	const autosaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
-	const settledSaveWaiters = new Set<() => void>();
-	let responsesLoadStatus: RehearsalActivityResponsesLoadStatus =
-		REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.LOADING;
-	let responsesLoadError: string | null = null;
+	const serverResponses = new Map<string, ActivityResponse>();
+	const localDrafts = new Map<string, string>();
+	let storedDraftsRestored = false;
+	let draftStorageAvailable = true;
 	let finalizationPhase: RehearsalActivityFinalizationPhase =
 		REHEARSAL_ACTIVITY_FINALIZATION_PHASE.IDLE;
-	let finalizationAttemptBlocked = false;
 	let finalizationError: string | null = null;
 	let missingActivityIds: readonly string[] = [];
-
-	let connectionGeneration = 0;
-	let connected = false;
-	let responsesListing: AbortController | null = null;
-	let nextSaveRequestId = 0;
 
 	const listeners = new Set<() => void>();
 	let snapshot: RehearsalActivityWorkspaceSnapshot | null = null;
 	snapshot = buildSnapshot();
 
-	function readEntryState(activityId: string) {
-		return entryStates.get(activityId) ?? EMPTY_REHEARSAL_ACTIVITY_ENTRY_STATE;
-	}
-
-	function writeEntryState(
-		activityId: string,
-		change: Partial<RehearsalActivityEntryState>,
-	) {
-		entryStates.set(activityId, { ...readEntryState(activityId), ...change });
-	}
-
 	function findActivity(activityId: string) {
 		return inputs.activities.find((activity) => activity.id === activityId);
 	}
 
-	/** Drafts change only while nothing about Finalize is under way. */
 	function isEditingLocked() {
 		return (
+			inputs.rehearsalReadOnly ||
 			!inputs.activityResponseEditingAllowed ||
 			finalizationPhase !== REHEARSAL_ACTIVITY_FINALIZATION_PHASE.IDLE
 		);
 	}
 
-	/** Saves also run while Finalize waits for them to settle. */
-	function isSavingAllowed() {
-		return (
-			inputs.activityResponseEditingAllowed &&
-			(finalizationPhase === REHEARSAL_ACTIVITY_FINALIZATION_PHASE.IDLE ||
-				finalizationPhase ===
-					REHEARSAL_ACTIVITY_FINALIZATION_PHASE.SETTLING_SAVES)
+	function readActivityDraftValue(activityId: string) {
+		const serverResponse = serverResponses.get(activityId);
+		if (inputs.rehearsalReadOnly) {
+			return serverResponse
+				? convertActivityResponseToDraftValue(serverResponse)
+				: "";
+		}
+		return localDrafts.get(activityId) ?? "";
+	}
+
+	function readActivityDraftAnswer(activity: RehearsalWorkspaceActivity) {
+		return buildRehearsalActivityAnswerFromDraft(
+			activity,
+			readActivityDraftValue(activity.id),
 		);
 	}
 
-	function hasUnsettledSaves() {
-		if (autosaveTimers.size > 0) return true;
-		for (const entry of entryStates.values()) {
-			if (entry.pendingSave || entry.saveQueued) return true;
-		}
-		return false;
+	function readActivityDraftStatus(
+		activity: RehearsalWorkspaceActivity,
+	): RehearsalActivityDraftStatus {
+		if (readActivityDraftAnswer(activity) === null)
+			return REHEARSAL_ACTIVITY_DRAFT_STATUS.UNANSWERED;
+		if (inputs.rehearsalReadOnly)
+			return REHEARSAL_ACTIVITY_DRAFT_STATUS.ALREADY_SENT;
+		return draftStorageAvailable
+			? REHEARSAL_ACTIVITY_DRAFT_STATUS.STORED_ON_DEVICE
+			: REHEARSAL_ACTIVITY_DRAFT_STATUS.PAGE_ONLY;
+	}
+
+	function listUnansweredRequiredActivityIds() {
+		return inputs.activities
+			.filter(
+				(activity) =>
+					activity.required && readActivityDraftAnswer(activity) === null,
+			)
+			.map((activity) => activity.id);
 	}
 
 	function buildSnapshot(): RehearsalActivityWorkspaceSnapshot {
 		const previous = snapshot;
-		const editingLocked = isEditingLocked();
 		const entries: Record<string, RehearsalActivityWorkspaceEntry> = {};
-		const unsavedActivityIds: string[] = [];
-		const unansweredRequiredActivityIds: string[] = [];
-		let persistedResponseCount = 0;
-		let savePending = false;
+		let answeredActivityCount = 0;
 		for (const activity of inputs.activities) {
-			const entry = readEntryState(activity.id);
-			const unsaved = isRehearsalActivityDraftUnsaved(activity, entry);
-			const saveScheduled = autosaveTimers.has(activity.id);
-			const answer = buildRehearsalActivityAnswerFromDraft(
-				activity,
-				entry.draftValue,
-			);
-			if (
-				unsaved &&
-				!saveScheduled &&
-				!entry.saveQueued &&
-				!isRehearsalActivityDraftPendingSave(activity, entry)
-			) {
-				unsavedActivityIds.push(activity.id);
-			}
-			if (entry.persistedResponse) persistedResponseCount += 1;
-			else if (activity.required)
-				unansweredRequiredActivityIds.push(activity.id);
-			if (entry.pendingSave || entry.saveQueued || saveScheduled) {
-				savePending = true;
+			const status = readActivityDraftStatus(activity);
+			if (status !== REHEARSAL_ACTIVITY_DRAFT_STATUS.UNANSWERED) {
+				answeredActivityCount += 1;
 			}
 			const nextEntry: RehearsalActivityWorkspaceEntry = {
-				draftValue: entry.draftValue,
-				status: entry.pendingSave
-					? REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVING
-					: saveScheduled && unsaved
-						? REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVE_SCHEDULED
-						: unsaved && entry.saveError
-							? REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVE_FAILED
-							: unsaved
-								? REHEARSAL_ACTIVITY_DRAFT_STATUS.UNSAVED
-								: entry.persistedResponse
-									? REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVED
-									: REHEARSAL_ACTIVITY_DRAFT_STATUS.UNANSWERED,
-				saveError: entry.saveError,
-				unsaved,
-				saveAvailable:
-					!editingLocked &&
-					entry.pendingSave === null &&
-					unsaved &&
-					answer !== null,
-				persisted: entry.persistedResponse !== null,
-				feedback: entry.persistedResponse?.feedback ?? null,
+				draftValue: readActivityDraftValue(activity.id),
+				status,
+				feedback:
+					status === REHEARSAL_ACTIVITY_DRAFT_STATUS.ALREADY_SENT
+						? (serverResponses.get(activity.id)?.feedback ?? null)
+						: null,
 			};
 			const previousEntry = previous?.entries[activity.id];
 			entries[activity.id] =
@@ -441,267 +339,88 @@ export function createRehearsalActivityWorkspace(dependencies: {
 					? previousEntry
 					: nextEntry;
 		}
-		const finalizationBlockers: RehearsalActivityFinalizationBlocker[] = [];
-		if (
-			responsesLoadStatus !== REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.LOADED
-		) {
-			finalizationBlockers.push(
-				REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER.RESPONSES_NOT_LOADED,
-			);
-		}
-		if (savePending) {
-			finalizationBlockers.push(
-				REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER.SAVE_PENDING,
-			);
-		}
-		if (unsavedActivityIds.length > 0) {
-			finalizationBlockers.push(
-				REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER.UNSAVED_CHANGES,
-			);
-		}
 		return {
-			responsesLoadStatus,
-			responsesLoadError,
 			entries,
-			persistedResponseCount,
+			answeredActivityCount,
 			unansweredRequiredActivityIds: reuseRehearsalActivityIdList(
 				previous?.unansweredRequiredActivityIds,
-				unansweredRequiredActivityIds,
+				listUnansweredRequiredActivityIds(),
 			),
-			editingLocked,
+			editingLocked: isEditingLocked(),
 			finalizationPhase,
-			finalizationBlockers: reuseRehearsalActivityIdList(
-				previous?.finalizationBlockers,
-				finalizationBlockers,
-			),
-			unsavedActivityIds: reuseRehearsalActivityIdList(
-				previous?.unsavedActivityIds,
-				unsavedActivityIds,
-			),
-			finalizationAttemptBlocked:
-				finalizationAttemptBlocked &&
-				finalizationBlockers.some(
-					(blocker) =>
-						blocker !== REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER.SAVE_PENDING,
-				),
 			finalizationError,
 			missingActivityIds: reuseRehearsalActivityIdList(
 				previous?.missingActivityIds,
 				missingActivityIds,
 			),
+			draftStorageAvailable,
 		};
 	}
 
 	function publish() {
 		snapshot = buildSnapshot();
-		// Once the blockers clear, a later edit does not resurface the refusal.
-		if (snapshot.finalizationBlockers.length === 0) {
-			finalizationAttemptBlocked = false;
-		}
-		if (!hasUnsettledSaves()) {
-			for (const resolve of settledSaveWaiters) resolve();
-			settledSaveWaiters.clear();
-		}
 		for (const listener of listeners) listener();
 	}
 
-	function clearActivityAutosave(activityId: string) {
-		const timer = autosaveTimers.get(activityId);
-		if (timer === undefined) return false;
-		clearTimeout(timer);
-		autosaveTimers.delete(activityId);
-		return true;
-	}
-
-	function clearAllActivityAutosaves() {
-		for (const timer of autosaveTimers.values()) clearTimeout(timer);
-		autosaveTimers.clear();
-	}
-
-	/** Schedules the draft's save; a draft that is not a valid answer waits. */
-	function scheduleActivityAutosave(activity: RehearsalWorkspaceActivity) {
-		clearActivityAutosave(activity.id);
-		if (autosaveDelayMs === null) return;
-		const entry = readEntryState(activity.id);
-		if (
-			!isRehearsalActivityDraftUnsaved(activity, entry) ||
-			buildRehearsalActivityAnswerFromDraft(activity, entry.draftValue) === null
-		) {
+	/** Takes the stored drafts once, keeping only answers that still apply. */
+	function restoreStoredActivityDrafts() {
+		storedDraftsRestored = true;
+		const stored = readStoredRehearsalActivityDrafts(
+			dependencies.draftStorage,
+			draftStorageKey,
+		);
+		if (stored === null) {
+			draftStorageAvailable = false;
 			return;
 		}
-		if (activity.type === ACTIVITY_TYPE.SINGLE_CHOICE) {
-			void saveActivityResponse(activity.id);
-			return;
-		}
-		autosaveTimers.set(
-			activity.id,
-			setTimeout(() => {
-				autosaveTimers.delete(activity.id);
-				void saveActivityResponse(activity.id);
-			}, autosaveDelayMs),
-		);
-	}
-
-	function mergeLoadedActivityResponses(
-		responses: readonly ActivityResponse[],
-	) {
-		for (const response of responses) {
-			const entry = readEntryState(response.activityId);
-			const persistedResponse = selectNewerActivityResponse(
-				entry.persistedResponse,
-				response,
-			);
-			writeEntryState(response.activityId, {
-				persistedResponse,
-				draftValue: entry.draftEditedLocally
-					? entry.draftValue
-					: convertActivityResponseToDraftValue(persistedResponse),
-			});
-		}
-	}
-
-	function loadActivityResponses() {
-		responsesListing?.abort();
-		const listing = new AbortController();
-		responsesListing = listing;
-		const generation = connectionGeneration;
-		responsesLoadStatus = REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.LOADING;
-		responsesLoadError = null;
-		publish();
-		void dependencies.listActivityResponses(listing.signal).then(
-			(result) => {
-				if (generation !== connectionGeneration || listing.signal.aborted) {
-					return;
-				}
-				responsesListing = null;
-				if (result.ok) {
-					mergeLoadedActivityResponses(result.data);
-					responsesLoadStatus = REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.LOADED;
-				} else {
-					responsesLoadStatus = REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.FAILED;
-					responsesLoadError = result.failure.message;
-				}
-				publish();
-			},
-			() => {
-				// Aborted because the panel disconnected or a reload replaced it.
-			},
-		);
-	}
-
-	/**
-	 * Saves the current draft now. While a save of the same Activity is in
-	 * flight, the request is queued and sent with the newest draft once that
-	 * save answers.
-	 */
-	async function saveActivityResponse(activityId: string) {
-		const activity = findActivity(activityId);
-		if (!activity || !isSavingAllowed()) return;
-		clearActivityAutosave(activityId);
-		const entry = readEntryState(activityId);
-		if (entry.pendingSave) {
-			if (!entry.saveQueued) {
-				writeEntryState(activityId, { saveQueued: true });
-				publish();
+		for (const [activityId, draftValue] of stored) {
+			const activity = findActivity(activityId);
+			if (!activity || localDrafts.has(activityId)) continue;
+			if (
+				activity.type === ACTIVITY_TYPE.SINGLE_CHOICE &&
+				draftValue !== "" &&
+				buildRehearsalActivityAnswerFromDraft(activity, draftValue) === null
+			) {
+				continue;
 			}
-			return;
+			localDrafts.set(activityId, draftValue);
 		}
-		const submittedAnswer = buildRehearsalActivityAnswerFromDraft(
-			activity,
-			entry.draftValue,
+	}
+
+	function discardActivityDrafts() {
+		localDrafts.clear();
+		clearStoredRehearsalActivityDrafts(
+			dependencies.draftStorage,
+			draftStorageKey,
 		);
-		if (
-			submittedAnswer === null ||
-			!isRehearsalActivityDraftUnsaved(activity, entry)
-		) {
-			return;
-		}
-
-		const generation = connectionGeneration;
-		nextSaveRequestId += 1;
-		const requestId = nextSaveRequestId;
-		writeEntryState(activityId, {
-			pendingSave: { requestId, submittedAnswer },
-			saveQueued: false,
-			saveError: null,
-		});
-		publish();
-
-		let result: RehearsalApiResult<ActivityResponse> | null = null;
-		try {
-			result = await dependencies.saveActivityResponse({
-				activityId,
-				answer: submittedAnswer,
-				expectedRevision: entry.persistedResponse?.revision ?? null,
-			});
-		} catch {
-			result = null;
-		}
-		const settledEntry = readEntryState(activityId);
-		if (
-			generation !== connectionGeneration ||
-			settledEntry.pendingSave?.requestId !== requestId
-		) {
-			return;
-		}
-		const saveQueued = settledEntry.saveQueued;
-		if (result?.ok) {
-			writeEntryState(activityId, {
-				pendingSave: null,
-				saveQueued: false,
-				persistedResponse: selectNewerActivityResponse(
-					settledEntry.persistedResponse,
-					result.data,
-				),
-			});
-			missingActivityIds = missingActivityIds.filter(
-				(identifier) => identifier !== activityId,
-			);
-		} else {
-			writeEntryState(activityId, {
-				pendingSave: null,
-				saveQueued: false,
-				saveError:
-					result?.failure.message ?? REHEARSAL_ACTIVITY_SAVE_FAILURE_MESSAGE,
-			});
-		}
-		// A queued edit is sent before the settle publishes, so Finalize never
-		// sees a gap between the two saves.
-		if (saveQueued) {
-			void saveActivityResponse(activityId);
-			if (readEntryState(activityId).pendingSave) return;
-		}
-		publish();
 	}
 
-	/** Sends every due autosave now and resolves once no save is unsettled. */
-	function settleActivityDraftSaves() {
-		const dueActivityIds = [...autosaveTimers.keys()];
-		clearAllActivityAutosaves();
-		for (const activityId of dueActivityIds) {
-			void saveActivityResponse(activityId);
-		}
-		if (!hasUnsettledSaves()) return Promise.resolve();
-		return new Promise<void>((resolve) => {
-			settledSaveWaiters.add(resolve);
+	function buildActivityFinalizationAnswers(): RehearsalFinalizationCommand["answers"] {
+		return inputs.activities.flatMap((activity) => {
+			const answer = readActivityDraftAnswer(activity);
+			return answer ? [{ activityId: activity.id, answer }] : [];
 		});
 	}
 
-	async function sendRehearsalFinalization(confirmConversationEnd: boolean) {
-		const generation = connectionGeneration;
+	async function sendRehearsalFinalization() {
 		finalizationPhase = REHEARSAL_ACTIVITY_FINALIZATION_PHASE.FINALIZING;
 		publish();
 
 		let result: RehearsalApiResult<RehearsalFinalizationResult> | null = null;
 		try {
-			result = await dependencies.finalizeRehearsal({ confirmConversationEnd });
+			result = await dependencies.finalizeRehearsal({
+				// The Student confirmed in the dialog; the API needs it only while
+				// the conversation is still open.
+				confirmConversationEnd: true,
+				answers: buildActivityFinalizationAnswers(),
+			});
 		} catch {
 			result = null;
 		}
-		if (generation !== connectionGeneration) return;
 
 		if (result?.ok) {
 			finalizationPhase = REHEARSAL_ACTIVITY_FINALIZATION_PHASE.FINALIZED;
+			discardActivityDrafts();
 			publish();
 			dependencies.reloadRehearsalWorkspace();
 			return;
@@ -722,7 +441,7 @@ export function createRehearsalActivityWorkspace(dependencies: {
 			missingActivityIds = inputs.activities
 				.filter((activity) => missing.includes(activity.id))
 				.map((activity) => activity.id);
-			finalizationError = REHEARSAL_ACTIVITY_REQUIRED_RESPONSES_MISSING_MESSAGE;
+			finalizationError = null;
 		} else {
 			finalizationError =
 				result?.failure.message ??
@@ -738,49 +457,6 @@ export function createRehearsalActivityWorkspace(dependencies: {
 		}
 	}
 
-	async function finalizeRehearsalActivityWorkspace() {
-		if (
-			finalizationPhase !== REHEARSAL_ACTIVITY_FINALIZATION_PHASE.IDLE ||
-			!inputs.activityResponseEditingAllowed
-		) {
-			return;
-		}
-		if (
-			responsesLoadStatus !== REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.LOADED
-		) {
-			finalizationAttemptBlocked = true;
-			publish();
-			return;
-		}
-		const generation = connectionGeneration;
-		finalizationPhase = REHEARSAL_ACTIVITY_FINALIZATION_PHASE.SETTLING_SAVES;
-		finalizationAttemptBlocked = false;
-		finalizationError = null;
-		missingActivityIds = [];
-		publish();
-
-		await settleActivityDraftSaves();
-		if (
-			generation !== connectionGeneration ||
-			finalizationPhase !== REHEARSAL_ACTIVITY_FINALIZATION_PHASE.SETTLING_SAVES
-		) {
-			return;
-		}
-		finalizationPhase = REHEARSAL_ACTIVITY_FINALIZATION_PHASE.IDLE;
-		if (buildSnapshot().finalizationBlockers.length > 0) {
-			finalizationAttemptBlocked = true;
-			publish();
-			return;
-		}
-		if (inputs.finalizationRequiresConversationEndConfirmation) {
-			finalizationPhase =
-				REHEARSAL_ACTIVITY_FINALIZATION_PHASE.AWAITING_CONVERSATION_END_CONFIRMATION;
-			publish();
-			return;
-		}
-		await sendRehearsalFinalization(false);
-	}
-
 	return {
 		getSnapshot: () => snapshot as RehearsalActivityWorkspaceSnapshot,
 		subscribe(listener: () => void) {
@@ -791,107 +467,86 @@ export function createRehearsalActivityWorkspace(dependencies: {
 		},
 		updateInputs(nextInputs: RehearsalActivityWorkspaceInputs) {
 			inputs = nextInputs;
-			publish();
-		},
-		/** Starts loading persisted Responses; idempotent while connected. */
-		connect() {
-			if (connected) return;
-			connected = true;
-			loadActivityResponses();
-		},
-		/** Invalidates every in-flight completion, timer, and the load. */
-		disconnect() {
-			if (!connected) return;
-			connected = false;
-			connectionGeneration += 1;
-			responsesListing?.abort();
-			responsesListing = null;
-			clearAllActivityAutosaves();
-			for (const activityId of entryStates.keys()) {
-				writeEntryState(activityId, { pendingSave: null, saveQueued: false });
-			}
-			if (
-				finalizationPhase !== REHEARSAL_ACTIVITY_FINALIZATION_PHASE.IDLE &&
-				finalizationPhase !== REHEARSAL_ACTIVITY_FINALIZATION_PHASE.FINALIZED
-			) {
+			if (inputs.rehearsalReadOnly) {
 				finalizationPhase = REHEARSAL_ACTIVITY_FINALIZATION_PHASE.IDLE;
+				discardActivityDrafts();
+			} else if (!storedDraftsRestored && inputs.activities.length > 0) {
+				restoreStoredActivityDrafts();
 			}
-			for (const resolve of settledSaveWaiters) resolve();
-			settledSaveWaiters.clear();
-		},
-		retryActivityResponsesLoad() {
-			if (
-				connected &&
-				responsesLoadStatus === REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.FAILED
-			) {
-				loadActivityResponses();
-			}
-		},
-		updateActivityDraft(activityId: string, draftValue: string) {
-			const activity = findActivity(activityId);
-			if (isEditingLocked() || !activity) return;
-			writeEntryState(activityId, { draftValue, draftEditedLocally: true });
-			scheduleActivityAutosave(activity);
 			publish();
 		},
-		/** Saves a scheduled draft now, as when its field loses focus. */
-		flushActivityDraftAutosave(activityId: string) {
-			if (clearActivityAutosave(activityId)) {
-				void saveActivityResponse(activityId);
-			}
-		},
-		settleActivityDraftSaves,
-		/** Whether leaving now could lose an answer the API does not hold. */
-		hasUnsettledActivityDrafts() {
-			return (
-				hasUnsettledSaves() || (snapshot?.unsavedActivityIds.length ?? 0) > 0
-			);
-		},
-		/**
-		 * Takes the Responses of a refreshed workspace snapshot, such as the one
-		 * read after an Instructor review invalidates the page. Local edits are
-		 * kept exactly as a load keeps them.
-		 */
+		/** Takes the Responses of each workspace snapshot, with their feedback. */
 		mergeRehearsalSnapshotActivityResponses(
 			responses: readonly ActivityResponse[],
 		) {
-			if (!connected) return;
-			mergeLoadedActivityResponses(responses);
-			publish();
-		},
-		saveActivityResponse,
-		/** Restores the persisted answers; a pending save is left to finish. */
-		discardUnsavedActivityDrafts(activityIds: readonly string[]) {
-			if (isEditingLocked()) return;
-			for (const activityId of activityIds) {
-				const entry = readEntryState(activityId);
-				if (entry.pendingSave) continue;
-				clearActivityAutosave(activityId);
-				writeEntryState(activityId, {
-					draftValue: entry.persistedResponse
-						? convertActivityResponseToDraftValue(entry.persistedResponse)
-						: "",
-					saveError: null,
-				});
+			for (const response of responses) {
+				serverResponses.set(
+					response.activityId,
+					selectNewerActivityResponse(
+						serverResponses.get(response.activityId),
+						response,
+					),
+				);
 			}
 			publish();
 		},
-		finalizeRehearsal: finalizeRehearsalActivityWorkspace,
-		/** The Student accepted ending the conversation; Finalize is sent. */
-		confirmRehearsalConversationEnd() {
+		/** Keeps the draft in memory and in this tab's storage; sends nothing. */
+		updateActivityDraft(activityId: string, draftValue: string) {
+			const activity = findActivity(activityId);
+			if (isEditingLocked() || !activity) return;
+			localDrafts.set(activityId, draftValue);
+			draftStorageAvailable = writeStoredRehearsalActivityDrafts(
+				dependencies.draftStorage,
+				draftStorageKey,
+				localDrafts,
+			);
+			if (
+				missingActivityIds.includes(activityId) &&
+				buildRehearsalActivityAnswerFromDraft(activity, draftValue) !== null
+			) {
+				missingActivityIds = missingActivityIds.filter(
+					(identifier) => identifier !== activityId,
+				);
+			}
+			publish();
+		},
+		/** Whether leaving now would lose an answer that only this page holds. */
+		hasActivityDraftsOnlyInPage() {
+			return Object.values(
+				(snapshot as RehearsalActivityWorkspaceSnapshot).entries,
+			).some(
+				(entry) => entry.status === REHEARSAL_ACTIVITY_DRAFT_STATUS.PAGE_ONLY,
+			);
+		},
+		/**
+		 * Refuses while a required Activity has no valid answer here, flagging
+		 * each one; otherwise asks the Student to confirm. Nothing is sent yet.
+		 */
+		finalizeRehearsal() {
+			if (isEditingLocked()) return;
+			finalizationError = null;
+			missingActivityIds = listUnansweredRequiredActivityIds();
+			if (missingActivityIds.length === 0) {
+				finalizationPhase =
+					REHEARSAL_ACTIVITY_FINALIZATION_PHASE.AWAITING_CONFIRMATION;
+			}
+			publish();
+		},
+		/** The Student confirmed; every valid answer is sent with Finalize. */
+		confirmRehearsalFinalization() {
 			if (
 				finalizationPhase !==
-				REHEARSAL_ACTIVITY_FINALIZATION_PHASE.AWAITING_CONVERSATION_END_CONFIRMATION
+				REHEARSAL_ACTIVITY_FINALIZATION_PHASE.AWAITING_CONFIRMATION
 			) {
 				return Promise.resolve();
 			}
-			return sendRehearsalFinalization(true);
+			return sendRehearsalFinalization();
 		},
-		/** The Student kept the conversation open; nothing was sent. */
+		/** The Student kept working; nothing was sent. */
 		cancelRehearsalFinalization() {
 			if (
 				finalizationPhase !==
-				REHEARSAL_ACTIVITY_FINALIZATION_PHASE.AWAITING_CONVERSATION_END_CONFIRMATION
+				REHEARSAL_ACTIVITY_FINALIZATION_PHASE.AWAITING_CONFIRMATION
 			) {
 				return;
 			}

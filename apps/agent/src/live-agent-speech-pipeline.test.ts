@@ -15,7 +15,7 @@ const RECORDED_PORTUGUESE_PIPELINE: LiveAgentSpeechPipeline = {
     connection: { timeoutMs: 5_000, maxRetry: 1, retryIntervalMs: 500 },
   },
   tts: {
-    provider: 'fish', model: 's2.1-pro-free', voiceId: 'recorded-voice',
+    provider: 'fish', model: 's3-pro-free', voiceId: 'recorded-voice',
     connection: { timeoutMs: 9_000, maxRetry: 2, retryIntervalMs: 1_000 },
   },
   turnHandling: { turnDetection: 'stt', interruption: 'vad', preemptiveGeneration: true, maxUnrecoverableErrors: 3 },

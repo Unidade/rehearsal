@@ -42,14 +42,9 @@ export interface ReplyRequest {
   signal?: AbortSignal
 }
 
-/**
- * Stream the Simulated Stakeholder's reply token by token.
- *
- * The caller writes the first sentence out before the model has finished
- * generating, which is the whole reason this streams rather than returning a
- * finished string: in a live conversation, time to first token is what the
- * Student feels.
- */
+// Bound the entire turn, including body reads after the provider sends headers.
+const STAKEHOLDER_REPLY_TIMEOUT_MS = 30_000
+
 async function* streamReply(
   adapter: StakeholderModelAdapter,
   request: ReplyRequest,
@@ -62,11 +57,18 @@ async function* streamReply(
   }
   // A provider failure throws, before or during the stream. The SDK aborts the
   // HTTP request with the caller's signal.
-  const stream = await adapter.client.chat.completions.create(completionRequest, { signal: request.signal })
+  const deadline = AbortSignal.timeout(STAKEHOLDER_REPLY_TIMEOUT_MS)
+  const signal = request.signal ? AbortSignal.any([deadline, request.signal]) : deadline
+  const stream = await adapter.client.chat.completions.create(completionRequest, { signal })
+  let completed = false
   for await (const chunk of stream) {
-    const delta = chunk.choices[0]?.delta.content
+    const choice = chunk.choices[0]
+    if (choice?.finish_reason) completed = choice.finish_reason === 'stop'
+    const delta = choice?.delta.content
     if (delta) yield delta
   }
+  signal.throwIfAborted()
+  if (!completed) throw new Error('Stakeholder reply ended without a normal stop')
 }
 
 export async function generateReply(

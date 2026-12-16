@@ -173,7 +173,7 @@ WebSocket.prototype.send = function (data, ...args) {
   return originalSend.call(this, data, ...args);
 };
 let speechProvider = new fishaudio.TTS({
-  model: 's2.1-pro-free',
+  model: 's3-pro-free',
   voiceId: '7f9e39457c094a1888826499ec7daa29',
 });
 
@@ -221,7 +221,7 @@ try {
     if (condition === 'cold') {
       await speechProvider.close();
       speechProvider = new fishaudio.TTS({
-        model: 's2.1-pro-free',
+        model: 's3-pro-free',
         voiceId: '7f9e39457c094a1888826499ec7daa29',
       });
     }

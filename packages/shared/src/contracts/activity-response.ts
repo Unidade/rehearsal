@@ -29,15 +29,6 @@ export type ActivityResponseEvidence = z.infer<
   typeof ActivityResponseEvidenceSchema
 >;
 
-export const ActivityResponseSaveCommandSchema = z.strictObject({
-  activityId: z.string().min(1),
-  answer: ActivityAnswerSchema,
-  expectedRevision: z.number().int().positive().nullable().default(null),
-});
-export type ActivityResponseSaveCommand = z.infer<
-  typeof ActivityResponseSaveCommandSchema
->;
-
 export const ActivityResponseReviewPathParametersSchema = z.object({
   roomId: z.string().min(1),
   activityResponseId: z.string().min(1),

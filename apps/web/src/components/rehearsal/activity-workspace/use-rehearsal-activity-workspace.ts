@@ -1,10 +1,7 @@
+import { useBlocker } from "@tanstack/react-router";
 import type { ActivityResponse } from "@rehearsal/shared/contracts/activity-response";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import {
-	finalizeRehearsal,
-	listRehearsalActivityResponses,
-	saveRehearsalActivityResponse,
-} from "@/api/rehearsals";
+import { finalizeRehearsal } from "@/api/rehearsals";
 import {
 	createRehearsalActivityWorkspace,
 	type RehearsalActivityWorkspace,
@@ -13,11 +10,19 @@ import {
 	type RehearsalActivityWorkspaceSnapshot,
 } from "@/lib/rehearsal-activity-workspace";
 
+/** Reading `sessionStorage` itself throws where the browser blocks storage. */
+function readRehearsalActivityDraftSessionStorage() {
+	try {
+		return window.sessionStorage;
+	} catch {
+		return null;
+	}
+}
+
 /**
- * Binds one Activity workspace to the Rehearsal page. Responses are editable
- * drafts through Conversing and Completing; only the explicit Finalize locks
- * them as Evidence. The drafts, autosaves, and finalization guard live in
- * `createRehearsalActivityWorkspace`.
+ * Binds one Activity workspace to the Rehearsal page. Answers stay drafts in
+ * this tab until the confirmed Finalize sends them; the drafts, their storage,
+ * and the finalization guard live in `createRehearsalActivityWorkspace`.
  *
  * This hook returns the workspace itself and never subscribes the caller:
  * the route that owns it must not re-render on each keystroke. Components
@@ -26,13 +31,14 @@ import {
 export function useRehearsalActivityWorkspace({
 	rehearsalId,
 	activities,
+	rehearsalReadOnly,
 	activityResponseEditingAllowed,
-	finalizationRequiresConversationEndConfirmation,
+
 	snapshotActivityResponses,
 	reloadRehearsalWorkspace,
 }: RehearsalActivityWorkspaceInputs & {
 	rehearsalId: string;
-	/** The Responses in the latest workspace snapshot, which carry new feedback. */
+	/** The Responses the API holds, from the latest workspace snapshot. */
 	snapshotActivityResponses: readonly ActivityResponse[];
 	reloadRehearsalWorkspace: () => void;
 }): RehearsalActivityWorkspace {
@@ -44,35 +50,30 @@ export function useRehearsalActivityWorkspace({
 	const inputs = useMemo(
 		() => ({
 			activities,
+			rehearsalReadOnly,
 			activityResponseEditingAllowed,
-			finalizationRequiresConversationEndConfirmation,
 		}),
-		[
-			activities,
-			activityResponseEditingAllowed,
-			finalizationRequiresConversationEndConfirmation,
-		],
+		[activities, rehearsalReadOnly, activityResponseEditingAllowed],
 	);
 	const inputsRef = useRef(inputs);
 	inputsRef.current = inputs;
+	const snapshotActivityResponsesRef = useRef(snapshotActivityResponses);
+	snapshotActivityResponsesRef.current = snapshotActivityResponses;
 
 	const activityWorkspace = useMemo(() => {
 		const workspace = createRehearsalActivityWorkspace({
-			listActivityResponses: (signal) =>
-				listRehearsalActivityResponses(rehearsalId, signal),
-			saveActivityResponse: (command) =>
-				saveRehearsalActivityResponse(rehearsalId, command),
+			rehearsalId,
+			draftStorage: readRehearsalActivityDraftSessionStorage(),
 			finalizeRehearsal: (command) => finalizeRehearsal(rehearsalId, command),
 			reloadRehearsalWorkspace: () => reloadRehearsalWorkspaceRef.current(),
 		});
+		workspace.mergeRehearsalSnapshotActivityResponses(
+			snapshotActivityResponsesRef.current,
+		);
 		workspace.updateInputs(inputsRef.current);
 		return workspace;
 	}, [rehearsalId]);
 
-	useEffect(() => {
-		activityWorkspace.connect();
-		return () => activityWorkspace.disconnect();
-	}, [activityWorkspace]);
 	useEffect(() => {
 		activityWorkspace.updateInputs(inputs);
 	}, [activityWorkspace, inputs]);
@@ -82,26 +83,16 @@ export function useRehearsalActivityWorkspace({
 		);
 	}, [activityWorkspace, snapshotActivityResponses]);
 
-	// A hidden tab may never come back: send what is due while it still can,
-	// and ask before a close or reload would drop an answer the API lacks.
-	useEffect(() => {
-		const settleWhenHidden = () => {
-			if (document.visibilityState === "hidden") {
-				void activityWorkspace.settleActivityDraftSaves();
-			}
-		};
-		const warnBeforeUnload = (event: BeforeUnloadEvent) => {
-			if (!activityWorkspace.hasUnsettledActivityDrafts()) return;
-			void activityWorkspace.settleActivityDraftSaves();
-			event.preventDefault();
-		};
-		document.addEventListener("visibilitychange", settleWhenHidden);
-		window.addEventListener("beforeunload", warnBeforeUnload);
-		return () => {
-			document.removeEventListener("visibilitychange", settleWhenHidden);
-			window.removeEventListener("beforeunload", warnBeforeUnload);
-		};
-	}, [activityWorkspace]);
+	// Only a draft that could not be kept in this tab needs a warning.
+	useBlocker({
+		enableBeforeUnload: activityWorkspace.hasActivityDraftsOnlyInPage,
+		shouldBlockFn: ({ current, next }) =>
+			current.pathname !== next.pathname &&
+			activityWorkspace.hasActivityDraftsOnlyInPage() &&
+			!window.confirm(
+				"Suas respostas serão perdidas se você sair. Sair mesmo assim?",
+			),
+	});
 
 	return activityWorkspace;
 }

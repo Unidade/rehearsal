@@ -361,7 +361,7 @@ describe('Live Agent Session Capability Repository interface', () => {
       .mockRejectedValueOnce(new Error('LiveKit still unavailable'))
 
     const completed = expectDomainResultValue(await finalizeRehearsal(
-      app, grant.rehearsalId, grant.studentId, { confirmConversationEnd: true },
+      app, grant.rehearsalId, grant.studentId, { confirmConversationEnd: true, answers: [] },
     ))
     expect(completed.lifecycleState).toBe(REHEARSAL_LIFECYCLE_STATE.COMPLETED)
     expect(await repository.resolve(created.liveAgentSessionToken)).toBeNull()
@@ -449,7 +449,7 @@ describe('Live Agent Session Capability Repository interface', () => {
     expect(portugueseContext.liveSessionId).toBe(attachment.liveSessionId)
     expect(portugueseContext.setup).toEqual({
       profileId: VOICE_PROFILE.PORTUGUESE_MALE,
-      profileVersion: 1,
+      profileVersion: 2,
       pipeline: {
         locale: 'pt-BR',
         stt: {
@@ -471,7 +471,7 @@ describe('Live Agent Session Capability Repository interface', () => {
         },
         tts: {
           provider: 'fish',
-          model: 's2.1-pro-free',
+          model: 's3-pro-free',
           voiceId: '7f9e39457c094a1888826499ec7daa29',
           connection: {
             timeoutMs: 10_000,
@@ -491,7 +491,7 @@ describe('Live Agent Session Capability Repository interface', () => {
     const storedProfile = await fixture.db
       .select()
       .from(speechProfileVersions)
-      .where(eq(speechProfileVersions.id, 'male-pt-br:v1'))
+      .where(eq(speechProfileVersions.id, 'male-pt-br:v2'))
       .get()
     assert.ok(storedProfile)
     await fixture.db.transaction(async (transaction) => {
@@ -504,8 +504,8 @@ describe('Live Agent Session Capability Repository interface', () => {
         .insert(speechProfileVersions)
         .values({
           ...storedProfile,
-          id: 'male-pt-br:v2',
-          version: 2,
+          id: 'male-pt-br:v3',
+          version: 3,
           current: true,
           pipeline: {
             ...storedProfile.pipeline,
@@ -556,7 +556,7 @@ describe('Live Agent Session Capability Repository interface', () => {
     await assert.rejects(() =>
       fixture.db
         .delete(speechProfileVersions)
-        .where(eq(speechProfileVersions.id, 'male-pt-br:v1'))
+        .where(eq(speechProfileVersions.id, 'male-pt-br:v2'))
         .run(),
     )
     expectDomainResultValue(
@@ -690,7 +690,7 @@ describe('Live Session acquisition', () => {
         fixture.app,
         fixture.grant.rehearsalId,
         fixture.grant.studentId,
-        { confirmConversationEnd: true },
+        { confirmConversationEnd: true, answers: [] },
       ),
     )
     gateway.releaseProvisioning()

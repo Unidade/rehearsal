@@ -124,17 +124,19 @@ function RehearsalWorkspaceRoute({
 		retryRehearsalRuntime,
 	} = useRehearsalWorkspaceRuntime(rehearsal);
 
-	// Finalize is the only completion action, so the workspace reloads from the
-	// server rather than inferring the completed state locally.
+	// Finalize is the only completion action and the only write of Activity
+	// answers, so the workspace reloads from the server rather than inferring
+	// the completed state locally.
 	const reloadRehearsalWorkspace = useCallback(() => {
 		void router.invalidate();
 	}, [router]);
+	const rehearsalReadOnly = rehearsal.readOnlyReason !== null;
 	const activityWorkspace = useRehearsalActivityWorkspace({
 		rehearsalId: rehearsal.rehearsalId,
 		activities: workspace.activities,
+		rehearsalReadOnly,
 		activityResponseEditingAllowed:
 			interactionAccess?.activityResponseEditingAllowed === true,
-		finalizationRequiresConversationEndConfirmation,
 		snapshotActivityResponses: rehearsal.activityResponses,
 		reloadRehearsalWorkspace,
 	});
@@ -230,7 +232,7 @@ function RehearsalWorkspaceRoute({
 						<RehearsalActivitiesPane
 							activities={workspace.activities}
 							activityWorkspace={activityWorkspace}
-							readOnly={rehearsal.readOnlyReason !== null}
+							readOnly={rehearsalReadOnly}
 							review={rehearsal.review ?? null}
 							finalizationRequiresConversationEndConfirmation={
 								finalizationRequiresConversationEndConfirmation

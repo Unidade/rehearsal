@@ -76,6 +76,9 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+    # Compose sends SIGTERM and then SIGKILL after this many seconds. close-with-grace
+    # gives Fastify's close 10 seconds before it exits, so 10 seconds alone would race.
+    stop_grace_period: 20s
     depends_on:
       livekit:
         condition: service_started
@@ -87,6 +90,16 @@ services:
       context: .
       dockerfile: apps/agent/Dockerfile
     restart: unless-stopped
+    # The SDK's HTTP server on 8081 answers 200 on / only while connected to
+    # LiveKit, so the probe stays inside the container and publishes nothing.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    # Allow the worker's 15s drain and 12s transcript flush before SIGKILL.
+    stop_grace_period: 30s
     environment:
       NODE_ENV: production
       # Workers reach LiveKit over the compose network, not through the

@@ -15,12 +15,13 @@ import { STAKEHOLDER_DEEPSEEK_MODEL } from '../../shared/deepseek/deepseek-model
  * Rehearsal and Room; the Agent holds no model ids of its own. Bump `version`
  * whenever the pipeline changes. Existing Published Rooms keep their version.
  *
- * Fish Audio voice ids are public marketplace reference ids. Keep the two
- * profiles male because every Rehearsal avatar in the current catalogue is
- * male.
+ * Fish Audio voice ids are public marketplace reference ids. Instructors
+ * choose the voice independently of the avatar.
  */
 
 export const VOICE_PROFILE = {
+  ENGLISH_FEMALE: 'female-en-us',
+  PORTUGUESE_FEMALE: 'female-pt-br',
   ENGLISH_MALE: 'male-en-us',
   PORTUGUESE_MALE: 'male-pt-br',
 } as const
@@ -32,12 +33,11 @@ const DEEPGRAM_STT_MODEL = {
 } as const
 
 /**
- * The `-free` suffix is what makes the model run without API credit: Fish
- * bills API usage separately from platform credits, so the paid `s2.1-pro`
- * answers 402 on a zero balance and takes the conversation down with it.
+ * Use the `-free` variant: `s2.1-pro` answered 402 on a zero API balance and
+ * took the conversation down with it, while `s3-pro-free` answers 200.
  */
 const FISH_TTS_MODEL = {
-  S2_1_PRO_FREE: 's2.1-pro-free',
+  S3_PRO_FREE: 's3-pro-free',
 } as const
 
 /** The installed LiveKit Agents defaults, stated so the recorded setup names them. */
@@ -96,7 +96,7 @@ function buildDeepgramDeepSeekFishPipeline(
     },
     tts: {
       provider: LIVE_AGENT_SPEECH_PROVIDER.FISH,
-      model: FISH_TTS_MODEL.S2_1_PRO_FREE,
+      model: FISH_TTS_MODEL.S3_PRO_FREE,
       voiceId: fishVoiceId,
       connection: LIVEKIT_DEFAULT_PROVIDER_CONNECTION,
     },
@@ -120,7 +120,7 @@ function buildDeepgramDeepSeekFishPipeline(
 const VOICE_PROFILES: readonly VoiceProfileDefinition[] = [
   {
     id: VOICE_PROFILE.PORTUGUESE_MALE,
-    version: 1,
+    version: 2,
     label: 'Masculina - Português (Brasil)',
     gender: 'male',
     voiceName: 'Homem novo',
@@ -135,8 +135,24 @@ const VOICE_PROFILES: readonly VoiceProfileDefinition[] = [
     ),
   },
   {
+    id: VOICE_PROFILE.PORTUGUESE_FEMALE,
+    version: 2,
+    label: 'Feminina - Português (Brasil)',
+    gender: 'female',
+    voiceName: 'Beatriz',
+    language: 'pt',
+    locale: 'pt-BR',
+    previewSampleText:
+      'Olá! Eu sou a cliente desta entrevista. Pode me perguntar o que precisar sobre o nosso processo.',
+    pipeline: buildDeepgramDeepSeekFishPipeline(
+      'pt-BR',
+      'pt',
+      '0e26d2df0d0848e3b34099bfb55fd6ea',
+    ),
+  },
+  {
     id: VOICE_PROFILE.ENGLISH_MALE,
-    version: 1,
+    version: 2,
     label: 'Male - English (United States)',
     gender: 'male',
     voiceName: 'Energetic Male',
@@ -148,6 +164,22 @@ const VOICE_PROFILES: readonly VoiceProfileDefinition[] = [
       'en-US',
       'en',
       '802e3bc2b27e49c2995d23ef70e6ac89',
+    ),
+  },
+  {
+    id: VOICE_PROFILE.ENGLISH_FEMALE,
+    version: 2,
+    label: 'Female - English (United States)',
+    gender: 'female',
+    voiceName: 'Laura',
+    language: 'en',
+    locale: 'en-US',
+    previewSampleText:
+      'Hello! I am the client for this interview. Ask me anything you need to know about how we work.',
+    pipeline: buildDeepgramDeepSeekFishPipeline(
+      'en-US',
+      'en',
+      'e3cd384158934cc9a01029cd7d278634',
     ),
   },
 ]

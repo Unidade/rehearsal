@@ -14,7 +14,7 @@ The browser always calls its own origin. In a deployment Fastify serves the buil
 
 ## Presentation ownership
 
-Instructor drafts preserve Activity and option identities through editing and reordering. Student Activity payloads omit the grading rule; saves and reviews use the persisted response revision. The browser keeps unsaved work separate from server Evidence and never retries a mutation implicitly.
+Instructor drafts preserve Activity and option identities through editing and reordering. Student Activity payloads omit the grading rule. Drafts stay in the current tab until the Student confirms Finalize. The dashboard can count submitted answers only. Rehearsal identifiers separate drafts, and read-only views use server Evidence.
 
 `src/localization/` owns typed page dictionaries for `en` and `pt-BR`. The authenticated user's locale selects UI text, document language and `Intl` formatting; it does not alter route URLs or the Stakeholder's speech locale. Translation tokens identify role, page, element/state and intent, such as `studentDashboardPageTitle`. See [TanStack's i18n boundary](https://tanstack.com/router/latest/docs/guide/internationalization-i18n).
 
@@ -59,3 +59,32 @@ pnpm check-types
 pnpm format:check
 pnpm build
 ```
+
+### Local microphone feedback
+
+A voice Room waits for a live, unmuted preview track. Permission denial, a busy or lost device and hardware mute keep Start disabled. Retry reopens the selected input. Quiet audio never blocks Start. Text-only Rooms skip capture. During connection, microphone publication and mute changes run in sequence and follow the latest Student choice.
+
+Each preview request calls `getUserMedia` once. Success, failure, a device change and an ended track all list the inputs the browser permits, so a busy device (`NotReadableError`) still leaves other inputs without a second capture. The browser default is always offered, the selector shows the Student's request, and a note names the input a default request actually opened. A stream, failure or listing that completes after release is discarded, only the newest listing applies, and a failed listing keeps the previous one.
+
+The setup panel owns a temporary capture until release. The live dock borrows LiveKit’s microphone publication and follows track restarts. Both meters use a 512-sample RMS window on the shared playback context, a −60 dBFS floor, immediate attack, and a 45 ms release. The history stops moving at silence. Reduced motion switches to a level bar. Neither analyser connects input to speakers. Only the runtime and SDK stop published tracks.
+
+Run `pnpm --dir apps/web exec vite --port 5189 --strictPort`, then `pnpm exec node apps/web/scripts/verify-microphone.mjs` with Playwright available (or PLAYWRIGHT_PATH pointing to its installation and CHROMIUM_PATH to the browser). The harness profiles the setup and dock in Chromium at desktop and mobile width with 4× mobile CPU throttling. It substitutes a Web Audio source with alternating amplitudes and pauses, holds speech activity off, and saves DevTools traces in /tmp. Use the same scripts against the original source for comparison.
+
+| Desktop / throttled mobile | Original | Published track |
+| --- | --- | --- |
+| Extra capture calls | 1 / 1 | 0 / 0 |
+| Setup React commits per second | 60 / 45 | 0 / 0 |
+| Canvas bounds reads | 392 / 399 | 0 / 0 |
+| Draws per second | 30 / 30 | 59.8 / 59.6 |
+| Mean draw callback ms | 1.16 / 2.13 | 0.30 / 1.68 |
+| Detected pulses out of 20 | 0 / 0 | 20 / 20 |
+| Signal change to newest bar p95 ms | no response | 31.9 / 35.8 |
+| Mute to canvas clear ms | no active signal | 10.6 / 69 |
+
+These are development component measurements. Callback time includes instrumentation. The original probe checked all bars and detected no pulse. The new probe checks just the newest bar to exclude residual history. Neither measures scanout, physical devices, WebGL load or a full conversation.
+
+The inline audio error button in Conversa and Atividades invokes the same workspace retry command as the boot overlay. It replaces the failed live attempt without navigating away or discarding local Activity edits. After microphone denial, restore permission before retrying.
+
+### Practice rendering
+
+The practice canvas follows its own visible frame times. When at least 12 of 16 frames exceed 40 ms, it reduces WebGL pixel ratio to 0.65. It restores normal resolution after 240 consecutive frames below 22 ms. Hidden intervals and pauses over a second reset the sample. The policy trades detail for rendering time on slow devices. Instructor preview framing, the microphone canvas and transcript resolution are independent.

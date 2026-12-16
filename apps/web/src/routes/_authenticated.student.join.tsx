@@ -67,7 +67,7 @@ function JoinRoomPage() {
 				return;
 			}
 			// Entering may have created the Rehearsal, so the cached
-			// "Minhas rehearsals" loader data is now stale.
+			// "Minhas salas" loader data is now stale.
 			await router.invalidate();
 			await navigate({ to: "/student" });
 		} catch {

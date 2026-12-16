@@ -9,7 +9,7 @@ export const sharedPageDictionary = {
 		sharedWorkspaceOverviewNavigationLabel: "Overview",
 		sharedWorkspaceRoomsNavigationLabel: "Rooms",
 		sharedWorkspaceStudentsNavigationLabel: "Students",
-		sharedWorkspaceStudentRehearsalsNavigationLabel: "My rehearsals",
+		sharedWorkspaceStudentRehearsalsNavigationLabel: "My rooms",
 		sharedWorkspaceStudentJoinNavigationLabel: "Join with code",
 		sharedWorkspaceSettingsNavigationLabel: "Settings",
 		sharedWorkspaceAccountOptionsDescription:
@@ -26,7 +26,7 @@ export const sharedPageDictionary = {
 		sharedWorkspaceOverviewNavigationLabel: "Visão geral",
 		sharedWorkspaceRoomsNavigationLabel: "Salas",
 		sharedWorkspaceStudentsNavigationLabel: "Estudantes",
-		sharedWorkspaceStudentRehearsalsNavigationLabel: "Minhas rehearsals",
+		sharedWorkspaceStudentRehearsalsNavigationLabel: "Minhas salas",
 		sharedWorkspaceStudentJoinNavigationLabel: "Entrar com código",
 		sharedWorkspaceSettingsNavigationLabel: "Configurações",
 		sharedWorkspaceAccountOptionsDescription:

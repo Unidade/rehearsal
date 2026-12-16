@@ -38,7 +38,7 @@ A domain module never imports from `src/routes`. Guards use the uncoded helper i
 Commands return Better Result values for expected failures and throw only for
 defects. A transaction that may refuse after writing runs through
 `runDatabaseResultTransaction`, which rolls an Err back like an exception. The
-route hands the Result to `replyWithDomainResult`; see [transport](../transport/README.md). Start, Finalize and Activity save commit synchronized due transitions even when the command is refused. Database-only write transactions use `runDatabaseWriteTransaction`; provider calls stay outside them.
+route hands the Result to `replyWithDomainResult`; see [transport](../transport/README.md). Finalization validates the batch before committing Activity Responses and completion together. Database-only write transactions use `runDatabaseWriteTransaction`; provider calls stay outside them.
 
 Provider clients and mutable authorization state are application-scoped. A
 named Fastify application plugin constructs their adapters after configuration

@@ -65,15 +65,15 @@ The permanent, owner-initiated removal of a Draft without Evidence, or an Archiv
 _Avoid_: Archiving, completion, automatic cleanup
 
 **Completed Rehearsal**:
-A Rehearsal permanently finalized by its Student after its required activity responses were validated. Finalization locks the current responses as Evidence; saving an activity response never implies completion. Room archival never implies Student completion.
+A Rehearsal permanently finalized by its Student after its required activity responses were validated. Finalization stores the submitted answers as Evidence. Room archival never implies Student completion.
 _Avoid_: Archived Rehearsal, stopped Rehearsal
 
 **Activity Response**:
-A Student's server-persisted, editable answer to one Activity in their Rehearsal. It is editable during Conversing and Completing; finalization, expiry and archival lock it. Each revision is identified so stale edits and assessments can be refused.
+A Student's answer to one Activity persisted as Evidence. During Conversing and Completing the Student edits a local draft. Finalization submits the answers together. Instructor reviews reference the submitted response revision.
 _Avoid_: Final submission, local form state
 
 **Required Activity**:
-A Room Activity whose valid Response must exist before the Student may finalize their Rehearsal. Room Activities are required by default; an Instructor may explicitly make one optional.
+A Room Activity that must have a valid answer at finalization. Room Activities are required by default; an Instructor may explicitly make one optional.
 _Avoid_: Completed Activity, mandatory Rehearsal
 
 **Room Activity**:
@@ -81,7 +81,7 @@ An Activity definition owned exclusively by one Room, including its prompt, resp
 _Avoid_: Instructor Activity, shared Activity, Activity library item
 
 **Rehearsal finalization**:
-The sole Student action that validates required Activity Responses, locks the current responses as Evidence, and permanently transitions a Conversing or Completing Rehearsal to Completed. When performed during conversation, explicit confirmation ends Stakeholder interaction immediately.
+The Student action that submits answers, validates required Activities, stores Activity Responses as Evidence and transitions a Conversing or Completing Rehearsal to Completed in one transaction. When performed during conversation, explicit confirmation ends Stakeholder interaction immediately.
 _Avoid_: Saving an answer, conversation timeout, Room archival
 
 **Expired Rehearsal**:
@@ -101,7 +101,7 @@ The conversation, transcripts, Activity Responses, qualitative assessments, and 
 _Avoid_: Room messages, logs
 
 **Automatic feedback**:
-The verdict and authored message the server records when a Student saves a single-choice Activity Response. The Student sees it only when the Room shows it and the Rehearsal is read-only, so changing answers can never reveal the correct option.
+The verdict and authored message the server records when a Student submits a single-choice Activity Response. The Student sees it only when the Room shows it and the Rehearsal is read-only, so changing answers can never reveal the correct option.
 _Avoid_: Grade, score, answer key
 
 **Instructor review**:

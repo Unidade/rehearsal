@@ -70,6 +70,7 @@ const liveAgentRoutes: FastifyPluginAsyncZod = async (fastify) => {
           request.params.rehearsalId,
           request.actor.userId,
           request.body,
+          request.log,
         ),
       )
     },
@@ -128,6 +129,12 @@ export const liveAgentWorkerRoutes: FastifyPluginAsyncZod = async (fastify) => {
         'live agent session token is unknown or revoked',
       )
     request.liveAgentSessionGrant = grant
+    request.log.info({
+      liveSessionId: grant.liveSessionId,
+      rehearsalId: grant.rehearsalId,
+      roomId: grant.roomId,
+      route: request.routeOptions.url,
+    }, 'live agent request')
   })
 
   function requireGrant(grant: LiveAgentSessionGrant | null) {

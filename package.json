@@ -24,10 +24,11 @@
   "private": true,
   "scripts": {
     "build": "turbo run build",
-    "build:images": "dotenvx run -f .env -fk .env.keys -- docker compose build",
+    "build:images": "dotenvx run -f .env -fk .env.keys -- docker compose -f compose.rehearsal.yaml build",
     "check-types": "turbo run check-types",
-    "compose": "dotenvx run -f .env -fk .env.keys -- docker compose",
+    "compose": "dotenvx run -f .env -fk .env.keys -- docker compose -f compose.rehearsal.yaml",
     "dev": "turbo run dev",
+    "deploy:check": "dotenvx run -f .env -fk .env.keys -- node scripts/check-deployment.mjs",
     "env:check": "pnpm env:check:root && pnpm env:check:api && pnpm env:check:web && pnpm env:check:agent",
     "env:check:agent": "cd apps/agent && dotenvx check -f .env -fk ../../.env.keys",
     "env:check:api": "cd apps/api && dotenvx check -f .env -fk ../../.env.keys",
@@ -40,6 +41,6 @@
     "lint": "turbo run lint",
     "prepare": "lefthook install",
     "test": "turbo run test",
-    "verify": "pnpm env:check && pnpm env:scan && turbo run lint check-types test build"
+    "verify": "pnpm env:check && pnpm env:scan && node --test scripts/check-deployment.test.mjs && turbo run lint check-types test build"
   }
 }

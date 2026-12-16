@@ -4,7 +4,10 @@ import { randomUUID, createHash } from 'node:crypto'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { onTestFinished, test } from 'vitest'
+import { replyToStudent } from '../../src/modules/conversations/stakeholder-reply.service'
+import * as stakeholderGateway from '../../src/modules/conversations/stakeholder-language-model.gateway'
+import { Result } from 'better-result'
+import { onTestFinished, test, vi } from 'vitest'
 import { eq } from 'drizzle-orm'
 import {
   ACTIVITY_TYPE,
@@ -22,13 +25,16 @@ import {
   mediaObjects,
   rehearsals,
 } from '../../src/db/domain.schema'
-import { savePersistedRehearsalActivityResponse } from '../../src/modules/rehearsals/rehearsal.service'
 import { finalizePersistedRehearsal } from '../../src/modules/rehearsals/rehearsal.repository'
 import { recordActivityResponseInstructorReview } from '../../src/modules/activity-responses/activity-response-review.service'
+import { ActivityResponseRevisionConflictError } from '../../src/modules/activity-responses/activity-response.repository'
 import { enterRoom } from '../../src/modules/rehearsals/rehearsal-entry.service'
 import { presentRehearsalEntry } from '../../src/modules/rehearsals/rehearsal-entry.presenter'
 import { appendRehearsalMessage } from '../../src/modules/conversations/message.repository'
-import { expectDomainResultValue } from '../helpers/domain-result'
+import {
+  expectDomainResultError,
+  expectDomainResultValue,
+} from '../helpers/domain-result'
 import {
   buildRehearsalTestServer,
   seedAfterBootReconciliationCommit,
@@ -126,7 +132,7 @@ async function normalizedFixture() {
   }
 }
 
-test('responses use revision-bound assessments and reject stale edits without losing feedback', async () => {
+test('submitted responses carry revision-bound assessments and reviews reject stale revisions without losing feedback', async () => {
   const {
     app,
     instructorId,
@@ -136,17 +142,41 @@ test('responses use revision-bound assessments and reject stale edits without lo
     freeId,
     choiceId,
   } = await normalizedFixture()
-  const save = (
-    activityId: string,
-    value: string,
-    expectedRevision: number | null,
-  ) =>
-    savePersistedRehearsalActivityResponse(app.db, rehearsalId, studentId, {
-      activityId,
-      answer: { type: ACTIVITY_TYPE.FREE_TEXT, value },
-      expectedRevision,
-    })
-  const first = expectDomainResultValue(await save(freeId, 'First', null))
+  expectDomainResultValue(
+    await finalizePersistedRehearsal(app.db, rehearsalId, studentId, {
+      confirmConversationEnd: true,
+      answers: [
+        {
+          activityId: freeId,
+          answer: { type: ACTIVITY_TYPE.FREE_TEXT, value: 'First' },
+        },
+        {
+          activityId: choiceId,
+          answer: { type: ACTIVITY_TYPE.SINGLE_CHOICE, optionId: 'a' },
+        },
+      ],
+    }),
+  )
+  const readSubmittedResponse = async (activityId: string) =>
+    (await app.db
+      .select()
+      .from(activityResponses)
+      .where(eq(activityResponses.activityId, activityId))
+      .get())!
+  const first = await readSubmittedResponse(freeId)
+  const choice = await readSubmittedResponse(choiceId)
+  assert.equal(first.revision, 1)
+  assert.equal(choice.revision, 1)
+  assert.equal(
+    (
+      await app.db
+        .select()
+        .from(activityResponseAssessments)
+        .where(eq(activityResponseAssessments.activityResponseId, choice.id))
+        .get()
+    )?.judgment,
+    SUBMISSION_JUDGMENT.CORRECT,
+  )
   const reviewed = expectDomainResultValue(
     await recordActivityResponseInstructorReview(
       app,
@@ -162,70 +192,29 @@ test('responses use revision-bound assessments and reject stale edits without lo
   )
   assert.equal(reviewed.feedback?.reviewerId, instructorId)
   assert.ok(reviewed.feedback?.assessedAt)
-  assert.equal((await save(freeId, 'Stale', null)).isErr(), true)
-  assert.equal(
-    (await app.db.select().from(activityResponseAssessments).get())?.message,
-    'Add exceptions.',
-  )
-  const revised = expectDomainResultValue(
-    await save(freeId, 'Revised', first.revision),
-  )
-  assert.equal(revised.revision, 2)
-  assert.equal(revised.feedback, null)
-  assert.equal(
-    (
-      await recordActivityResponseInstructorReview(
-        app,
-        roomId,
-        first.id,
-        {
-          expectedRevision: 1,
-          judgment: SUBMISSION_JUDGMENT.CORRECT,
-        },
-        instructorId,
-      )
-    ).isErr(),
-    true,
-  )
-  const choice = expectDomainResultValue(
-    await savePersistedRehearsalActivityResponse(
-      app.db,
-      rehearsalId,
-      studentId,
+  expectDomainResultError(
+    await recordActivityResponseInstructorReview(
+      app,
+      roomId,
+      first.id,
       {
-        activityId: choiceId,
-        answer: { type: ACTIVITY_TYPE.SINGLE_CHOICE, optionId: 'a' },
-        expectedRevision: null,
+        expectedRevision: first.revision + 1,
+        judgment: SUBMISSION_JUDGMENT.CORRECT,
       },
+      instructorId,
     ),
+    ActivityResponseRevisionConflictError,
   )
   assert.equal(
     (
       await app.db
         .select()
         .from(activityResponseAssessments)
-        .where(eq(activityResponseAssessments.activityResponseId, choice.id))
+        .where(eq(activityResponseAssessments.activityResponseId, first.id))
         .get()
-    )?.judgment,
-    SUBMISSION_JUDGMENT.CORRECT,
+    )?.message,
+    'Add exceptions.',
   )
-  await assert.rejects(
-    app.db
-      .update(activityResponses)
-      .set({ revision: choice.revision + 1, selectedOptionId: 'b' })
-      .where(eq(activityResponses.id, choice.id))
-      .run(),
-    (error: Error) =>
-      error instanceof Error &&
-      error.cause instanceof Error &&
-      error.cause.message.includes('FOREIGN KEY'),
-  )
-  const stored = await app.db
-    .select()
-    .from(activityResponses)
-    .where(eq(activityResponses.id, choice.id))
-    .get()
-  assert.equal(stored?.revision, 1)
   const entry = presentRehearsalEntry(
     expectDomainResultValue(await enterRoom(app, studentId, rehearsalId)),
   )
@@ -242,64 +231,59 @@ test('responses use revision-bound assessments and reject stale edits without lo
   assert.equal(JSON.stringify(entry).includes('Stay in character.'), false)
 })
 
-test('separate SQLite writers serialize response saving and finalization and freeze the committed evidence', async () => {
+test('separate SQLite writers serialize finalizations and freeze the committed evidence', async () => {
   const { app, second, studentId, roomId, rehearsalId, freeId } =
     await normalizedFixture()
-  const first = expectDomainResultValue(
-    await savePersistedRehearsalActivityResponse(
-      app.db,
-      rehearsalId,
-      studentId,
-      {
-        activityId: freeId,
-        answer: { type: ACTIVITY_TYPE.FREE_TEXT, value: 'Initial' },
-        expectedRevision: null,
-      },
-    ),
-  )
-  const [save, finalize] = await Promise.all([
-    savePersistedRehearsalActivityResponse(second.db, rehearsalId, studentId, {
-      activityId: freeId,
-      answer: { type: ACTIVITY_TYPE.FREE_TEXT, value: 'Concurrent' },
-      expectedRevision: first.revision,
-    }),
-    finalizePersistedRehearsal(app.db, rehearsalId, studentId, {
+  const finalizeWithFreeTextAnswer = (database: typeof app.db, value: string) =>
+    finalizePersistedRehearsal(database, rehearsalId, studentId, {
       confirmConversationEnd: true,
-    }),
-  ])
-  assert.equal(finalize.isOk(), true)
-  const frozen = await second.db
-    .select()
-    .from(activityResponses)
-    .where(eq(activityResponses.id, first.id))
-    .get()
-  assert.equal(frozen?.textValue, save.isOk() ? 'Concurrent' : 'Initial')
-  assert.equal(
-    (
-      await savePersistedRehearsalActivityResponse(
-        second.db,
-        rehearsalId,
-        studentId,
+      answers: [
         {
           activityId: freeId,
-          answer: { type: ACTIVITY_TYPE.FREE_TEXT, value: 'Too late' },
-          expectedRevision: frozen?.revision,
+          answer: { type: ACTIVITY_TYPE.FREE_TEXT, value },
         },
-      )
-    ).isErr(),
-    true,
+      ],
+    })
+  // Whichever writer commits first completes the Rehearsal with its answer;
+  // the other replays that completion without storing its own.
+  const finalizations = await Promise.all([
+    finalizeWithFreeTextAnswer(second.db, 'Concurrent'),
+    finalizeWithFreeTextAnswer(app.db, 'Final'),
+  ])
+  for (const finalization of finalizations)
+    assert.equal(
+      expectDomainResultValue(finalization).lifecycleState,
+      REHEARSAL_LIFECYCLE_STATE.COMPLETED,
+    )
+  const submitted = await second.db
+    .select()
+    .from(activityResponses)
+    .where(eq(activityResponses.rehearsalId, rehearsalId))
+    .all()
+  assert.equal(submitted.length, 1)
+  const frozen = submitted[0]!
+  assert.equal(frozen.revision, 1)
+  assert.ok(['Concurrent', 'Final'].includes(frozen.textValue ?? ''))
+  expectDomainResultValue(await finalizeWithFreeTextAnswer(second.db, 'Too late'))
+  assert.deepEqual(
+    await second.db
+      .select()
+      .from(activityResponses)
+      .where(eq(activityResponses.id, frozen.id))
+      .get(),
+    frozen,
   )
   await assert.rejects(
     second.db
       .update(activityResponses)
-      .set({ textValue: 'Bypass', revision: (frozen?.revision ?? 0) + 1 })
-      .where(eq(activityResponses.id, first.id))
+      .set({ textValue: 'Bypass', revision: frozen.revision + 1 })
+      .where(eq(activityResponses.id, frozen.id))
       .run(),
   )
   await assert.rejects(
     second.db
       .delete(activityResponses)
-      .where(eq(activityResponses.id, first.id))
+      .where(eq(activityResponses.id, frozen.id))
       .run(),
   )
   await assert.rejects(
@@ -365,4 +349,67 @@ test('transcript identity retries preserve one record and digest media never ser
   )
   await writeFile(join(app.rehearsalMediaRoot, media.storageKey), 'changed')
   assert.equal((await app.inject({ method: 'GET', url })).statusCode, 503)
+})
+
+test('retrying an unanswered question after another turn retrieves only its own reply', async () => {
+  const { app, rehearsalId, studentId } = await normalizedFixture()
+  const clientMessageId = randomUUID()
+  const first = expectDomainResultValue(
+    await appendRehearsalMessage(app, {
+      rehearsalId,
+      role: 'student',
+      content: 'Primeira',
+      clientMessageId,
+    }),
+  )
+  const second = expectDomainResultValue(
+    await replyToStudent(app, rehearsalId, studentId, 'Segunda', randomUUID()),
+  )
+  const retry = () =>
+    replyToStudent(app, rehearsalId, studentId, 'Primeira', clientMessageId)
+  const answer = expectDomainResultValue(await retry())
+  assert.notEqual(answer.id, second.id)
+  assert.match(answer.content, /Primeira/)
+  assert.equal(expectDomainResultValue(await retry()).id, answer.id)
+  const rows = await app.db
+    .select()
+    .from(messages)
+    .where(eq(messages.replyToMessageId, first.id))
+    .all()
+  assert.deepEqual(
+    rows.map((row) => row.id),
+    [answer.id],
+  )
+})
+
+test('archiving a Room during generation prevents a late answer from entering Evidence', async () => {
+  const { app, roomId, rehearsalId, studentId } = await normalizedFixture()
+  const generation = vi
+    .spyOn(stakeholderGateway, 'generateReply')
+    .mockImplementationOnce(async () => {
+      expectDomainResultValue(await archiveRoom(app, roomId))
+      return Result.ok('Late reply')
+    })
+  onTestFinished(() => {
+    generation.mockRestore()
+  })
+  const result = await replyToStudent(
+    app,
+    rehearsalId,
+    studentId,
+    'Pergunta',
+    randomUUID(),
+  )
+  assert.equal(generation.mock.calls.length, 1)
+  assert.ok(result.isErr())
+  assert.equal(
+    (
+      await app.db
+        .select()
+        .from(messages)
+        .where(eq(messages.content, 'Late reply'))
+        .all()
+    ).length,
+    0,
+  )
 })
