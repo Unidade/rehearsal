@@ -21,8 +21,10 @@ reports its installed LiveKit package versions once on the attempt.
 | ----------------- | ------------------------------------ | ------------------- |
 | Speech to text    | Deepgram                             | `DEEPGRAM_API_KEY`  |
 | Stakeholder reply | DeepSeek, OpenAI-compatible API      | `DEEPSEEK_API_KEY`  |
-| Text to speech    | Fish Audio                           | `FISH_API_KEY`      |
+| Text to speech    | Fish Audio `s3-pro-free`             | `FISH_API_KEY`      |
 | Voice activity    | Silero VAD, bundled — no credential  | —                   |
+
+The API selects the voice profile when a Room is published. Version 2 uses `s3-pro-free` for previews and live speech. Existing Rooms keep their pinned pipeline. Verify account limits with Fish before deployment.
 
 DeepSeek is reached through `@livekit/agents-plugin-openai` pointed at
 `https://api.deepseek.com`, with thinking disabled on every request: DeepSeek

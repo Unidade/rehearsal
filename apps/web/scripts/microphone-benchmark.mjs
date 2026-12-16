@@ -2,6 +2,7 @@ import { createElement, Profiler } from "react";
 import { createRoot } from "react-dom/client";
 import { VoiceDock } from "../src/components/rehearsal/voice-dock";
 import { MicrophoneCheckPanel } from "../src/components/rehearsal/microphone-check-panel";
+import { useMicrophoneCheck } from "../src/hooks/useMicrophoneCheck";
 import { useAudioStore } from "../src/stores/audio-store";
 import { getSharedAudioContext } from "../src/lib/browser-audio";
 
@@ -79,7 +80,12 @@ window.runBenchmark = async () => {
 			),
 		);
 	gain.gain.value = 0.1;
-	render(MicrophoneCheckPanel, { release: false });
+	const MicrophonePreview = () =>
+		createElement(MicrophoneCheckPanel, {
+			check: useMicrophoneCheck(true),
+			statusMessageId: "microphone-preview-status",
+		});
+	render(MicrophonePreview, {});
 	await sleep(600);
 	commits = 0;
 	await sleep(1000);

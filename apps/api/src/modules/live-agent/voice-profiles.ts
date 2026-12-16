@@ -33,12 +33,11 @@ const DEEPGRAM_STT_MODEL = {
 } as const
 
 /**
- * The `-free` suffix is what makes the model run without API credit: Fish
- * bills API usage separately from platform credits, so the paid `s2.1-pro`
- * answers 402 on a zero balance and takes the conversation down with it.
+ * Use the `-free` variant: `s2.1-pro` answered 402 on a zero API balance and
+ * took the conversation down with it, while `s3-pro-free` answers 200.
  */
 const FISH_TTS_MODEL = {
-  S2_1_PRO_FREE: 's2.1-pro-free',
+  S3_PRO_FREE: 's3-pro-free',
 } as const
 
 /** The installed LiveKit Agents defaults, stated so the recorded setup names them. */
@@ -97,7 +96,7 @@ function buildDeepgramDeepSeekFishPipeline(
     },
     tts: {
       provider: LIVE_AGENT_SPEECH_PROVIDER.FISH,
-      model: FISH_TTS_MODEL.S2_1_PRO_FREE,
+      model: FISH_TTS_MODEL.S3_PRO_FREE,
       voiceId: fishVoiceId,
       connection: LIVEKIT_DEFAULT_PROVIDER_CONNECTION,
     },
@@ -121,7 +120,7 @@ function buildDeepgramDeepSeekFishPipeline(
 const VOICE_PROFILES: readonly VoiceProfileDefinition[] = [
   {
     id: VOICE_PROFILE.PORTUGUESE_MALE,
-    version: 1,
+    version: 2,
     label: 'Masculina - Português (Brasil)',
     gender: 'male',
     voiceName: 'Homem novo',
@@ -137,7 +136,7 @@ const VOICE_PROFILES: readonly VoiceProfileDefinition[] = [
   },
   {
     id: VOICE_PROFILE.PORTUGUESE_FEMALE,
-    version: 1,
+    version: 2,
     label: 'Feminina - Português (Brasil)',
     gender: 'female',
     voiceName: 'Beatriz',
@@ -153,7 +152,7 @@ const VOICE_PROFILES: readonly VoiceProfileDefinition[] = [
   },
   {
     id: VOICE_PROFILE.ENGLISH_MALE,
-    version: 1,
+    version: 2,
     label: 'Male - English (United States)',
     gender: 'male',
     voiceName: 'Energetic Male',
@@ -169,7 +168,7 @@ const VOICE_PROFILES: readonly VoiceProfileDefinition[] = [
   },
   {
     id: VOICE_PROFILE.ENGLISH_FEMALE,
-    version: 1,
+    version: 2,
     label: 'Female - English (United States)',
     gender: 'female',
     voiceName: 'Laura',

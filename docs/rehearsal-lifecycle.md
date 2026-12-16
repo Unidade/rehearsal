@@ -83,7 +83,7 @@ Entry ceremony:
 Invitation -> Brief and goals -> Assets -> Device setup -> Start
 ```
 
-- Microphone setup is recommended, not required.
+- Voice Rooms require a live, unmuted microphone before Start. Students can retry permission or switch inputs. The level meter helps confirm a signal without requiring speech. Text-only Rooms skip capture.
 - When less than the full conversation duration remains before the due date, the brief shows the shortened time before Start.
 - Start records the initial mode from the Room's voice availability. Typed turns use the live channel while it is connected and the Fastify typed endpoint otherwise. Initial mode and actual message modality are recorded separately.
 - Each typed message carries a browser-generated client id on every send: a LiveKit stream attribute that the Agent keeps on the conversation item, or a field of the typed-turn command. The API stores at most one message per client id in a Rehearsal, so a resend never duplicates Evidence; resending a stored fallback message returns its stored reply or generates the one it never got. API retries stay on that endpoint after a live reconnect. The API authorizes each Evidence write in its transaction, including after generation. A typed generation has a 30-second deadline and must finish with a normal provider stop. A timeout, interrupted stream or output limit leaves the Student message available for retry without storing a fragment.

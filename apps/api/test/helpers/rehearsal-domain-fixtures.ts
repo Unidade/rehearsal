@@ -85,7 +85,7 @@ export function seedTestRoom(database: AppDatabase, input: RoomFixtureInput) {
         roomId: input.id,
         avatarAssetVersionId: avatar.id,
         backgroundAssetVersionId: background.id,
-        speechProfileVersionId: `${VOICE_PROFILE.PORTUGUESE_MALE}:v1`,
+        speechProfileVersionId: `${VOICE_PROFILE.PORTUGUESE_MALE}:v2`,
         voiceEnabled: input.voiceEnabled ?? true,
         automaticFeedbackVisible: input.automaticFeedbackVisible ?? false,
         createdAt,
