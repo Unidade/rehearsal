@@ -2,6 +2,11 @@ import { Mic, MicOff } from "lucide-react";
 import { memo } from "react";
 import { LiveWaveform } from "@/components/ui/live-waveform";
 import type { RehearsalBootPhase } from "@/hooks/useRehearsalBoot";
+import { useRehearsalMicrophoneSystemMute } from "@/hooks/useRehearsalMicrophoneSystemMute";
+import {
+	isRehearsalMicrophoneSystemMuteHintVisible,
+	REHEARSAL_MICROPHONE_SYSTEM_MUTE_HINT,
+} from "@/lib/rehearsal-microphone-system-mute";
 import { useAudioStore } from "@/stores/audio-store";
 
 /**
@@ -67,6 +72,13 @@ export const VoiceDock = memo(function VoiceDock({
 	const toggleMute = useAudioStore((s) => s.toggleMute);
 	const isMicReady = useAudioStore((s) => s.isMicReady);
 	const mockStream = useAudioStore((s) => s.userMediaStream);
+	const isMicrophoneSystemMuted =
+		useRehearsalMicrophoneSystemMute(microphoneTrack);
+	const isSystemMuteHintVisible = isRehearsalMicrophoneSystemMuteHintVisible({
+		phase,
+		isUserMuted: isMuted,
+		isSystemMuted: isMicrophoneSystemMuted,
+	});
 
 	const isReadOnly = phase === "read-only";
 	const isLive = phase === "live";
@@ -107,6 +119,24 @@ export const VoiceDock = memo(function VoiceDock({
 					className="max-w-xs rounded-full bg-background/70 px-3 py-1 text-center text-[11px] leading-4 text-muted-foreground backdrop-blur-sm"
 				>
 					{hint}
+				</p>
+			) : null}
+
+			{/*
+			 * The system (a hardware switch, another app, a call) can silence the
+			 * published track while the button still reads "on". Both sizes show
+			 * it: the compact card has no waveform on phones to give it away.
+			 */}
+			{isSystemMuteHintVisible ? (
+				<p
+					role="alert"
+					className={`rounded-2xl border border-destructive/40 bg-background/85 px-3 py-1 text-center text-destructive backdrop-blur-sm ${
+						compact
+							? "max-w-56 text-[10px] leading-3.5"
+							: "max-w-xs text-[11px] leading-4"
+					}`}
+				>
+					{REHEARSAL_MICROPHONE_SYSTEM_MUTE_HINT}
 				</p>
 			) : null}
 
