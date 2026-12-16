@@ -287,7 +287,9 @@ export async function finalizeRehearsal(
   // it. Doing this here rather than leaving it to the browser means a Rehearsal
   // finalized from another tab — or one the Student simply closed — cannot
   // leave an Agent running against a conversation that is over.
-  await endRehearsalLiveSession(fastify, rehearsalId)
+  await endRehearsalLiveSession(fastify, rehearsalId, {
+    deferFailedRoomClosure: true,
+  })
   return Result.ok({
     id: result.id,
     lifecycleState: result.lifecycleState,

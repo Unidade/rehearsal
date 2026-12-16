@@ -436,11 +436,26 @@ async function acquireRehearsalLiveAttachmentUntilSettled(
 export async function endRehearsalLiveSession(
   fastify: FastifyInstance,
   rehearsalId: string,
+  options: { deferFailedRoomClosure?: boolean } = {},
 ) {
   const session =
     await fastify.liveAgentSessionRepository.beginEndingCurrent(rehearsalId)
   if (!session) return { rehearsalId, stopped: true }
-  await fastify.liveAgentRoomGateway.closeRoom(session.liveKitRoomName)
+  const closure = await Result.tryPromise({
+    try: () => fastify.liveAgentRoomGateway.closeRoom(session.liveKitRoomName),
+    catch: (cause) =>
+      new LiveAgentSessionUnavailableError({ operation: 'close-session', cause }),
+  })
+  if (closure.isErr()) {
+    if (!options.deferFailedRoomClosure) throw closure.error.cause
+    // The grant is already revoked. Keep ENDING durable so the reconciler
+    // retries deletion without replaying the committed lifecycle command.
+    fastify.log.warn(
+      { rehearsalId, liveSessionId: session.id },
+      'live room closure deferred to lifecycle reconciliation',
+    )
+    return { rehearsalId, stopped: false }
+  }
   await fastify.liveAgentSessionRepository.finishEnding(session.id)
   return { rehearsalId, stopped: true }
 }
@@ -461,7 +476,9 @@ export async function endUnavailableRehearsalLiveSessions(
     .all()
   await Promise.all(
     sessions.map((session) =>
-      endRehearsalLiveSession(fastify, session.rehearsalId),
+      endRehearsalLiveSession(fastify, session.rehearsalId, {
+        deferFailedRoomClosure: true,
+      }),
     ),
   )
   return sessions.length

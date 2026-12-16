@@ -11,7 +11,7 @@ const persona = buildStakeholderPersona({
   description: 'Gerente de uma clínica pequena.',
   systemPrompt:
     'Você coordena o agendamento de consultas por telefone e planilhas. Descreva problemas concretos quando perguntado, sem inventar requisitos técnicos.',
-});
+}, 'pt-BR');
 const questions = [
   'Qual é o maior problema no agendamento hoje?',
   'Quem precisa usar o sistema e com quais permissões?',

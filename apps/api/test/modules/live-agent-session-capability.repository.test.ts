@@ -25,6 +25,7 @@ import {
   acquireRehearsalLiveAttachment,
   endAbandonedRehearsalLiveSessions,
   endRehearsalLiveSession,
+  endUnavailableRehearsalLiveSessions,
   readLiveAgentSessionContext,
   recordLiveAgentFailure,
   recordLiveAgentRuntime,
@@ -38,6 +39,7 @@ import type { LiveAgentRoomGateway } from '../../src/modules/live-agent/livekit.
 import { RehearsalNotEnteredError } from '../../src/modules/rehearsals/rehearsal-error'
 import { RehearsalInteractionUnavailableError } from '../../src/modules/rehearsals/rehearsal-lifecycle'
 import { finalizeRehearsal } from '../../src/modules/rehearsals/rehearsal.service'
+import { archiveRoom } from '../../src/modules/rooms/room.service'
 import { VOICE_PROFILE } from '../../src/modules/live-agent/voice-profiles'
 import {
   expectDomainResultError,
@@ -345,6 +347,68 @@ describe('Live Agent Session Capability Repository interface', () => {
     expect(
       await repository.findCurrent(fixture.grant.rehearsalId),
     ).toBeUndefined()
+  })
+
+  test('committed finalization survives failed LiveKit deletion and reconciliation retries only cleanup', async () => {
+    const fixture = await createLiveAgentSessionCapabilityFixture()
+    const { app, grant } = fixture
+    const repository = app.liveAgentSessionRepository
+    const created = await claimLiveAgentSessionProvisioning(repository, grant)
+    await repository.markActive(created.record.id, 'dispatch-1')
+    installRecordingLiveAgentRoomGateway(fixture)
+    const closeRoom = vi.spyOn(app.liveAgentRoomGateway, 'closeRoom')
+      .mockRejectedValueOnce(new Error('LiveKit unavailable'))
+      .mockRejectedValueOnce(new Error('LiveKit still unavailable'))
+
+    const completed = expectDomainResultValue(await finalizeRehearsal(
+      app, grant.rehearsalId, grant.studentId, { confirmConversationEnd: true },
+    ))
+    expect(completed.lifecycleState).toBe(REHEARSAL_LIFECYCLE_STATE.COMPLETED)
+    expect(await repository.resolve(created.liveAgentSessionToken)).toBeNull()
+    expect((await repository.findCurrent(grant.rehearsalId))?.status)
+      .toBe(LIVE_AGENT_SESSION_STATUS.ENDING)
+
+    const readRehearsal = () => app.db.select().from(rehearsals)
+      .where(eq(rehearsals.id, grant.rehearsalId)).get()
+    const persisted = await readRehearsal()
+    expect(persisted?.completedAt?.toISOString()).toBe(completed.completedAt)
+    await endUnavailableRehearsalLiveSessions(app)
+    expect((await repository.findCurrent(grant.rehearsalId))?.status)
+      .toBe(LIVE_AGENT_SESSION_STATUS.ENDING)
+    await endUnavailableRehearsalLiveSessions(app)
+    await endUnavailableRehearsalLiveSessions(app)
+    expect(closeRoom).toHaveBeenCalledTimes(3)
+    expect(await repository.findCurrent(grant.rehearsalId)).toBeUndefined()
+    expect(await readRehearsal()).toEqual(persisted)
+  })
+
+  test('archival also revokes access before deferring unavailable room cleanup', async () => {
+    const fixture = await createLiveAgentSessionCapabilityFixture()
+    const { app, grant } = fixture
+    const repository = app.liveAgentSessionRepository
+    const created = await claimLiveAgentSessionProvisioning(repository, grant)
+    await repository.markActive(created.record.id, 'dispatch-1')
+    installRecordingLiveAgentRoomGateway(fixture)
+    vi.spyOn(app.liveAgentRoomGateway, 'closeRoom')
+      .mockRejectedValueOnce(new Error('LiveKit unavailable'))
+
+    const archived = expectDomainResultValue(await archiveRoom(app, grant.roomId))
+    expect(archived.lifecycleState).toBe(ROOM_LIFECYCLE_STATE.ARCHIVED)
+    expect(await repository.resolve(created.liveAgentSessionToken)).toBeNull()
+    expect((await repository.findCurrent(grant.rehearsalId))?.status)
+      .toBe(LIVE_AGENT_SESSION_STATUS.ENDING)
+    await endUnavailableRehearsalLiveSessions(app)
+    expect(await repository.findCurrent(grant.rehearsalId)).toBeUndefined()
+  })
+
+  test('deferring room cleanup never hides a failure to persist revocation', async () => {
+    const { app, grant } = await createLiveAgentSessionCapabilityFixture()
+    const failure = new Error('revocation failed')
+    vi.spyOn(app.liveAgentSessionRepository, 'beginEndingCurrent')
+      .mockRejectedValueOnce(failure)
+    await expect(endRehearsalLiveSession(app, grant.rehearsalId, {
+      deferFailedRoomClosure: true,
+    })).rejects.toBe(failure)
   })
 
   test('rejects an expired capability', async () => {

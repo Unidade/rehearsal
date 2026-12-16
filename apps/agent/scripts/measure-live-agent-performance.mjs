@@ -91,7 +91,7 @@ const persona = buildStakeholderPersona({
   description: 'Gerente de uma clínica pequena.',
   systemPrompt:
     'Você coordena o agendamento de consultas por telefone e planilhas. Descreva problemas concretos quando perguntado, sem inventar requisitos técnicos.',
-});
+}, 'pt-BR');
 const model = 'deepseek-flash';
 const transportAgent = new Agent({ keepAlive: true });
 let activeLlm;

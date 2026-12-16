@@ -7,7 +7,11 @@ import {
 import { Result } from 'better-result'
 import { eq } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
-import { roomStakeholders } from '../../db/domain.schema.js'
+import {
+  roomExperienceConfigurations,
+  roomStakeholders,
+  speechProfileVersions,
+} from '../../db/domain.schema.js'
 import { StakeholderReplyEmptyError } from './stakeholder-conversation-error.js'
 import * as messageRepository from './message.repository.js'
 import { generateReply } from './stakeholder-language-model.gateway.js'
@@ -111,8 +115,24 @@ export async function replyToStudent(
       })
     }
     const configuration = await fastify.db
-      .select()
+      .select({
+        name: roomStakeholders.name,
+        description: roomStakeholders.description,
+        systemPrompt: roomStakeholders.systemPrompt,
+        pipeline: speechProfileVersions.pipeline,
+      })
       .from(roomStakeholders)
+      .innerJoin(
+        roomExperienceConfigurations,
+        eq(roomExperienceConfigurations.roomId, roomStakeholders.roomId),
+      )
+      .innerJoin(
+        speechProfileVersions,
+        eq(
+          speechProfileVersions.id,
+          roomExperienceConfigurations.speechProfileVersionId,
+        ),
+      )
       .where(eq(roomStakeholders.roomId, roomId))
       .get()
     const history = transcript.filter(
@@ -121,11 +141,7 @@ export async function replyToStudent(
 
     const replyResult = await generateReply(fastify, {
       systemPrompt: configuration
-        ? buildStakeholderPersona({
-            name: configuration.name,
-            description: configuration.description,
-            systemPrompt: configuration.systemPrompt,
-          })
+        ? buildStakeholderPersona(configuration, configuration.pipeline.locale)
         : null,
       history: history.map((message) => ({
         role: message.role,
