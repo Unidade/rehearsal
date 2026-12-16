@@ -4,8 +4,6 @@
 strict true
 
 env "DATABASE_PATH", encrypted: false, redacted: false
-# Local snapshots written by `pnpm --filter @rehearsal/api db:backup`.
-env "REHEARSAL_BACKUP_DIRECTORY", optional: true, encrypted: false, redacted: false
 env "PUBLIC_URL", type: "url", encrypted: false, redacted: false
 env "LIVEKIT_URL", type: "url", encrypted: false, redacted: false
 env "PORT", type: "port", encrypted: false, redacted: false

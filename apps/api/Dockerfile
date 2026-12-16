@@ -68,8 +68,8 @@ ENV WEB_CLIENT_ROOT=/app/web-client
 WORKDIR /app
 RUN groupadd -r appgroup \
 	&& useradd -r -g appgroup -m -d /home/appuser appuser \
-	&& mkdir -p /data /backups \
-	&& chown appuser:appgroup /data /backups
+	&& mkdir -p /data \
+	&& chown appuser:appgroup /data
 COPY --from=builder --chown=appuser:appgroup /deploy/api/ ./
 
 USER appuser

@@ -14,21 +14,6 @@
       "development": "./src/db/database.ts",
       "default": "./dist/db/database.js"
     },
-    "#db/database-backup": {
-      "types": "./src/db/database-backup.ts",
-      "development": "./src/db/database-backup.ts",
-      "default": "./dist/db/database-backup.js"
-    },
-    "#db/database-restore": {
-      "types": "./src/db/database-restore.ts",
-      "development": "./src/db/database-restore.ts",
-      "default": "./dist/db/database-restore.js"
-    },
-    "#db/turso-backup-destination": {
-      "types": "./src/db/turso-backup-destination.ts",
-      "development": "./src/db/turso-backup-destination.ts",
-      "default": "./dist/db/turso-backup-destination.js"
-    },
     "#modules/users/user.service": {
       "types": "./src/modules/users/user.service.ts",
       "development": "./src/modules/users/user.service.ts",
@@ -51,9 +36,6 @@
     "dev": "dotenvx run -q -f .env -f ../../.env -fk ../../.env.keys -- tsx watch --conditions=development src/server.ts",
     "db:generate": "drizzle-kit generate && node scripts/finalize-schema-migration.mjs",
     "db:migrate": "tsx scripts/migrate.ts",
-    "db:backup": "dotenvx run -q -f .env -f ../../.env -fk ../../.env.keys -- tsx --conditions=development scripts/backup-database.ts",
-    "db:restore": "dotenvx run -q -f .env -f ../../.env -fk ../../.env.keys -- tsx --conditions=development scripts/restore-database.ts",
-    "db:backup:measure": "tsx --conditions=development scripts/measure-snapshot-write-latency.ts",
     "user:provision": "dotenvx run -q -f .env -f ../../.env -fk ../../.env.keys -- tsx --conditions=development scripts/provision-user.ts",
     "rehearsal:reset": "dotenvx run -q -f .env -f ../../.env -fk ../../.env.keys -- tsx --conditions=development scripts/reset-rehearsal.ts",
     "instructor:bootstrap": "pnpm user:provision --role instructor",

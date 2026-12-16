@@ -33,14 +33,7 @@ env "LIVEKIT_NODE_IP", type: "ip", encrypted: false, redacted: false
 env "AI_DEBUG", type: "boolean", encrypted: false, redacted: false
 env "LOG_LEVEL", enum: ["fatal", "error", "warn", "info", "debug", "trace", "silent"], encrypted: false, redacted: false
 
-# Database backup job, read only by the profile-gated `backup` Compose
-# service (docs/deployment.md). Without the three Turso values it keeps local
-# snapshots only. The token is a group-scoped Turso platform API token.
-env "REHEARSAL_BACKUP_TURSO_API_TOKEN", optional: true
-env "REHEARSAL_BACKUP_TURSO_ORGANIZATION", optional: true, encrypted: false, redacted: false
-env "REHEARSAL_BACKUP_TURSO_GROUP", optional: true, encrypted: false, redacted: false
-env "REHEARSAL_BACKUP_LOCAL_RETENTION", optional: true, encrypted: false, redacted: false
-env "REHEARSAL_BACKUP_REMOTE_RETENTION", optional: true, encrypted: false, redacted: false
-env "REHEARSAL_BACKUP_TIMEOUT_SECONDS", optional: true, encrypted: false, redacted: false
-# A host directory for local snapshots instead of the rehearsal_backups volume.
-env "REHEARSAL_BACKUP_VOLUME", optional: true, encrypted: false, redacted: false
+# Only required by compose.backup.yaml.
+env "CF_ACCOUNT_ID", optional: true, encrypted: false, redacted: false
+env "R2_ACCESS_KEY", optional: true
+env "R2_SECRET_KEY", optional: true
