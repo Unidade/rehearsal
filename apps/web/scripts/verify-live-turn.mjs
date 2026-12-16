@@ -22,9 +22,29 @@ const port = execFileSync("pnpm", compose("port", "api", "3001"), {
 }).trim();
 assert.ok(port.endsWith("127.0.0.1:13001"), "Expected a running isolated API");
 const deny = process.argv.includes("--deny");
+const reconnect = process.argv.includes("--reconnect");
+assert.ok(!(deny && reconnect), "Run denial and reconnection separately");
 const fixture = readFileSync(
 	"apps/web/scripts/fixtures/avatar-lipsync-fish-pt-br.mp3",
 ).toString("base64");
+// A marker names the step and its elapsed time only, never a payload,
+// transcript or credential, so a timeout can be located from the output.
+const liveTurnVerificationStartedAt = performance.now();
+let liveTurnVerificationStep = "launch";
+function markLiveTurnVerificationStep(step) {
+	liveTurnVerificationStep = step;
+	console.log(
+		JSON.stringify({
+			step,
+			elapsedMs: Math.round(performance.now() - liveTurnVerificationStartedAt),
+		}),
+	);
+}
+const LIVE_TURN_EXPECTED_TRANSCRIPT_ROLES = ["assistant", "user", "assistant"];
+const LIVE_TURN_ACTIVITY_ANSWER = { type: "free_text", value: "Resumo de teste" };
+// Every message role, unfiltered, so an unexpected role fails the assertion.
+const listLiveTurnTranscriptRoles = (snapshot) =>
+	snapshot.messages.map((message) => message.role);
 (async () => {
 	const password = crypto.randomUUID();
 	const browser = await chromium.launch({
@@ -75,6 +95,7 @@ const fixture = readFileSync(
 		}
 		const teacher = await provision("instructor");
 		const page = await provision("student");
+		markLiveTurnVerificationStep("accounts provisioned");
 		const draft = await post(teacher, "instructor/scenarios", {
 			name: "Ensaio",
 			stakeholder: {
@@ -103,6 +124,7 @@ const fixture = readFileSync(
 		const entry = await post(page, "rehearsals/entry", {
 			key: draft.invitationCode,
 		});
+		markLiveTurnVerificationStep("rehearsal entered");
 		page.on("pageerror", (e) => console.log("page error", e.name));
 		page.on("console", (msg) => {
 			if (!msg.text().startsWith('{"event":"live_agent"')) return;
@@ -126,7 +148,16 @@ const fixture = readFileSync(
 			);
 		});
 		await page.addInitScript(
-			({ fixture, deny }) => {
+			({ fixture, deny, reconnect }) => {
+				if (reconnect) {
+					// Only the disposable stack's signaling socket. Media continues over RTC.
+					window.WebSocket = class extends WebSocket {
+						constructor(url, ...options) {
+							super(url, ...options);
+							if (new URL(url).port === "17880") window.liveKitSignal = this;
+						}
+					};
+				}
 				window.mics = [];
 				window.times = [];
 				const audio = new AudioContext();
@@ -169,52 +200,90 @@ const fixture = readFileSync(
 					return connect.call(this, node, ...args);
 				};
 			},
-			{ fixture, deny },
+			{ fixture, deny, reconnect },
 		);
 		await page.goto(origin + "/student/rehearsal/" + entry.rehearsalId);
 		const wait = (ms) => page.waitForTimeout(ms);
 		const start = page.getByText("Iniciar prática", { exact: true }).first();
 		await start.waitFor();
+		markLiveTurnVerificationStep("preparation shown");
+		if (deny) {
+			// A reload or navigation would drop this marker.
+			await page.evaluate(() => (window.preparationDocument = true));
+			const startButton = (disabled) =>
+				page.getByRole("button", {
+					name: "Iniciar prática",
+					exact: true,
+					disabled,
+				});
+			await page
+				.getByText(/^Acesso bloqueado/)
+				.first()
+				.waitFor({ timeout: 45000 });
+			assert.ok(await startButton(true).isVisible(), "Start must be disabled");
+			assert.equal(await page.evaluate(() => window.mics.length), 0);
+			console.log("Microphone denied with Start disabled and no input tracks");
+			await page.evaluate(() => (window.permissionRestored = true));
+			await page
+				.getByRole("button", { name: "Tentar de novo", exact: true })
+				.click();
+			await startButton(false).waitFor({ timeout: 45000 });
+			assert.deepEqual(
+				await page.evaluate(() => window.mics.map((d) => d.stream.active)),
+				[true],
+			);
+		}
 		await wait(3500);
 		await page.evaluate(() => (window.start = performance.now()));
 		await start.click();
 		if (deny) {
 			await page
-				.getByText(/Verifique a conexão e a permissão/)
-				.first()
-				.waitFor({ timeout: 45000 });
-			assert.equal(await page.evaluate(() => window.mics.length), 0);
-			console.log("Microphone denied and feedback shown");
-			await page.evaluate(() => {
-				window.permissionRestored = true;
-			});
-			await page
-				.getByRole("button", { name: "Tentar novamente" })
-				.first()
-				.click();
-			await page
 				.getByText("Ao vivo", { exact: true })
 				.first()
 				.waitFor({ timeout: 45000 });
+			await page.waitForFunction(() => window.mics.length > 1);
 			assert.deepEqual(
 				await page.evaluate(() => window.mics.map((d) => d.stream.active)),
-				[true],
+				[false, true],
 			);
-			console.log("Explicit retry recovered in the same document");
+			assert.equal(
+				await page.evaluate(() => window.preparationDocument),
+				true,
+				"Expected the same document",
+			);
+			console.log(
+				"Preview retry started in the same document with one live capture",
+			);
 			return;
 		}
 		await page
 			.getByText("Ao vivo", { exact: true })
 			.first()
 			.waitFor({ timeout: 45000 });
+		markLiveTurnVerificationStep("live");
 		await page.waitForFunction(() => window.times.length > 0);
+		markLiveTurnVerificationStep("greeting playing");
 		await wait(5500);
+		if (reconnect) {
+			await page.waitForFunction(
+				() => window.liveKitSignal?.readyState === WebSocket.OPEN,
+			);
+			const restored = page.waitForEvent("console", (message) =>
+				message.text().startsWith('{"event":"live_agent"') &&
+				JSON.parse(message.text()).stage === "reconnected",
+			);
+			await page.evaluate(() => window.liveKitSignal.close(4000, "smoke"));
+			await restored;
+			markLiveTurnVerificationStep("LiveKit signaling recovered");
+		}
 		assert.deepEqual(
 			await page.evaluate(() => window.mics.map((d) => d.stream.active)),
 			[false, true],
 		);
 		await page.evaluate(() => window.speak());
+		markLiveTurnVerificationStep("fixture injected");
 		await page.waitForFunction(() => window.times.some((t) => t > window.end));
+		markLiveTurnVerificationStep("reply playing");
 		const times = await page.evaluate(() => ({
 			avatarDpr: Array.from(document.querySelectorAll("canvas"))
 				.filter((c) => c.clientHeight > 100)
@@ -225,39 +294,148 @@ const fixture = readFileSync(
 			),
 		}));
 		console.log(times);
-		await wait(12000);
-		const button = page.getByRole("button", {
-			name: /^(Ativar|Desativar) microfone$/,
-		});
-		for (let i = 0; i < 6; i++) await button.click();
-		assert.equal(await page.evaluate(() => window.mics.length), 2);
-		await page.getByRole("button", { name: "Atividades" }).first().click();
-		await page.getByPlaceholder("Sua resposta…").fill("Resumo de teste");
-		await page.getByText("Salvar rascunho", { exact: true }).click();
-		page.once("dialog", (dialog) => dialog.accept());
-		await page.getByText("Finalizar prática", { exact: true }).click();
+		const readLiveTurnSnapshot = () =>
+			post(page, "rehearsals/entry", { key: entry.rehearsalId });
+		// The Agent stores each turn once its item completes. Waiting for the
+		// stored reply replaces a fixed pause before mute and finalization.
+		const replyPersistenceDeadline = Date.now() + 45000;
+		while (
+			listLiveTurnTranscriptRoles(await readLiveTurnSnapshot()).length <
+			LIVE_TURN_EXPECTED_TRANSCRIPT_ROLES.length
+		) {
+			if (Date.now() > replyPersistenceDeadline)
+				throw Error("Reply turn was not persisted within 45 s");
+			await wait(500);
+		}
+		markLiveTurnVerificationStep("reply persisted");
+		// Each click flips the mute intent at once; wait for the label and pressed
+		// state so every toggle lands, ending unmuted after an even count.
+		for (let toggle = 0; toggle < 6; toggle++) {
+			const muting = toggle % 2 === 0;
+			await page
+				.getByRole("button", {
+					name: muting ? "Desativar microfone" : "Ativar microfone",
+					exact: true,
+				})
+				.click();
+			await page
+				.getByRole("button", {
+					name: muting ? "Ativar microfone" : "Desativar microfone",
+					exact: true,
+					pressed: !muting,
+				})
+				.waitFor();
+		}
+		assert.deepEqual(
+			await page.evaluate(() => window.mics.map((d) => d.stream.active)),
+			[false, true],
+			"Mute toggles must keep the single live capture",
+		);
+		markLiveTurnVerificationStep("mute toggled");
+		await page.getByRole("tab", { name: /^Atividades/ }).click();
+		await page
+			.getByRole("tab", { name: /^Atividades/, selected: true })
+			.waitFor();
+		markLiveTurnVerificationStep("activities opened");
+		// Answers autosave; there is no explicit save action.
+		const activityResponseSave = page.waitForResponse(
+			(response) =>
+				response.request().method() === "POST" &&
+				response.url().endsWith("/activity-responses"),
+		);
+		await page
+			.getByPlaceholder("Sua resposta…")
+			.fill(LIVE_TURN_ACTIVITY_ANSWER.value);
+		assert.equal(
+			(await activityResponseSave).status(),
+			201,
+			"Autosave must store the Activity Response",
+		);
+		await page
+			.getByRole("status")
+			.filter({ hasText: /^Salva$/ })
+			.waitFor();
+		markLiveTurnVerificationStep("activity response autosaved");
+		await page
+			.getByRole("button", { name: "Finalizar prática", exact: true })
+			.click();
+		// Finalizing while conversing asks in an in-app dialog, not window.confirm.
+		const conversationEndConfirmation = page
+			.getByRole("alertdialog")
+			.filter({ hasText: "Encerrar a conversa e finalizar?" });
+		await conversationEndConfirmation.waitFor();
+		markLiveTurnVerificationStep("finalization confirmation open");
+		const finalization = page.waitForResponse(
+			(response) =>
+				response.request().method() === "POST" &&
+				response.url().endsWith("/finalization"),
+		);
+		await conversationEndConfirmation
+			.getByRole("button", { name: "Encerrar e finalizar", exact: true })
+			.click();
+		assert.equal(
+			(await finalization).status(),
+			200,
+			"Finalization must succeed",
+		);
+		markLiveTurnVerificationStep("finalized");
 		await page.waitForFunction(() =>
 			window.mics.every((d) => !d.stream.active),
 		);
-		const snapshot = await post(page, "rehearsals/entry", {
-			key: entry.rehearsalId,
-		});
-		assert.equal(snapshot.workspace.rehearsal.lifecycleState, "completed");
+		assert.equal(
+			await page.evaluate(() => window.mics.length),
+			2,
+			"Finalization must not open another capture",
+		);
+		markLiveTurnVerificationStep("inputs released");
+		const snapshot = await readLiveTurnSnapshot();
+		assert.equal(
+			snapshot.workspace.rehearsal.lifecycleState,
+			"completed",
+			"Rehearsal must be completed",
+		);
+		assert.ok(
+			snapshot.workspace.rehearsal.completedAt,
+			"Completed Rehearsal must record its completion time",
+		);
+		assert.equal(
+			snapshot.readOnlyReason,
+			"completed",
+			"Completed Rehearsal must be read-only",
+		);
 		assert.deepEqual(
-			snapshot.messages.map((m) => m.role),
-			["assistant", "user", "assistant"],
+			listLiveTurnTranscriptRoles(snapshot),
+			LIVE_TURN_EXPECTED_TRANSCRIPT_ROLES,
+			"Transcript must hold greeting, Student turn and reply in order",
 		);
 		const answers = await page.request.get(
 			origin + "/api/rehearsals/" + entry.rehearsalId + "/activity-responses",
 		);
-		assert.equal((await answers.json()).length, 1);
+		assert.equal(answers.status(), 200, "Activity Responses must be readable");
+		const expectedActivityResponses = [
+			{
+				activityId: snapshot.workspace.activities[0].id,
+				answer: LIVE_TURN_ACTIVITY_ANSWER,
+			},
+		];
+		for (const responses of [await answers.json(), snapshot.activityResponses])
+			assert.deepEqual(
+				responses.map(({ activityId, answer }) => ({ activityId, answer })),
+				expectedActivityResponses,
+				"Exactly the autosaved Activity Response must persist",
+			);
 		console.log(
-			"Finalized with ordered messages, one Activity Response and no live input tracks",
+			"Finalized with ordered messages, the exact Activity Response and no live input tracks",
 		);
 	} finally {
 		await browser.close();
 	}
 })().catch((e) => {
-	console.error(e.message.split("\n")[0]);
+	console.error(
+		"Failed after step " +
+			JSON.stringify(liveTurnVerificationStep) +
+			": " +
+			e.message.split("\n")[0],
+	);
 	process.exitCode = 1;
 });
