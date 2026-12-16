@@ -13,12 +13,12 @@ describe("unlockRehearsalAudioContextsFromUserGesture", () => {
 			state: "suspended",
 			resume,
 		};
-		function AudioContextConstructor() {
+		function createMockAudioContext() {
 			constructorSpy();
 			return context;
 		}
 		vi.stubGlobal("window", {
-			AudioContext: AudioContextConstructor,
+			AudioContext: createMockAudioContext,
 		});
 
 		const { unlockRehearsalAudioContextsFromUserGesture } = await import(
