@@ -6,7 +6,7 @@ import {
   REHEARSAL_MESSAGE_ROLE,
 } from '@rehearsal/shared'
 import { appendRehearsalMessageInTransaction } from '../conversations/message.repository.js'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { Result } from 'better-result'
 import {
   runDatabaseResultTransaction,
@@ -32,6 +32,8 @@ import {
   RehearsalLifecycleVersionConflictError,
   startRehearsal,
   type RehearsalCannotBeStartedFromCurrentStateError,
+  type RehearsalStudentConversationAlreadyActiveError,
+  type RehearsalStudentConversationCandidate,
   synchronizeRehearsalLifecycle,
   type RehearsalInitialInteractionMode,
   type RehearsalLifecycleJournalEventType,
@@ -547,10 +549,45 @@ function authorizeExpectedLifecycleVersion(
       )
 }
 
+/**
+ * The Student's other Rehearsals that were Conversing, each synchronized to
+ * `now` inside the caller's write transaction. Materializing an elapsed clock
+ * here (Completing, or Expired at the due date) is what releases the Student
+ * before the reconciler gets to it. The write transaction serializes Starts,
+ * so two concurrent Starts cannot both see no conversation.
+ */
+async function loadSynchronizedStudentConversationCandidates(
+  transaction: AppDatabaseTransaction,
+  studentId: string,
+  exceptRehearsalId: string,
+  now: Date,
+): Promise<Result<RehearsalStudentConversationCandidate[], RehearsalLifecycleLoadError>> {
+  const conversing = await transaction
+    .select({ rehearsal: rehearsals, room: rooms })
+    .from(rehearsals)
+    .innerJoin(rooms, eq(rooms.id, rehearsals.roomId))
+    .where(
+      and(
+        eq(rehearsals.studentId, studentId),
+        eq(rehearsals.lifecycleState, REHEARSAL_LIFECYCLE_STATE.CONVERSING),
+        ne(rehearsals.id, exceptRehearsalId),
+      ),
+    )
+    .all()
+  const candidates: RehearsalStudentConversationCandidate[] = []
+  for (const row of conversing) {
+    const recordResult = await synchronizeRehearsalLifecycleRow(transaction, row.rehearsal, row.room, now)
+    if (recordResult.isErr()) return recordResult
+    candidates.push({ rehearsalId: recordResult.value.rehearsalId, snapshot: recordResult.value.snapshot })
+  }
+  return Result.ok(candidates)
+}
+
 type RehearsalStartError =
   | RehearsalLifecycleLoadError
   | RehearsalNotFoundError
   | RehearsalCannotBeStartedFromCurrentStateError
+  | RehearsalStudentConversationAlreadyActiveError
   | import('../conversations/stakeholder-conversation-error.js').RehearsalMessageIdentityConflictError
 
 /**
@@ -589,7 +626,19 @@ export async function startPersistedRehearsal(
         command.expectedLifecycleVersion,
       )
       if (versionResult.isErr()) return versionResult
-      const startResult = startRehearsal(record.snapshot, command, now)
+      const candidatesResult = await loadSynchronizedStudentConversationCandidates(
+        tx,
+        studentId,
+        rehearsalId,
+        now,
+      )
+      if (candidatesResult.isErr()) return candidatesResult
+      const startResult = startRehearsal(
+        record.snapshot,
+        command,
+        now,
+        candidatesResult.value,
+      )
       if (startResult.isErr()) return startResult
       const commitResult = await commitRehearsalLifecycleTransition(
         tx,

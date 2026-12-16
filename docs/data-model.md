@@ -99,6 +99,8 @@ Não há relação muitos-para-muitos que exija outro pivô. Estados e tipos fin
 
 Salvar uma resposta sincroniza o ciclo de vida, autoriza o Estudante, valida a Atividade e grava resposta/avaliação na mesma transação. Finalize valida as respostas obrigatórias e encerra o Ensaio atomicamente. `expectedRevision` recusa edições e avaliações obsoletas sem apagar o feedback válido.
 
+Start sincroniza as outras conversas do Estudante e recusa uma segunda conversa ativa na mesma transação de escrita (`BEGIN IMMEDIATE`), então Starts concorrentes não veem ambos nenhuma conversa. O gatilho `tr_ensaios_conversa_ativa_unica` recusa qualquer outra transição para `conversing` enquanto o Estudante tiver um Ensaio nesse estado; ele não altera linhas existentes, e conflitos anteriores à migração se resolvem pelo relógio da conversa.
+
 Transações de escrita compartilham uma fila assíncrona por banco e retries limitados de contenção SQLite. Chamadas a provedores ficam fora delas. `runDatabaseResultTransaction` desfaz escritas ao retornar Err; Start, Finalize e salvamento preservam uma transição de prazo já sincronizada mesmo quando o comando é recusado.
 
 FKs, CHECKs e gatilhos garantem contexto da Sala, compatibilidade de tipo/opção, autoria, publicação completa, conteúdo publicado imutável e bloqueio de respostas em estados terminais. FKs compostas `NO ACTION` diferidas verificam revisão e opção no commit, permitindo excluir o agregado sem violar temporariamente a ordem de seus filhos. Versões e mídias referenciadas não podem ser removidas.
