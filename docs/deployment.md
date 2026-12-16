@@ -105,14 +105,14 @@ The reconnection run closes the browser's LiveKit signaling socket after the gre
 
 Use the backup overlay on one production host only. Fastify writes SQLite in WAL mode on the named volume. [Litestream](https://litestream.io/guides/s3-compatible/#cloudflare-r2) shares that volume and ships changes every minute to `rehearsal-backup/production` in Cloudflare R2. Outages can extend the recovery gap. Litestream takes daily snapshots and manages seven days of retention. Keep the bucket private with Standard storage and no object expiration. Keep the cold archive below for media.
 
-Create an [R2 Object Read & Write token](https://developers.cloudflare.com/r2/api/tokens/) scoped to this bucket. Store the account ID as plaintext and enter the S3 access key ID and secret at the encrypted prompts.
+For credential rotation, create an [R2 Object Read & Write token](https://developers.cloudflare.com/r2/api/tokens/) scoped to this bucket. The root .env already contains the encrypted keys. For a new account, store the account ID as plaintext and enter the S3 access key ID and secret at the encrypted prompts.
 
 ```sh
 pnpm -s env:set CF_ACCOUNT_ID "$account_id" --plain
 pnpm env:set R2_ACCESS_KEY
 pnpm env:set R2_SECRET_KEY
-pnpm compose -f compose.backup.yaml up -d
-pnpm compose -f compose.backup.yaml logs --tail 50 backup
+pnpm compose:production -f compose.backup.yaml up -d
+pnpm compose:production -f compose.backup.yaml logs --tail 50 backup
 ```
 
 Include `-f compose.backup.yaml` on subsequent production Compose commands. Watch for sync errors and growing WAL files. Stop the sidecar with the API before cold archives or volume changes. Never start a second writer against the same prefix.

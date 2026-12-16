@@ -48,7 +48,6 @@ Validate these boundaries in a running environment:
 - Review a completed Rehearsal while its Student has the workspace open in a browser, and confirm the per-response feedback and the "Parecer do instrutor" card appear without a reload. Review one still in progress and confirm the Student sees nothing until it is read-only, and that the dashboard's "feedback disponível" link then lands on the card.
 - Exercise Sheet interactions on mobile browsers with screen readers, software keyboards, text zoom, reduced motion, detent gestures, and rotation.
 - Exercise durable acquisition with independent API processes against a file database before claiming multi-process concurrency validation.
-- Verify a restore from R2 with the deployment credentials before relying on replication.
 
 ## Verification
 
