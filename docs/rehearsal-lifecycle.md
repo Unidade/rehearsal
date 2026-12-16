@@ -56,7 +56,9 @@ Two Fastify modules own the lifecycle:
 
 Routes validate input, call one module operation, and map its Result. Expected failures are domain-qualified tagged errors (for example `RehearsalRequiredActivityResponsesMissingError`) that map to equally explicit HTTP codes (`REHEARSAL_REQUIRED_ACTIVITY_RESPONSES_MISSING`). The browser receives plain JSON, never Result instances.
 
-Every Student read and command first synchronizes due transitions, in the same transaction that authorizes it, scoped to that Student's own Rehearsal. A background reconciler also materializes overdue records every 30 seconds, each Rehearsal in its own transaction so a corrupted record is logged and skipped without blocking the rest; command correctness never depends on it.
+Every Student read and command first synchronizes due transitions in the transaction that authorizes it, scoped to that Student's own Rehearsal. A background reconciler also materializes overdue records every 30 seconds. It processes each Rehearsal in its own transaction so a corrupted record can be logged and skipped without blocking the rest.
+
+After finalization or archival commits, Fastify revokes the live session grant before requesting LiveKit room deletion. If deletion fails, the command still reports the committed outcome. The session remains in `ending` and the reconciler retries deletion on subsequent passes. Only successful deletion or confirmation that the room is already gone allows cleanup to finish.
 
 Snapshots carry the decisions the browser renders:
 
