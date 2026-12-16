@@ -62,6 +62,8 @@ pnpm build
 
 ### Local microphone feedback
 
+A voice Room waits for a live, unmuted preview track. Permission denial, device loss and hardware mute keep Start disabled. Retry reopens the selected input. Quiet audio never blocks Start. Text-only Rooms skip capture. During connection, microphone publication and mute changes run in sequence and follow the latest Student choice.
+
 The setup panel owns a temporary capture until release. The live dock borrows LiveKit’s microphone publication and follows track restarts. Both meters use a 512-sample RMS window on the shared playback context, a −60 dBFS floor, immediate attack, and a 45 ms release. The history stops moving at silence. Reduced motion switches to a level bar. Neither analyser connects input to speakers. Only the runtime and SDK stop published tracks.
 
 Run `pnpm --dir apps/web exec vite --port 5189 --strictPort`, then `pnpm exec node apps/web/scripts/verify-microphone.mjs` with Playwright available (or PLAYWRIGHT_PATH pointing to its installation and CHROMIUM_PATH to the browser). The harness profiles the setup and dock in Chromium at desktop and mobile width with 4× mobile CPU throttling. It substitutes a Web Audio source with alternating amplitudes and pauses, holds speech activity off, and saves DevTools traces in /tmp. Use the same scripts against the original source for comparison.

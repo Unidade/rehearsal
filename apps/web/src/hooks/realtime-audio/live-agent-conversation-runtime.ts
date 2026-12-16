@@ -240,6 +240,7 @@ export class LiveAgentConversationRuntime {
 	#playbackGestureCleanup: (() => void) | null = null;
 	#greetingSeen = false;
 	#releaseMicrophone: (() => void) | null = null;
+	/** A `setMicrophoneEnabled` call is in flight; later toggles wait for it. */
 	#mutePending = false;
 	#diagnostics?: LiveAgentDiagnostics;
 
@@ -265,6 +266,36 @@ export class LiveAgentConversationRuntime {
 			useAudioStore.setState({ microphoneTrack: null });
 		};
 		update();
+	}
+
+	/**
+	 * Brings the room's microphone to the Student's mute intent.
+	 *
+	 * Overlapping `setMicrophoneEnabled` calls race each other, so the join's
+	 * publication and every toggle come through here one call at a time. A
+	 * toggle made meanwhile only records its intent in the store; each settled
+	 * call is followed by another while that intent differs from what was
+	 * applied. A room that is no longer current is left alone, and a rejection
+	 * propagates to the caller.
+	 */
+	async #applyMicrophoneMuteIntent(
+		room: LiveAgentConversationRoom,
+		muted: boolean,
+	) {
+		this.#mutePending = true;
+		try {
+			let applied = muted;
+			await room.localParticipant.setMicrophoneEnabled(!applied);
+			while (
+				this.#room === room &&
+				useAudioStore.getState().isMuted !== applied
+			) {
+				applied = useAudioStore.getState().isMuted;
+				await room.localParticipant.setMicrophoneEnabled(!applied);
+			}
+		} finally {
+			if (this.#room === room) this.#mutePending = false;
+		}
 	}
 
 	#microphoneFailed() {
@@ -474,12 +505,15 @@ export class LiveAgentConversationRuntime {
 			// both are settled by this one call — but only where voice is allowed.
 			// In a text-only Room publishing is skipped entirely, which is what
 			// keeps `getUserMedia` (and its permission prompt) out of the boot.
+			// Mute toggles made before this settles only record their intent;
+			// this publication applies the latest one.
 			const isVoiceEnabled = this.#options.isVoiceEnabled();
 			if (isVoiceEnabled) {
 				const publishing = performance.now();
 				try {
-					await room.localParticipant.setMicrophoneEnabled(
-						!useAudioStore.getState().isMuted,
+					await this.#applyMicrophoneMuteIntent(
+						room,
+						useAudioStore.getState().isMuted,
 					);
 					diagnostics.record("microphone_ready", {
 						durationMs: performance.now() - publishing,
@@ -797,19 +831,12 @@ export class LiveAgentConversationRuntime {
 		// deliberately never published.
 		if (!this.#options.isVoiceEnabled()) return;
 		const room = this.#room;
-		if (!room || this.#mutePending) return;
-		this.#mutePending = true;
-		void room.localParticipant
-			.setMicrophoneEnabled(!muted)
-			.then(() => {
-				if (this.#room !== room) return;
-				this.#mutePending = false;
-				const latest = useAudioStore.getState().isMuted;
-				if (latest !== muted) this.setMicMuted(latest);
-			})
-			.catch(() => {
-				if (this.#room === room) this.#microphoneFailed();
-			});
+		// While the join or an earlier toggle owns the microphone, the store
+		// already holds this intent and that call applies it once it settles.
+		if (!room || this.#isConnecting || this.#mutePending) return;
+		void this.#applyMicrophoneMuteIntent(room, muted).catch(() => {
+			if (this.#room === room) this.#microphoneFailed();
+		});
 	};
 
 	setOutputVolume = (volume: number) => {

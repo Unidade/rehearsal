@@ -113,6 +113,15 @@ function connectionStatus() {
 	return useAudioStore.getState().liveAgentConnection;
 }
 
+/** What the voice dock's toggle does: record the intent, then ask the runtime. */
+function toggleStudentMute(
+	runtime: LiveAgentConversationRuntime,
+	muted: boolean,
+) {
+	useAudioStore.getState().setMuted(muted);
+	runtime.setMicMuted(muted);
+}
+
 describe("LiveAgentConversationRuntime", () => {
 	beforeEach(() => {
 		vi.useFakeTimers();
@@ -362,6 +371,85 @@ describe("LiveAgentConversationRuntime", () => {
 		await vi.advanceTimersByTimeAsync(0);
 		expect(rooms[0].microphoneTrack.stop).toHaveBeenCalledOnce();
 		expect(connectionStatus().status).toBe("failed");
+	});
+
+	it("holds mute toggles made while joining until the delayed publication settles, then applies the latest", async () => {
+		const { runtime, rooms, dependencies } =
+			createLiveAgentConversationHarness();
+		const joined = deferred<void>();
+		const published = deferred<undefined>();
+		dependencies.createRoom.mockImplementationOnce(() => {
+			const room = new FakeLiveKitRoom();
+			room.connect.mockImplementationOnce(() => joined.promise);
+			room.localParticipant.setMicrophoneEnabled.mockImplementationOnce(
+				() => published.promise,
+			);
+			rooms.push(room);
+			return room;
+		});
+
+		const connecting = runtime.connect();
+		await vi.advanceTimersByTimeAsync(0);
+		const publish = rooms[0].localParticipant.setMicrophoneEnabled;
+		toggleStudentMute(runtime, true);
+		expect(publish).not.toHaveBeenCalled();
+
+		joined.resolve();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(publish.mock.calls).toEqual([[false]]);
+		for (const muted of [false, true, false]) {
+			toggleStudentMute(runtime, muted);
+		}
+		expect(publish.mock.calls).toEqual([[false]]);
+
+		published.resolve(undefined);
+		await connecting;
+
+		expect(publish.mock.calls).toEqual([[false], [true]]);
+		expect(useAudioStore.getState().isMicReady).toBe(true);
+		runtime.release();
+	});
+
+	it("leaves a torn-down Room's delayed publication alone and serializes its replacement", async () => {
+		const { runtime, rooms, dependencies } =
+			createLiveAgentConversationHarness();
+		const published = deferred<undefined>();
+		dependencies.createRoom.mockImplementationOnce(() => {
+			const room = new FakeLiveKitRoom();
+			room.localParticipant.setMicrophoneEnabled.mockImplementationOnce(
+				() => published.promise,
+			);
+			rooms.push(room);
+			return room;
+		});
+
+		const connecting = runtime.connect();
+		await vi.advanceTimersByTimeAsync(0);
+		const dropped = rooms[0];
+		const droppedPublish = dropped.localParticipant.setMicrophoneEnabled;
+		expect(droppedPublish.mock.calls).toEqual([[true]]);
+		toggleStudentMute(runtime, true);
+		// A dropped connection keeps the Student's mute for its replacement.
+		dropped.state = ConnectionState.Disconnected;
+		dropped.emit(RoomEvent.Disconnected, DisconnectReason.SIGNAL_CLOSE);
+		expect(connectionStatus()).toEqual({ status: "reconnecting" });
+		dropped.microphoneTrack.stop.mockClear();
+
+		published.resolve(undefined);
+		await connecting;
+
+		expect(droppedPublish.mock.calls).toEqual([[true]]);
+		// The track the late publication produced is stopped, not adopted.
+		expect(dropped.microphoneTrack.stop).toHaveBeenCalledOnce();
+		expect(useAudioStore.getState().isMicReady).toBe(false);
+
+		await vi.advanceTimersByTimeAsync(LIVE_AGENT_RECONNECT_DELAYS_MS[0]);
+		const publish = rooms[1].localParticipant.setMicrophoneEnabled;
+		expect(publish.mock.calls).toEqual([[false]]);
+		toggleStudentMute(runtime, false);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(publish.mock.calls).toEqual([[false], [true]]);
+		runtime.release();
 	});
 
 	it("reports a denied microphone and waits for an explicit retry", async () => {
