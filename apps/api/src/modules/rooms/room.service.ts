@@ -425,7 +425,9 @@ export async function archiveRoom(fastify: FastifyInstance, roomId: string) {
     .all()
   await Promise.all(
     roomRehearsals.map((rehearsal) =>
-      endRehearsalLiveSession(fastify, rehearsal.id),
+      endRehearsalLiveSession(fastify, rehearsal.id, {
+        deferFailedRoomClosure: true,
+      }),
     ),
   )
   return result
