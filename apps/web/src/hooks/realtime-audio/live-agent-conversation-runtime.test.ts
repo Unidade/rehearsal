@@ -82,8 +82,13 @@ const ATTACHMENT = {
 	},
 };
 
+const LIVE_AGENT_UNAVAILABLE_CONNECTION_STATE = {
+	status: "failed",
+	failure: { code: LIVE_AGENT_FAILURE_CODE.SERVICE_UNAVAILABLE },
+};
+
 function createLiveAgentConversationHarness(
-	options: { isVoiceEnabled?: boolean } = {},
+	options: { isVoiceEnabled?: boolean; isAgentPresent?: boolean } = {},
 ) {
 	const rooms: FakeLiveKitRoom[] = [];
 	const gestureTarget = new EventTarget();
@@ -91,6 +96,7 @@ function createLiveAgentConversationHarness(
 		acquireAttachment: vi.fn(async () => ATTACHMENT),
 		createRoom: vi.fn((): LiveAgentConversationRoom => {
 			const room = new FakeLiveKitRoom();
+			if (options.isAgentPresent) room.joinAgent();
 			rooms.push(room);
 			return room;
 		}),
@@ -111,6 +117,15 @@ function createLiveAgentConversationHarness(
 
 function connectionStatus() {
 	return useAudioStore.getState().liveAgentConnection;
+}
+
+/** LiveKit's own transport recovery: the same Room comes back, with no new join. */
+function recoverLiveKitRoomTransport(room: FakeLiveKitRoom) {
+	room.state = ConnectionState.Reconnecting;
+	room.emit(RoomEvent.ConnectionStateChanged, ConnectionState.Reconnecting);
+	room.state = ConnectionState.Connected;
+	room.emit(RoomEvent.ConnectionStateChanged, ConnectionState.Connected);
+	room.emit(RoomEvent.Reconnected);
 }
 
 /** What the voice dock's toggle does: record the intent, then ask the runtime. */
@@ -285,6 +300,123 @@ describe("LiveAgentConversationRuntime", () => {
 			failure: { code: LIVE_AGENT_FAILURE_CODE.SERVICE_UNAVAILABLE },
 		});
 		expect(rooms[0].disconnect).not.toHaveBeenCalled();
+	});
+
+	it("waits for an Agent missing after a reconnection and drops that deadline when it returns", async () => {
+		const { runtime, rooms } = createLiveAgentConversationHarness({
+			isAgentPresent: true,
+		});
+		await runtime.connect();
+		expect(connectionStatus()).toEqual({ status: "connected" });
+		const room = rooms[0];
+
+		room.remoteParticipants.delete(AGENT.identity);
+		recoverLiveKitRoomTransport(room);
+		expect(connectionStatus()).toEqual({ status: "connecting" });
+		expect(vi.getTimerCount()).toBe(1);
+
+		await vi.advanceTimersByTimeAsync(LIVE_AGENT_READY_TIMEOUT_MS / 2);
+		room.emit(RoomEvent.ParticipantConnected, room.joinAgent());
+		expect(connectionStatus()).toEqual({ status: "connected" });
+		expect(vi.getTimerCount()).toBe(0);
+
+		await vi.advanceTimersByTimeAsync(LIVE_AGENT_READY_TIMEOUT_MS);
+		expect(connectionStatus()).toEqual({ status: "connected" });
+		runtime.release();
+	});
+
+	it("reports an Agent still missing after a reconnection once the deadline passes, keeps the Room, and accepts a late Agent", async () => {
+		const { runtime, rooms } = createLiveAgentConversationHarness({
+			isAgentPresent: true,
+		});
+		await runtime.connect();
+		const room = rooms[0];
+
+		room.remoteParticipants.delete(AGENT.identity);
+		recoverLiveKitRoomTransport(room);
+		await vi.advanceTimersByTimeAsync(LIVE_AGENT_READY_TIMEOUT_MS - 1);
+		expect(connectionStatus()).toEqual({ status: "connecting" });
+		await vi.advanceTimersByTimeAsync(1);
+
+		expect(connectionStatus()).toEqual(LIVE_AGENT_UNAVAILABLE_CONNECTION_STATE);
+		expect(room.disconnect).not.toHaveBeenCalled();
+		expect(runtime.isConnected()).toBe(true);
+
+		room.emit(RoomEvent.ParticipantConnected, room.joinAgent());
+		expect(connectionStatus()).toEqual({ status: "connected" });
+		runtime.release();
+	});
+
+	it("keeps one readiness deadline across repeated reconnections without the Agent", async () => {
+		const { runtime, rooms } = createLiveAgentConversationHarness({
+			isAgentPresent: true,
+		});
+		await runtime.connect();
+		const room = rooms[0];
+		room.remoteParticipants.delete(AGENT.identity);
+
+		recoverLiveKitRoomTransport(room);
+		await vi.advanceTimersByTimeAsync(LIVE_AGENT_READY_TIMEOUT_MS - 1000);
+		recoverLiveKitRoomTransport(room);
+		recoverLiveKitRoomTransport(room);
+		expect(connectionStatus()).toEqual({ status: "connecting" });
+		expect(vi.getTimerCount()).toBe(1);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(connectionStatus()).toEqual(LIVE_AGENT_UNAVAILABLE_CONNECTION_STATE);
+
+		// Once the deadline has passed, a reconnection that still finds no Agent
+		// reports it again instead of starting another wait.
+		recoverLiveKitRoomTransport(room);
+		expect(connectionStatus()).toEqual(LIVE_AGENT_UNAVAILABLE_CONNECTION_STATE);
+		expect(vi.getTimerCount()).toBe(0);
+
+		// A returning Agent ends that absence, so a later one gets a full deadline.
+		room.emit(RoomEvent.ParticipantConnected, room.joinAgent());
+		expect(connectionStatus()).toEqual({ status: "connected" });
+		room.remoteParticipants.delete(AGENT.identity);
+		recoverLiveKitRoomTransport(room);
+		expect(connectionStatus()).toEqual({ status: "connecting" });
+		expect(vi.getTimerCount()).toBe(1);
+
+		runtime.release();
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("drops the join's readiness deadline when a reconnection finds the Agent", async () => {
+		const { runtime, rooms } = createLiveAgentConversationHarness();
+		await runtime.connect();
+		expect(connectionStatus()).toEqual({ status: "connecting" });
+
+		rooms[0].joinAgent();
+		recoverLiveKitRoomTransport(rooms[0]);
+		expect(connectionStatus()).toEqual({ status: "connected" });
+		expect(vi.getTimerCount()).toBe(0);
+
+		await vi.advanceTimersByTimeAsync(LIVE_AGENT_READY_TIMEOUT_MS);
+		expect(connectionStatus()).toEqual({ status: "connected" });
+		runtime.release();
+	});
+
+	it("gives a replacement Room its own readiness deadline, untouched by the dropped Room's", async () => {
+		const { runtime, rooms } = createLiveAgentConversationHarness();
+		await runtime.connect();
+		const elapsedBeforeDrop = LIVE_AGENT_READY_TIMEOUT_MS / 2;
+		await vi.advanceTimersByTimeAsync(elapsedBeforeDrop);
+		rooms[0].state = ConnectionState.Disconnected;
+		rooms[0].emit(RoomEvent.Disconnected, DisconnectReason.SIGNAL_CLOSE);
+		await vi.advanceTimersByTimeAsync(LIVE_AGENT_RECONNECT_DELAYS_MS[0]);
+		expect(rooms).toHaveLength(2);
+		expect(connectionStatus()).toEqual({ status: "connecting" });
+
+		// Past the dropped Room's deadline, short of the replacement's.
+		await vi.advanceTimersByTimeAsync(elapsedBeforeDrop);
+		expect(connectionStatus()).toEqual({ status: "connecting" });
+		await vi.advanceTimersByTimeAsync(
+			LIVE_AGENT_READY_TIMEOUT_MS - elapsedBeforeDrop,
+		);
+		expect(connectionStatus()).toEqual(LIVE_AGENT_UNAVAILABLE_CONNECTION_STATE);
+		expect(rooms).toHaveLength(2);
+		runtime.release();
 	});
 
 	it("releases the Room when the Agent had already failed before the join, so a retry can connect", async () => {

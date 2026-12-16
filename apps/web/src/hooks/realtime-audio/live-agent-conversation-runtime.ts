@@ -235,7 +235,13 @@ export class LiveAgentConversationRuntime {
 	#shouldStayConnected = false;
 	#reconnectAttempts = 0;
 	#reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+	/**
+	 * The deadline for the Agent's current absence from the current Room. One
+	 * absence keeps one deadline however often the Room reconnects meanwhile.
+	 */
 	#agentReadyTimer: ReturnType<typeof setTimeout> | null = null;
+	/** The current absence has already outlasted its deadline. */
+	#agentReadyDeadlineExpired = false;
 	#playback: LiveAgentConversationPlayback | null = null;
 	#playbackGestureCleanup: (() => void) | null = null;
 	#greetingSeen = false;
@@ -319,10 +325,65 @@ export class LiveAgentConversationRuntime {
 			.setLiveAgentConnection({ status: "failed", failure });
 	}
 
-	#clearAgentReadyTimer() {
+	/** Ends the Agent's current absence: its deadline and whether it passed. */
+	#clearAgentReadyDeadline() {
+		this.#agentReadyDeadlineExpired = false;
 		if (!this.#agentReadyTimer) return;
 		clearTimeout(this.#agentReadyTimer);
 		this.#agentReadyTimer = null;
+	}
+
+	/** The Agent was observed in the current Room, possibly after its deadline. */
+	#markLiveAgentReady(diagnostics: LiveAgentDiagnostics) {
+		this.#clearAgentReadyDeadline();
+		const audio = useAudioStore.getState();
+		if (audio.liveAgentConnection.status === "connected") return;
+		diagnostics.record("agent_ready");
+		audio.setLiveAgentConnection({ status: "connected" });
+	}
+
+	/**
+	 * Settles readiness from the Room's participant snapshot, once the join has
+	 * published and again after each LiveKit reconnection, since neither
+	 * guarantees a participant event for an Agent that is already there or has
+	 * gone.
+	 *
+	 * An absent Agent gets one deadline. A reconnection while it runs keeps it
+	 * rather than restarting it, and once it has passed a reconnection that
+	 * still finds no Agent reports the failure again without a new wait. Agent
+	 * events still recover the Room after the deadline.
+	 */
+	#settleLiveAgentReadiness(
+		room: LiveAgentConversationRoom,
+		isCurrent: () => boolean,
+		diagnostics: LiveAgentDiagnostics,
+	) {
+		if (hasConnectedLiveAgentParticipant(room.remoteParticipants.values())) {
+			this.#markLiveAgentReady(diagnostics);
+			return;
+		}
+		if (this.#agentReadyDeadlineExpired) {
+			this.#setConnectionFailure({
+				code: LIVE_AGENT_FAILURE_CODE.SERVICE_UNAVAILABLE,
+			});
+			return;
+		}
+		useAudioStore.getState().setLiveAgentConnection({ status: "connecting" });
+		if (this.#agentReadyTimer) return;
+		const deadline = setTimeout(() => {
+			if (this.#agentReadyTimer !== deadline) return;
+			this.#agentReadyTimer = null;
+			if (!isCurrent()) return;
+			this.#agentReadyDeadlineExpired = true;
+			diagnostics.record("agent_ready_timeout");
+			// Readiness is observational. Never turn a delayed participant update
+			// into CLIENT_REQUEST_LEAVE by disconnecting a healthy room: the server
+			// still owns the session, and a late Agent recovers it.
+			this.#setConnectionFailure({
+				code: LIVE_AGENT_FAILURE_CODE.SERVICE_UNAVAILABLE,
+			});
+		}, LIVE_AGENT_READY_TIMEOUT_MS);
+		this.#agentReadyTimer = deadline;
 	}
 
 	#clearReconnectTimer() {
@@ -374,7 +435,7 @@ export class LiveAgentConversationRuntime {
 		this.#releaseMicrophone = null;
 		this.#mutePending = false;
 		this.#isConnecting = false;
-		this.#clearAgentReadyTimer();
+		this.#clearAgentReadyDeadline();
 		const room = this.#room;
 		this.#room = null;
 		if (room) {
@@ -530,27 +591,9 @@ export class LiveAgentConversationRuntime {
 				return;
 			}
 
-			const agentIsReady = hasConnectedLiveAgentParticipant(
-				room.remoteParticipants.values(),
-			);
-
 			this.#isConnecting = false;
 			this.#reconnectAttempts = 0;
-			useAudioStore.getState().setLiveAgentConnection({
-				status: agentIsReady ? "connected" : "connecting",
-			});
-			if (agentIsReady) diagnostics.record("agent_ready");
-			if (!agentIsReady) {
-				this.#agentReadyTimer = setTimeout(() => {
-					this.#agentReadyTimer = null;
-					if (!isCurrent()) return;
-					// Readiness is observational. Never turn a delayed participant update
-					// into CLIENT_REQUEST_LEAVE by disconnecting a healthy room.
-					this.#setConnectionFailure({
-						code: LIVE_AGENT_FAILURE_CODE.SERVICE_UNAVAILABLE,
-					});
-				}, LIVE_AGENT_READY_TIMEOUT_MS);
-			}
+			this.#settleLiveAgentReadiness(room, isCurrent, diagnostics);
 			useAudioStore.getState().setMicReady(isVoiceEnabled);
 			diagnostics.record("ready_for_input");
 		} catch {
@@ -574,16 +617,10 @@ export class LiveAgentConversationRuntime {
 		isCurrent: () => boolean,
 		diagnostics: LiveAgentDiagnostics,
 	) {
+		// While joining, the join settles readiness itself once it has published.
 		const markLiveAgentParticipantConnected = () => {
-			if (!isCurrent()) return;
-			if (
-				this.#isConnecting ||
-				useAudioStore.getState().liveAgentConnection.status === "connected"
-			)
-				return;
-			this.#clearAgentReadyTimer();
-			diagnostics.record("agent_ready");
-			useAudioStore.getState().setLiveAgentConnection({ status: "connected" });
+			if (!isCurrent() || this.#isConnecting) return;
+			this.#markLiveAgentReady(diagnostics);
 		};
 
 		// The Agent publishes both sides on this topic, but in two shapes:
@@ -750,15 +787,13 @@ export class LiveAgentConversationRuntime {
 				if (!isCurrent()) return;
 				this.#recoverBlockedRoomAudioPlayback(room);
 			})
+			// The same Room is back. The Agent may have left while it was away
+			// without a participant event reaching this browser.
 			.on(RoomEvent.Reconnected, () => {
 				if (!isCurrent()) return;
 				diagnostics.record("reconnected");
-				const agentIsPresent = hasConnectedLiveAgentParticipant(
-					room.remoteParticipants.values(),
-				);
-				useAudioStore.getState().setLiveAgentConnection({
-					status: agentIsPresent ? "connected" : "connecting",
-				});
+				if (this.#isConnecting) return;
+				this.#settleLiveAgentReadiness(room, isCurrent, diagnostics);
 			})
 			// The Agent leaving is the end of the conversation: the API deletes
 			// the room on Stop, and the Rehearsal's own lifecycle does the same
