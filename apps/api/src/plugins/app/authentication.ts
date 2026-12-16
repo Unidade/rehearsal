@@ -1,8 +1,9 @@
 import { fromNodeHeaders } from 'better-auth/node'
 import type { FastifyPluginAsync } from 'fastify'
 import fp from 'fastify-plugin'
+import { StatusCodes } from 'http-status-codes'
 import { UserRoleSchema, type UserRole } from '@rehearsal/shared'
-import { createAuth, type Auth } from '../../auth/auth.js'
+import { BETTER_AUTH_CLIENT_ADDRESS_HEADER, createAuth, type Auth } from '../../auth/auth.js'
 import { HttpError } from '../../shared/http/http-error.js'
 
 export type Actor = {
@@ -38,7 +39,9 @@ function isSessionProtectedApiPath(pathname: string): boolean {
 }
 
 const authenticationPlugin: FastifyPluginAsync = async (fastify) => {
-  const auth = createAuth(fastify.db, fastify.config.BETTER_AUTH_SECRET, fastify.config.PUBLIC_URL)
+  const auth = createAuth(fastify.db, fastify.config.BETTER_AUTH_SECRET, fastify.config.PUBLIC_URL, {
+    signInAttemptsPerMinute: fastify.config.API_RATE_LIMIT_SIGN_IN_ATTEMPTS_PER_MINUTE,
+  })
 
   fastify.decorate('auth', auth)
   fastify.decorateRequest('actor')
@@ -48,9 +51,11 @@ const authenticationPlugin: FastifyPluginAsync = async (fastify) => {
     url: '/api/auth/*',
     async handler(request, reply) {
       const url = new URL(request.url, fastify.config.PUBLIC_URL)
+      const headers = fromNodeHeaders(request.headers)
+      headers.set(BETTER_AUTH_CLIENT_ADDRESS_HEADER, request.ip)
       const authRequestInit: RequestInit = {
         method: request.method,
-        headers: fromNodeHeaders(request.headers),
+        headers,
       }
       if (request.body) authRequestInit.body = JSON.stringify(request.body)
       const authRequest = new Request(url.toString(), authRequestInit)
@@ -60,6 +65,10 @@ const authenticationPlugin: FastifyPluginAsync = async (fastify) => {
       response.headers.forEach((value, key) => {
         if (key !== 'set-cookie') reply.header(key, value)
       })
+      // Better Auth names its wait `X-Retry-After`; clients and proxies read
+      // the standard header.
+      const retryAfter = response.headers.get('x-retry-after')
+      if (response.status === StatusCodes.TOO_MANY_REQUESTS && retryAfter) reply.header('retry-after', retryAfter)
       // Sign-in and sign-out each set several cookies. A Fetch `Headers`
       // object folds them into one comma-joined value, which a browser would
       // read as a single malformed cookie, so each is forwarded on its own.

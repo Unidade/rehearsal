@@ -15,6 +15,7 @@ import closeWithGrace from 'close-with-grace'
 import serviceApp from './app.js'
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod'
 import { resolveRequestCorrelationId } from './shared/observability/request-correlation.js'
+import { resolveFastifyTrustProxy } from './config/environment.js'
 
 /**
  * Do not use NODE_ENV to determine what logger (or any env related feature) to use
@@ -38,6 +39,13 @@ function getLoggerOptions() {
   return { level: process.env.LOG_LEVEL ?? 'silent' }
 }
 
+/**
+ * Fastify's default 1 MiB, stated. Scenario drafts and finalization batches
+ * carry Instructor- and Student-authored text whose shared schemas set no
+ * length bound, so no smaller limit can be derived from them.
+ */
+const FASTIFY_REQUEST_BODY_LIMIT_BYTES = 1_048_576
+
 const app = Fastify({
   logger: {
     ...getLoggerOptions(),
@@ -46,6 +54,8 @@ const app = Fastify({
       err: (error) => ({ type: error.name, message: 'request failed', stack: '', status: error.statusCode }),
     },
   },
+  trustProxy: resolveFastifyTrustProxy(process.env.TRUST_PROXY),
+  bodyLimit: FASTIFY_REQUEST_BODY_LIMIT_BYTES,
   // Validated inbound ids are kept; others get a UUID unique across API processes.
   requestIdHeader: false,
   genReqId: resolveRequestCorrelationId,

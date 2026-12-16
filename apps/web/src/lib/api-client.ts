@@ -58,6 +58,8 @@ export const REHEARSAL_API_NETWORK_FAILURE_MESSAGE =
 	"Não foi possível falar com o servidor. Verifique sua conexão e tente novamente.";
 const REHEARSAL_API_INVALID_RESPONSE_MESSAGE =
 	"O servidor respondeu em um formato inesperado.";
+export const REHEARSAL_API_RATE_LIMITED_MESSAGE =
+	"Muitas solicitações em pouco tempo. Aguarde um instante e tente novamente.";
 
 /**
  * What a request sends and expects back. `responseSchema: null` declares an
@@ -108,8 +110,12 @@ async function sendRehearsalApiRequest(
 	}
 }
 
-/** Failure bodies are JSON whatever the success body is. */
-function readRehearsalApiHttpFailure(
+/**
+ * Failure bodies are JSON whatever the success body is. A throttled request
+ * keeps its body for callers but reads in Portuguese, since screens show the
+ * message as is.
+ */
+export function readRehearsalApiHttpFailure(
 	response: Response,
 	text: string,
 ): RehearsalApiFailure {
@@ -122,9 +128,12 @@ function readRehearsalApiHttpFailure(
 		httpErrorResponse: httpErrorResponse.success
 			? httpErrorResponse.data
 			: null,
-		message: httpErrorResponse.success
-			? httpErrorResponse.data.message
-			: `Request failed with status ${response.status}.`,
+		message:
+			response.status === StatusCodes.TOO_MANY_REQUESTS
+				? REHEARSAL_API_RATE_LIMITED_MESSAGE
+				: httpErrorResponse.success
+					? httpErrorResponse.data.message
+					: `Request failed with status ${response.status}.`,
 	};
 }
 

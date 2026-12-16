@@ -45,8 +45,53 @@ declare module 'fastify' {
        * `apps/web/dist`, and the API runs without a SPA when that is missing.
        */
       WEB_CLIENT_ROOT?: string,
+      /**
+       * Which reverse proxy hops Fastify trusts for the client address and
+       * protocol, read by server.ts before this object exists, like LOG_LEVEL.
+       * Unset, nothing is trusted and `request.ip` is the socket peer. See
+       * https://fastify.dev/docs/latest/Reference/Server/#trustproxy.
+       */
+      TRUST_PROXY?: string,
+      /**
+       * Serves Swagger UI and `/documentation/json`. Unset, documentation is
+       * served everywhere except under NODE_ENV=production.
+       */
+      API_DOCUMENTATION_ENABLED?: boolean,
+      /** Requests per minute for one signed-in user across the API. */
+      API_RATE_LIMIT_AUTHENTICATED_PER_MINUTE: number,
+      /** Requests per minute for one client address without a signed-in user. */
+      API_RATE_LIMIT_ANONYMOUS_PER_MINUTE: number,
+      /** Typed Stakeholder turns per minute for one Student. */
+      API_RATE_LIMIT_TYPED_STAKEHOLDER_TURNS_PER_MINUTE: number,
+      /** Live voice attachments per minute for one Student. */
+      API_RATE_LIMIT_LIVE_ATTACHMENTS_PER_MINUTE: number,
+      /** Speech previews and prompt drafts per minute for one Instructor. */
+      API_RATE_LIMIT_INSTRUCTOR_PROVIDER_REQUESTS_PER_MINUTE: number,
+      /** Better Auth sign-in attempts per minute from one client address. */
+      API_RATE_LIMIT_SIGN_IN_ATTEMPTS_PER_MINUTE: number,
     };
   }
+}
+
+/**
+ * `TRUST_PROXY` names the reverse proxy hops whose forwarding headers Fastify
+ * believes: a hop count such as `1`, or comma-separated addresses and CIDR
+ * ranges. Unset, nothing is trusted and `request.ip` is the socket peer, which
+ * is right only when clients connect to Fastify directly. server.ts reads it
+ * from `process.env`, like the logger options, because Fastify must be
+ * constructed with it.
+ */
+export function resolveFastifyTrustProxy(
+  value: string | undefined,
+): boolean | string | ((address: string, hop: number) => boolean) {
+  const setting = value?.trim() ?? ''
+  if (setting === '' || setting === 'false') return false
+  if (/^\d+$/.test(setting)) {
+    // Fastify's own meaning of a hop count, spelled as the function its types accept.
+    const trustedHopCount = Number(setting)
+    return (_address, hop) => hop < trustedHopCount
+  }
+  return setting
 }
 
 export const envSchema = {
@@ -108,6 +153,42 @@ export const envSchema = {
     WEB_CLIENT_ROOT: {
       type: 'string',
       minLength: 1,
+    },
+    TRUST_PROXY: {
+      type: 'string',
+    },
+    API_DOCUMENTATION_ENABLED: {
+      type: 'boolean',
+    },
+    API_RATE_LIMIT_AUTHENTICATED_PER_MINUTE: {
+      type: 'integer',
+      minimum: 1,
+      default: 120,
+    },
+    API_RATE_LIMIT_ANONYMOUS_PER_MINUTE: {
+      type: 'integer',
+      minimum: 1,
+      default: 60,
+    },
+    API_RATE_LIMIT_TYPED_STAKEHOLDER_TURNS_PER_MINUTE: {
+      type: 'integer',
+      minimum: 1,
+      default: 15,
+    },
+    API_RATE_LIMIT_LIVE_ATTACHMENTS_PER_MINUTE: {
+      type: 'integer',
+      minimum: 1,
+      default: 10,
+    },
+    API_RATE_LIMIT_INSTRUCTOR_PROVIDER_REQUESTS_PER_MINUTE: {
+      type: 'integer',
+      minimum: 1,
+      default: 10,
+    },
+    API_RATE_LIMIT_SIGN_IN_ATTEMPTS_PER_MINUTE: {
+      type: 'integer',
+      minimum: 1,
+      default: 30,
     },
   },
 }
