@@ -22,6 +22,8 @@ const port = execFileSync("pnpm", compose("port", "api", "3001"), {
 }).trim();
 assert.ok(port.endsWith("127.0.0.1:13001"), "Expected a running isolated API");
 const deny = process.argv.includes("--deny");
+const reconnect = process.argv.includes("--reconnect");
+assert.ok(!(deny && reconnect), "Run denial and reconnection separately");
 const fixture = readFileSync(
 	"apps/web/scripts/fixtures/avatar-lipsync-fish-pt-br.mp3",
 ).toString("base64");
@@ -146,7 +148,16 @@ const listLiveTurnTranscriptRoles = (snapshot) =>
 			);
 		});
 		await page.addInitScript(
-			({ fixture, deny }) => {
+			({ fixture, deny, reconnect }) => {
+				if (reconnect) {
+					// Only the disposable stack's signaling socket. Media continues over RTC.
+					window.WebSocket = class extends WebSocket {
+						constructor(url, ...options) {
+							super(url, ...options);
+							if (new URL(url).port === "17880") window.liveKitSignal = this;
+						}
+					};
+				}
 				window.mics = [];
 				window.times = [];
 				const audio = new AudioContext();
@@ -189,7 +200,7 @@ const listLiveTurnTranscriptRoles = (snapshot) =>
 					return connect.call(this, node, ...args);
 				};
 			},
-			{ fixture, deny },
+			{ fixture, deny, reconnect },
 		);
 		await page.goto(origin + "/student/rehearsal/" + entry.rehearsalId);
 		const wait = (ms) => page.waitForTimeout(ms);
@@ -253,6 +264,18 @@ const listLiveTurnTranscriptRoles = (snapshot) =>
 		await page.waitForFunction(() => window.times.length > 0);
 		markLiveTurnVerificationStep("greeting playing");
 		await wait(5500);
+		if (reconnect) {
+			await page.waitForFunction(
+				() => window.liveKitSignal?.readyState === WebSocket.OPEN,
+			);
+			const restored = page.waitForEvent("console", (message) =>
+				message.text().startsWith('{"event":"live_agent"') &&
+				JSON.parse(message.text()).stage === "reconnected",
+			);
+			await page.evaluate(() => window.liveKitSignal.close(4000, "smoke"));
+			await restored;
+			markLiveTurnVerificationStep("LiveKit signaling recovered");
+		}
 		assert.deepEqual(
 			await page.evaluate(() => window.mics.map((d) => d.stream.active)),
 			[false, true],
