@@ -242,6 +242,13 @@ BEGIN
   SELECT RAISE(ABORT, 'ENSAIO_RESPOSTAS_OBRIGATORIAS_AUSENTES');
 END;
 
+CREATE TRIGGER tr_ensaios_conversa_ativa_unica
+BEFORE UPDATE ON ensaios
+WHEN NEW.estado_ciclo_vida = 'conversing' AND OLD.estado_ciclo_vida <> 'conversing' AND EXISTS (SELECT 1 FROM ensaios e WHERE e.id_usuario_estudante = NEW.id_usuario_estudante AND e.estado_ciclo_vida = 'conversing' AND e.id_ensaio <> NEW.id_ensaio)
+BEGIN
+  SELECT RAISE(ABORT, 'ENSAIO_CONVERSA_ATIVA_DUPLICADA');
+END;
+
 CREATE TRIGGER tr_respostas_atividade_contexto_insercao
 BEFORE INSERT ON respostas_atividade
 WHEN NOT EXISTS (SELECT 1 FROM ensaios e JOIN atividades_sala a ON a.id_sala = e.id_sala JOIN salas s ON s.id_sala = e.id_sala

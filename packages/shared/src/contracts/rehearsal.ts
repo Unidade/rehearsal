@@ -199,6 +199,8 @@ export const REHEARSAL_LIFECYCLE_HTTP_ERROR_CODE = {
     "REHEARSAL_CAPABILITY_UNAVAILABLE_IN_CURRENT_STATE",
   LIVE_STREAM_NOT_FOUND: "REHEARSAL_LIVE_STREAM_NOT_FOUND",
   LIFECYCLE_SNAPSHOT_CORRUPTED: "REHEARSAL_LIFECYCLE_SNAPSHOT_CORRUPTED",
+  STUDENT_CONVERSATION_ALREADY_ACTIVE:
+    "REHEARSAL_STUDENT_CONVERSATION_ALREADY_ACTIVE",
 } as const;
 
 const rehearsalCurrentStateDetailFields = {
@@ -266,6 +268,13 @@ export const RehearsalLifecycleHttpErrorResponseSchema = z.discriminatedUnion(
         roomInvitationCode: z.string(),
         currentState: RehearsalLifecycleStateSchema,
         violatedInvariant: z.string(),
+      },
+    ),
+    defineDomainHttpErrorResponseSchema(
+      REHEARSAL_LIFECYCLE_HTTP_ERROR_CODE.STUDENT_CONVERSATION_ALREADY_ACTIVE,
+      {
+        /** The Student's own Rehearsal that is still Conversing. */
+        activeRehearsalId: z.string(),
       },
     ),
   ],

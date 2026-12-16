@@ -30,7 +30,8 @@ Conversing --------------------> Completed
 ```
 
 - Invitation entry creates or resumes a Ready Rehearsal without consuming conversation time.
-- The Student's explicit Start is the only transition to Conversing and sets `startedAt`. Start is idempotent.
+- The Student's explicit Start is the only transition to Conversing and sets `startedAt`. Start is idempotent, so another device or a reconnect resumes the same conversation and clock.
+- A Student has at most one Conversing Rehearsal across all Rooms and devices. Start refuses a new conversation with `REHEARSAL_STUDENT_CONVERSATION_ALREADY_ACTIVE` (HTTP 409, naming the active Rehearsal) while another is Conversing. Ready Rehearsals consume no time and do not count. A conversation stops counting when its clock elapses (Completing), on Finalize, at the Room due date or on archival. Start synchronizes the Student's other conversations first, so an elapsed clock releases them without waiting for the reconciler. Login sessions, browser tabs and LiveKit connections are separate concepts and are not limited by this rule.
 - The effective conversation end is `min(startedAt + conversationDuration, currentRoomDueAt)`.
 - Conversation timeout closes text and voice and moves to Completing; local answers stay editable.
 - The Room due date moves every unfinished Rehearsal to Expired and expires the Invitation code.

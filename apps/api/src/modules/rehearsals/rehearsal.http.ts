@@ -25,6 +25,7 @@ import {
   type RehearsalLifecycleSnapshotCorruptedError,
   type RehearsalLifecycleVersionConflictError,
   type RehearsalRequiredActivityResponsesMissingError,
+  type RehearsalStudentConversationAlreadyActiveError,
 } from './rehearsal-lifecycle.js'
 import {
   REHEARSAL_LIVE_ERROR_NAME,
@@ -48,6 +49,7 @@ export type RehearsalExpectedError =
   | RehearsalLifecycleVersionConflictError
   | RehearsalLiveStreamNotFoundError
   | RehearsalRequiredActivityResponsesMissingError
+  | RehearsalStudentConversationAlreadyActiveError
 
 const REHEARSAL_EXPECTED_ERROR_NAMES: ReadonlySet<string> = new Set<string>([
   ...Object.values(REHEARSAL_ERROR_NAME),
@@ -160,6 +162,12 @@ export function mapRehearsalErrorToHttp(
         currentState: matchedError.currentState,
         violatedInvariant: matchedError.violatedInvariant,
       },
+    }),
+    RehearsalStudentConversationAlreadyActiveError: (matchedError) => ({
+      statusCode: StatusCodes.CONFLICT,
+      code: REHEARSAL_LIFECYCLE_HTTP_ERROR_CODE.STUDENT_CONVERSATION_ALREADY_ACTIVE,
+      message: 'another of your Rehearsals is still in conversation',
+      details: { activeRehearsalId: matchedError.activeRehearsalId },
     }),
     RehearsalLiveStreamNotFoundError: (matchedError) => ({
       statusCode: StatusCodes.NOT_FOUND,

@@ -38,6 +38,8 @@ export const REHEARSAL_LIFECYCLE_ERROR_NAME = {
   CAPABILITY_UNAVAILABLE_IN_CURRENT_STATE:
     'RehearsalCapabilityUnavailableInCurrentStateError',
   LIFECYCLE_SNAPSHOT_CORRUPTED: 'RehearsalLifecycleSnapshotCorruptedError',
+  STUDENT_CONVERSATION_ALREADY_ACTIVE:
+    'RehearsalStudentConversationAlreadyActiveError',
 } as const
 
 /**
@@ -106,6 +108,19 @@ export class RehearsalCapabilityUnavailableInCurrentStateError extends TaggedErr
   capability: RehearsalCapability
   currentState: RehearsalLifecycleState
 }> {}
+
+/** Start would open a second conversation while another of the Student's Rehearsals is Conversing. */
+export class RehearsalStudentConversationAlreadyActiveError extends TaggedError(
+  REHEARSAL_LIFECYCLE_ERROR_NAME.STUDENT_CONVERSATION_ALREADY_ACTIVE,
+)<{
+  activeRehearsalId: string
+}> {}
+
+/** Another Rehearsal of the same Student, as Start weighs it. */
+export type RehearsalStudentConversationCandidate = {
+  rehearsalId: string
+  snapshot: RehearsalLifecycleSnapshot
+}
 
 export class RehearsalLifecycleInvariantViolationError extends Error {
   constructor(
@@ -316,11 +331,20 @@ export function synchronizeRehearsalLifecycle(
   return rehearsal
 }
 
-/** Start is idempotent once the Rehearsal has entered the conversation phase. */
+/**
+ * Start is idempotent once the Rehearsal has entered the conversation phase,
+ * so a reconnecting device resumes the same conversation and clock.
+ *
+ * A Student converses in at most one Rehearsal at a time, across Rooms and
+ * devices: a new conversation is refused while any of `otherStudentRehearsals`
+ * is still Conversing at `now`. Ready Rehearsals have consumed no time, and a
+ * conversation whose clock elapsed is Completing, so neither holds the Student.
+ */
 export function startRehearsal(
   rehearsal: RehearsalLifecycleSnapshot,
   command: { initialInteractionMode: RehearsalInitialInteractionMode },
   now: Date,
+  otherStudentRehearsals: readonly RehearsalStudentConversationCandidate[],
 ) {
   const synchronized = synchronizeRehearsalLifecycle(rehearsal, now)
   if (
@@ -333,6 +357,17 @@ export function startRehearsal(
     return Result.err(
       new RehearsalCannotBeStartedFromCurrentStateError({
         currentState: synchronized.state,
+      }),
+    )
+  const activeConversation = otherStudentRehearsals.find(
+    (candidate) =>
+      synchronizeRehearsalLifecycle(candidate.snapshot, now).state ===
+      REHEARSAL_LIFECYCLE_STATE.CONVERSING,
+  )
+  if (activeConversation)
+    return Result.err(
+      new RehearsalStudentConversationAlreadyActiveError({
+        activeRehearsalId: activeConversation.rehearsalId,
       }),
     )
   return Result.ok<RehearsalLifecycleSnapshot>({
