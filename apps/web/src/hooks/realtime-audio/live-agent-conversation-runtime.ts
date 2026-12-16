@@ -52,6 +52,12 @@ import {
 /** Backoff for automatic reconnection after an interrupted Live conversation. */
 export const LIVE_AGENT_RECONNECT_DELAYS_MS = [1000, 2000, 4000, 8000];
 export const LIVE_AGENT_READY_TIMEOUT_MS = 20_000;
+/**
+ * How long the conversation may report "reconnecting" before a Room is joined
+ * again, whether LiveKit is recovering the transport itself or this runtime is
+ * rebuilding the Room. Past it the Student gets the explicit retry instead.
+ */
+export const LIVE_AGENT_RECONNECT_DEADLINE_MS = 30_000;
 
 /**
  * LiveKit Agents protocol topics. The Agent publishes both sides of the
@@ -74,6 +80,20 @@ function mapSessionFailure(failure: RehearsalApiFailure): LiveAgentFailure {
 				? LIVE_AGENT_FAILURE_CODE.SERVICE_UNAVAILABLE
 				: LIVE_AGENT_FAILURE_CODE.CONNECTION_FAILED,
 	};
+}
+
+/** The failure an Agent in the participant snapshot has already published, if any. */
+function findLiveAgentParticipantFailure(
+	participants: Iterable<Pick<RemoteParticipant, "kind" | "attributes">>,
+): LiveAgentFailure | null {
+	for (const participant of participants) {
+		if (participant.kind !== ParticipantKind.AGENT) continue;
+		const failure = parseLiveAgentFailure(
+			participant.attributes[LIVE_AGENT_FAILURE_ATTRIBUTE],
+		);
+		if (failure) return failure;
+	}
+	return null;
 }
 
 function mapLiveKitDisconnectFailure(
@@ -224,6 +244,12 @@ export class LiveAgentConversationRuntime {
 	/** The live-session attempt this browser last attached to. */
 	#attachedLiveSessionId: string | null = null;
 	/**
+	 * The attached attempt's Agent left, or never arrived before its deadline.
+	 * The server can still report such an attempt as active for a while, so the
+	 * next join replaces it rather than reattaching to a Room no Agent serves.
+	 */
+	#isAttachedLiveSessionAbandoned = false;
+	/**
 	 * Which attempt owns the shared state.
 	 *
 	 * `disconnect()` is asynchronous, so a torn-down room keeps emitting events
@@ -233,8 +259,11 @@ export class LiveAgentConversationRuntime {
 	 */
 	#generation = 0;
 	#shouldStayConnected = false;
+	/** Rebuilds since the Agent was last ready; a join alone does not reset it. */
 	#reconnectAttempts = 0;
 	#reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+	/** Bounds the current stretch of "reconnecting"; survives each rebuild's teardown. */
+	#reconnectDeadlineTimer: ReturnType<typeof setTimeout> | null = null;
 	/**
 	 * The deadline for the Agent's current absence from the current Room. One
 	 * absence keeps one deadline however often the Room reconnects meanwhile.
@@ -320,9 +349,66 @@ export class LiveAgentConversationRuntime {
 	}
 
 	#setConnectionFailure(failure: LiveAgentFailure) {
+		this.#clearReconnectDeadline();
 		useAudioStore
 			.getState()
 			.setLiveAgentConnection({ status: "failed", failure });
+	}
+
+	/** The Agent reported a terminal failure: stop, and wait for an explicit retry. */
+	#failLiveAgentPipeline(
+		failure: LiveAgentFailure,
+		diagnostics: LiveAgentDiagnostics,
+	) {
+		diagnostics.record("pipeline_failure", {
+			code: failure.code,
+			correlationId: failure.correlationId,
+		});
+		this.#shouldStayConnected = false;
+		this.#isAttachedLiveSessionAbandoned = true;
+		this.#teardown();
+		this.#setConnectionFailure(failure);
+	}
+
+	/**
+	 * Reports "reconnecting" and starts its deadline unless one already runs:
+	 * one stretch keeps one deadline across every rebuild inside it.
+	 */
+	#reportLiveAgentReconnecting() {
+		useAudioStore.getState().setLiveAgentConnection({ status: "reconnecting" });
+		if (this.#reconnectDeadlineTimer) return;
+		const deadline = setTimeout(() => {
+			if (this.#reconnectDeadlineTimer !== deadline) return;
+			this.#reconnectDeadlineTimer = null;
+			if (!this.#shouldStayConnected) return;
+			this.#diagnostics?.record("reconnect_timeout");
+			console.error(
+				"[Audio] Reconnection gave up after",
+				LIVE_AGENT_RECONNECT_DEADLINE_MS,
+				"ms",
+			);
+			this.#abandonLiveAgentReconnection();
+		}, LIVE_AGENT_RECONNECT_DEADLINE_MS);
+		this.#reconnectDeadlineTimer = deadline;
+	}
+
+	#clearReconnectDeadline() {
+		if (!this.#reconnectDeadlineTimer) return;
+		clearTimeout(this.#reconnectDeadlineTimer);
+		this.#reconnectDeadlineTimer = null;
+	}
+
+	/**
+	 * Stops recovering on its own and reports the lost connection. Whatever
+	 * attempt was attached is treated as dead, so the Student's retry replaces it.
+	 */
+	#abandonLiveAgentReconnection() {
+		this.#shouldStayConnected = false;
+		this.#isAttachedLiveSessionAbandoned = true;
+		this.#reconnectAttempts = 0;
+		this.#clearReconnectTimer();
+		this.#teardown();
+		this.#setConnectionFailure(mapLiveKitDisconnectFailure());
 	}
 
 	/** Ends the Agent's current absence: its deadline and whether it passed. */
@@ -336,6 +422,11 @@ export class LiveAgentConversationRuntime {
 	/** The Agent was observed in the current Room, possibly after its deadline. */
 	#markLiveAgentReady(diagnostics: LiveAgentDiagnostics) {
 		this.#clearAgentReadyDeadline();
+		this.#clearReconnectDeadline();
+		// Only a present Agent ends a recovery; a join alone can be the next
+		// flap, so the backoff keeps counting until here.
+		this.#reconnectAttempts = 0;
+		this.#isAttachedLiveSessionAbandoned = false;
 		const audio = useAudioStore.getState();
 		if (audio.liveAgentConnection.status === "connected") return;
 		diagnostics.record("agent_ready");
@@ -351,7 +442,8 @@ export class LiveAgentConversationRuntime {
 	 * An absent Agent gets one deadline. A reconnection while it runs keeps it
 	 * rather than restarting it, and once it has passed a reconnection that
 	 * still finds no Agent reports the failure again without a new wait. Agent
-	 * events still recover the Room after the deadline.
+	 * events still recover the Room after the deadline; if the Room is rebuilt
+	 * first, the rebuild replaces the attempt.
 	 */
 	#settleLiveAgentReadiness(
 		room: LiveAgentConversationRoom,
@@ -375,6 +467,7 @@ export class LiveAgentConversationRuntime {
 			this.#agentReadyTimer = null;
 			if (!isCurrent()) return;
 			this.#agentReadyDeadlineExpired = true;
+			this.#isAttachedLiveSessionAbandoned = true;
 			diagnostics.record("agent_ready_timeout");
 			// Readiness is observational. Never turn a delayed participant update
 			// into CLIENT_REQUEST_LEAVE by disconnecting a healthy room: the server
@@ -464,6 +557,7 @@ export class LiveAgentConversationRuntime {
 		this.#shouldStayConnected = false;
 		this.#reconnectAttempts = 0;
 		this.#clearReconnectTimer();
+		this.#clearReconnectDeadline();
 		this.#teardown();
 	};
 
@@ -478,6 +572,7 @@ export class LiveAgentConversationRuntime {
 		this.#shouldStayConnected = false;
 		this.#reconnectAttempts = 0;
 		this.#clearReconnectTimer();
+		this.#clearReconnectDeadline();
 		useAudioStore.getState().setLiveAgentConnection({ status: "idle" });
 		this.#teardown();
 	};
@@ -485,7 +580,8 @@ export class LiveAgentConversationRuntime {
 	/**
 	 * `replaceAttempt` is the Student's deliberate retry: the API ends the
 	 * attempt this browser was attached to and records a new one, rather than
-	 * reattaching to a room whose Agent has failed or left.
+	 * reattaching to a room whose Agent has failed or left. An automatic rebuild
+	 * does the same once that attempt is known to be abandoned.
 	 */
 	connect = async (options: { replaceAttempt?: boolean } = {}) => {
 		if (this.#room || this.#isConnecting) return;
@@ -498,9 +594,10 @@ export class LiveAgentConversationRuntime {
 		const isCurrent = () => this.#generation === generation;
 
 		try {
-			const replaceLiveSessionId = options.replaceAttempt
-				? this.#attachedLiveSessionId
-				: null;
+			const replaceLiveSessionId =
+				options.replaceAttempt || this.#isAttachedLiveSessionAbandoned
+					? this.#attachedLiveSessionId
+					: null;
 			const session = await this.#dependencies.acquireAttachment(
 				this.#options.getRehearsalId(),
 				replaceLiveSessionId ? { replaceLiveSessionId } : {},
@@ -535,6 +632,7 @@ export class LiveAgentConversationRuntime {
 			this.#listenToRoom(room, isCurrent, diagnostics);
 
 			this.#attachedLiveSessionId = session.data.liveSessionId;
+			this.#isAttachedLiveSessionAbandoned = false;
 			const connecting = performance.now();
 			await room.connect(session.data.url, session.data.token);
 			diagnostics.record("joined", {
@@ -547,19 +645,11 @@ export class LiveAgentConversationRuntime {
 			// The Agent may have failed before this browser finished joining. That
 			// does not produce a local attribute-change event, so the initial
 			// participant snapshot is part of the handshake too.
-			for (const participant of room.remoteParticipants.values()) {
-				if (participant.kind !== ParticipantKind.AGENT) continue;
-				const failure = parseLiveAgentFailure(
-					participant.attributes[LIVE_AGENT_FAILURE_ATTRIBUTE],
-				);
-				if (!failure) continue;
-				diagnostics.record("pipeline_failure", {
-					code: failure.code,
-					correlationId: failure.correlationId,
-				});
-				this.#shouldStayConnected = false;
-				this.#teardown();
-				this.#setConnectionFailure(failure);
+			const failure = findLiveAgentParticipantFailure(
+				room.remoteParticipants.values(),
+			);
+			if (failure) {
+				this.#failLiveAgentPipeline(failure, diagnostics);
 				return;
 			}
 			// The microphone permission gesture is also what unlocks playback, so
@@ -592,7 +682,9 @@ export class LiveAgentConversationRuntime {
 			}
 
 			this.#isConnecting = false;
-			this.#reconnectAttempts = 0;
+			// The Room is joined: any wait left is the Agent's, which its own
+			// readiness deadline bounds.
+			this.#clearReconnectDeadline();
 			this.#settleLiveAgentReadiness(room, isCurrent, diagnostics);
 			useAudioStore.getState().setMicReady(isVoiceEnabled);
 			diagnostics.record("ready_for_input");
@@ -703,6 +795,14 @@ export class LiveAgentConversationRuntime {
 			})
 			.on(RoomEvent.ParticipantConnected, (participant) => {
 				if (participant.kind !== ParticipantKind.AGENT) return;
+				// An Agent can arrive with its failure already published; that is
+				// not readiness.
+				const failure = findLiveAgentParticipantFailure([participant]);
+				if (failure) {
+					if (isCurrent() && !this.#isConnecting)
+						this.#failLiveAgentPipeline(failure, diagnostics);
+					return;
+				}
 				markLiveAgentParticipantConnected();
 			})
 			.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
@@ -743,13 +843,7 @@ export class LiveAgentConversationRuntime {
 						changed[LIVE_AGENT_FAILURE_ATTRIBUTE],
 					);
 					if (pipelineFailure) {
-						diagnostics.record("pipeline_failure", {
-							code: pipelineFailure.code,
-							correlationId: pipelineFailure.correlationId,
-						});
-						this.#shouldStayConnected = false;
-						this.#teardown();
-						this.#setConnectionFailure(pipelineFailure);
+						this.#failLiveAgentPipeline(pipelineFailure, diagnostics);
 						return;
 					}
 					const agentState = changed[ATTRIBUTE_AGENT_STATE];
@@ -773,26 +867,33 @@ export class LiveAgentConversationRuntime {
 				if (!isCurrent()) return;
 				// A transport blip is a reconnection, not a dead rehearsal: report
 				// it so the dock says "Reconectando" rather than implying the
-				// Rehearsal restarted.
+				// Rehearsal restarted. LiveKit's own recovery gets the same deadline
+				// as a rebuild, so it cannot hold that status indefinitely.
 				if (
 					state === ConnectionState.Reconnecting &&
 					this.#shouldStayConnected
 				) {
-					useAudioStore
-						.getState()
-						.setLiveAgentConnection({ status: "reconnecting" });
+					this.#reportLiveAgentReconnecting();
 				}
 			})
 			.on(RoomEvent.AudioPlaybackStatusChanged, () => {
 				if (!isCurrent()) return;
 				this.#recoverBlockedRoomAudioPlayback(room);
 			})
-			// The same Room is back. The Agent may have left while it was away
-			// without a participant event reaching this browser.
+			// The same Room is back. The Agent may have left, or published a
+			// failure, while it was away without an event reaching this browser.
 			.on(RoomEvent.Reconnected, () => {
 				if (!isCurrent()) return;
 				diagnostics.record("reconnected");
+				this.#clearReconnectDeadline();
 				if (this.#isConnecting) return;
+				const failure = findLiveAgentParticipantFailure(
+					room.remoteParticipants.values(),
+				);
+				if (failure) {
+					this.#failLiveAgentPipeline(failure, diagnostics);
+					return;
+				}
 				this.#settleLiveAgentReadiness(room, isCurrent, diagnostics);
 			})
 			// The Agent leaving is the end of the conversation: the API deletes
@@ -806,7 +907,10 @@ export class LiveAgentConversationRuntime {
 					diagnostics.record("agent_left");
 					if (this.#shouldStayConnected) {
 						// The room itself can remain connected after the Agent leaves.
-						// Drop that stale room before the reconnect policy evaluates it.
+						// Drop that stale room before the reconnect policy evaluates it,
+						// and replace its attempt: the API may still report it active
+						// for a while, and reattaching would only find the empty Room.
+						this.#isAttachedLiveSessionAbandoned = true;
 						this.#teardown();
 						this.scheduleReconnect("agente desconectado");
 					}
@@ -840,17 +944,15 @@ export class LiveAgentConversationRuntime {
 
 		const attempt = this.#reconnectAttempts;
 		if (attempt >= LIVE_AGENT_RECONNECT_DELAYS_MS.length) {
-			this.#shouldStayConnected = false;
-			this.#teardown();
 			console.error("[Audio] Reconnection gave up after", attempt, "tries");
-			this.#setConnectionFailure(mapLiveKitDisconnectFailure());
+			this.#abandonLiveAgentReconnection();
 			return;
 		}
 		const delay = LIVE_AGENT_RECONNECT_DELAYS_MS[attempt];
 		this.#reconnectAttempts = attempt + 1;
 		console.warn(`[Audio] Reconnecting in ${delay}ms (${reason})`);
 
-		useAudioStore.getState().setLiveAgentConnection({ status: "reconnecting" });
+		this.#reportLiveAgentReconnecting();
 		this.#teardown();
 
 		this.#reconnectTimer = setTimeout(() => {

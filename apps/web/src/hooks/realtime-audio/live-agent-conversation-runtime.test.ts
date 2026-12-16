@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAudioStore } from "@/stores/audio-store";
 import {
 	LIVE_AGENT_READY_TIMEOUT_MS,
+	LIVE_AGENT_RECONNECT_DEADLINE_MS,
 	LIVE_AGENT_RECONNECT_DELAYS_MS,
 	type LiveAgentConversationRoom,
 	LiveAgentConversationRuntime,
@@ -605,6 +606,232 @@ describe("LiveAgentConversationRuntime", () => {
 		expect(rooms).toHaveLength(1);
 		expect(rooms[0].disconnect).toHaveBeenCalledOnce();
 	});
+	it("replaces the attempt when rebuilding after the Agent left", async () => {
+		const { runtime, rooms, dependencies } = createLiveAgentConversationHarness(
+			{ isAgentPresent: true },
+		);
+		await runtime.connect();
+		expect(dependencies.acquireAttachment).toHaveBeenLastCalledWith(
+			"rehearsal-1",
+			{},
+		);
+
+		rooms[0].remoteParticipants.delete(AGENT.identity);
+		rooms[0].emit(RoomEvent.ParticipantDisconnected, AGENT);
+		expect(connectionStatus()).toEqual({ status: "reconnecting" });
+		await vi.advanceTimersByTimeAsync(LIVE_AGENT_RECONNECT_DELAYS_MS[0]);
+
+		expect(dependencies.acquireAttachment).toHaveBeenLastCalledWith(
+			"rehearsal-1",
+			{ replaceLiveSessionId: "live-session-1" },
+		);
+		expect(rooms).toHaveLength(2);
+		expect(connectionStatus()).toEqual({ status: "connected" });
+		runtime.release();
+	});
+
+	it("reattaches without replacing after a transport drop while the Agent was present", async () => {
+		const { runtime, rooms, dependencies } = createLiveAgentConversationHarness(
+			{ isAgentPresent: true },
+		);
+		await runtime.connect();
+		rooms[0].state = ConnectionState.Disconnected;
+		rooms[0].emit(RoomEvent.Disconnected, DisconnectReason.SIGNAL_CLOSE);
+		await vi.advanceTimersByTimeAsync(LIVE_AGENT_RECONNECT_DELAYS_MS[0]);
+
+		expect(dependencies.acquireAttachment).toHaveBeenCalledTimes(2);
+		expect(dependencies.acquireAttachment).toHaveBeenLastCalledWith(
+			"rehearsal-1",
+			{},
+		);
+		runtime.release();
+	});
+
+	it("reports a provider failure published while LiveKit was reconnecting and does not rebuild when the Agent leaves", async () => {
+		const { runtime, rooms, dependencies } = createLiveAgentConversationHarness(
+			{ isAgentPresent: true },
+		);
+		await runtime.connect();
+		const room = rooms[0];
+		room.joinAgent({
+			[LIVE_AGENT_FAILURE_ATTRIBUTE]: JSON.stringify({
+				code: LIVE_AGENT_FAILURE_CODE.PROVIDER_CREDITS_EXHAUSTED,
+			}),
+		});
+
+		recoverLiveKitRoomTransport(room);
+		expect(connectionStatus()).toEqual({
+			status: "failed",
+			failure: { code: LIVE_AGENT_FAILURE_CODE.PROVIDER_CREDITS_EXHAUSTED },
+		});
+		expect(room.disconnect).toHaveBeenCalledOnce();
+
+		room.emit(RoomEvent.ParticipantDisconnected, AGENT);
+		runtime.scheduleReconnect("aba retomada");
+		await vi.runAllTimersAsync();
+		expect(dependencies.acquireAttachment).toHaveBeenCalledOnce();
+		expect(connectionStatus().status).toBe("failed");
+	});
+
+	it("does not treat an Agent that joins with a published failure as ready", async () => {
+		const { runtime, rooms } = createLiveAgentConversationHarness();
+		await runtime.connect();
+		const agent = rooms[0].joinAgent({
+			[LIVE_AGENT_FAILURE_ATTRIBUTE]: JSON.stringify({
+				code: LIVE_AGENT_FAILURE_CODE.STARTUP_FAILED,
+			}),
+		});
+
+		rooms[0].emit(RoomEvent.ParticipantConnected, agent);
+
+		expect(connectionStatus()).toEqual({
+			status: "failed",
+			failure: { code: LIVE_AGENT_FAILURE_CODE.STARTUP_FAILED },
+		});
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("replaces the failed attempt on an explicit retry and recovers in place", async () => {
+		const { runtime, rooms, dependencies } = createLiveAgentConversationHarness(
+			{ isAgentPresent: true },
+		);
+		await runtime.connect();
+		rooms[0].emit(
+			RoomEvent.ParticipantAttributesChanged,
+			{
+				[LIVE_AGENT_FAILURE_ATTRIBUTE]: JSON.stringify({
+					code: LIVE_AGENT_FAILURE_CODE.PROVIDER_UNAVAILABLE,
+				}),
+			},
+			AGENT,
+		);
+		expect(connectionStatus().status).toBe("failed");
+		dependencies.acquireAttachment.mockResolvedValueOnce({
+			...ATTACHMENT,
+			data: { ...ATTACHMENT.data, liveSessionId: "live-session-2" },
+		});
+
+		runtime.retryWithReplacementAttempt();
+		await vi.waitFor(() =>
+			expect(connectionStatus()).toEqual({ status: "connected" }),
+		);
+
+		expect(dependencies.acquireAttachment).toHaveBeenLastCalledWith(
+			"rehearsal-1",
+			{ replaceLiveSessionId: "live-session-1" },
+		);
+		expect(rooms).toHaveLength(2);
+
+		// The next retry names the attempt that replaced it, not the dead one.
+		runtime.retryWithReplacementAttempt();
+		expect(dependencies.acquireAttachment).toHaveBeenLastCalledWith(
+			"rehearsal-1",
+			{ replaceLiveSessionId: "live-session-2" },
+		);
+		runtime.release();
+	});
+
+	it("gives up on a LiveKit reconnection that outlasts its deadline, then retries in place", async () => {
+		const { runtime, rooms, dependencies } = createLiveAgentConversationHarness(
+			{ isAgentPresent: true },
+		);
+		await runtime.connect();
+		const room = rooms[0];
+		room.state = ConnectionState.Reconnecting;
+		room.emit(RoomEvent.ConnectionStateChanged, ConnectionState.Reconnecting);
+		// Further reports from the same stretch keep its deadline.
+		room.emit(RoomEvent.ConnectionStateChanged, ConnectionState.Reconnecting);
+		runtime.scheduleReconnect("aba retomada");
+		expect(vi.getTimerCount()).toBe(1);
+
+		await vi.advanceTimersByTimeAsync(LIVE_AGENT_RECONNECT_DEADLINE_MS - 1);
+		expect(connectionStatus()).toEqual({ status: "reconnecting" });
+		await vi.advanceTimersByTimeAsync(1);
+
+		expect(connectionStatus()).toEqual({
+			status: "failed",
+			failure: { code: LIVE_AGENT_FAILURE_CODE.CONNECTION_LOST },
+		});
+		expect(room.disconnect).toHaveBeenCalledOnce();
+		expect(runtime.isConnected()).toBe(false);
+		expect(vi.getTimerCount()).toBe(0);
+
+		runtime.retryWithReplacementAttempt();
+		await vi.waitFor(() =>
+			expect(connectionStatus()).toEqual({ status: "connected" }),
+		);
+		expect(dependencies.acquireAttachment).toHaveBeenLastCalledWith(
+			"rehearsal-1",
+			{ replaceLiveSessionId: "live-session-1" },
+		);
+		runtime.release();
+	});
+
+	it("drops the reconnection deadline once LiveKit recovers the Room", async () => {
+		const { runtime, rooms } = createLiveAgentConversationHarness({
+			isAgentPresent: true,
+		});
+		await runtime.connect();
+
+		recoverLiveKitRoomTransport(rooms[0]);
+		expect(connectionStatus()).toEqual({ status: "connected" });
+		expect(vi.getTimerCount()).toBe(0);
+
+		await vi.advanceTimersByTimeAsync(LIVE_AGENT_RECONNECT_DEADLINE_MS);
+		expect(connectionStatus()).toEqual({ status: "connected" });
+		runtime.release();
+	});
+
+	it("keeps backing off across rebuilds that join without the Agent, then reports the lost connection", async () => {
+		const { runtime, rooms, dependencies } =
+			createLiveAgentConversationHarness();
+		await runtime.connect();
+
+		// Each rebuild joins, but the Room drops again before any Agent arrives.
+		const dropLatestRoom = () => {
+			const room = rooms[rooms.length - 1];
+			room.state = ConnectionState.Disconnected;
+			room.emit(RoomEvent.Disconnected, DisconnectReason.SIGNAL_CLOSE);
+		};
+		for (const delay of LIVE_AGENT_RECONNECT_DELAYS_MS) {
+			dropLatestRoom();
+			expect(connectionStatus()).toEqual({ status: "reconnecting" });
+			await vi.advanceTimersByTimeAsync(delay);
+			expect(connectionStatus()).toEqual({ status: "connecting" });
+		}
+		dropLatestRoom();
+
+		expect(connectionStatus()).toEqual({
+			status: "failed",
+			failure: { code: LIVE_AGENT_FAILURE_CODE.CONNECTION_LOST },
+		});
+		expect(dependencies.acquireAttachment).toHaveBeenCalledTimes(
+			1 + LIVE_AGENT_RECONNECT_DELAYS_MS.length,
+		);
+		await vi.runAllTimersAsync();
+		expect(dependencies.acquireAttachment).toHaveBeenCalledTimes(
+			1 + LIVE_AGENT_RECONNECT_DELAYS_MS.length,
+		);
+	});
+
+	it("replaces an attempt whose Agent never arrived when its Room is rebuilt", async () => {
+		const { runtime, rooms, dependencies } =
+			createLiveAgentConversationHarness();
+		await runtime.connect();
+		await vi.advanceTimersByTimeAsync(LIVE_AGENT_READY_TIMEOUT_MS);
+		expect(connectionStatus()).toEqual(LIVE_AGENT_UNAVAILABLE_CONNECTION_STATE);
+
+		rooms[0].state = ConnectionState.Disconnected;
+		rooms[0].emit(RoomEvent.Disconnected, DisconnectReason.SIGNAL_CLOSE);
+		await vi.advanceTimersByTimeAsync(LIVE_AGENT_RECONNECT_DELAYS_MS[0]);
+
+		expect(dependencies.acquireAttachment).toHaveBeenLastCalledWith(
+			"rehearsal-1",
+			{ replaceLiveSessionId: "live-session-1" },
+		);
+		runtime.release();
+	});
+
 	it("retains mute when replacing a dropped connection", async () => {
 		const { runtime, rooms } = createLiveAgentConversationHarness();
 		await runtime.connect();
