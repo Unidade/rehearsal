@@ -54,7 +54,7 @@
     "@fastify/swagger": "^9.9.2",
     "@fastify/swagger-ui": "^6.1.2",
     "@libsql/client": "^0.18.0",
-    "@livekit/protocol": "^1.52.1",
+    "@livekit/protocol": "^1.56.0",
     "@rehearsal/shared": "workspace:*",
     "better-auth": "1.7.30",
     "better-result": "^3.0.1",
@@ -65,7 +65,7 @@
     "fastify-type-provider-zod": "^7.0.0",
     "http-status-codes": "^2.3.0",
     "livekit-server-sdk": "^2.19.1",
-    "openai": "^7.32.0",
+    "openai": "^7.74.1",
     "zod": "catalog:"
   },
   "devDependencies": {
