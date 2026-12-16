@@ -352,9 +352,6 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
-      vite:
-        specifier: 'catalog:'
-        version: 8.3.4(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.0)
       vitest:
         specifier: 'catalog:'
         version: 5.0.4(@opentelemetry/api@1.9.1)(@types/node@24.13.3)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.4(@types/node@24.13.3)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.0))
@@ -424,9 +421,6 @@ importers:
       three:
         specifier: ^0.186.1
         version: 0.186.1
-      three-stdlib:
-        specifier: ^2.36.1
-        version: 2.36.1(three@0.186.1)
       tw-animate-css:
         specifier: ^1.4.0
         version: 1.4.0

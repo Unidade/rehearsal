@@ -2,7 +2,7 @@ import { useAnimations, useFBX, useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { SkeletonUtils } from "three-stdlib";
+import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
 import {
 	type AvatarLipsyncDriver,
 	VISEMES,
@@ -42,7 +42,7 @@ export function Avatar({
 	const { animations: standingGreetingRaw } = useFBX(
 		"/animations/StandingGreeting.fbx",
 	);
-	const model = useMemo(() => SkeletonUtils.clone(scene), [scene]);
+	const model = useMemo(() => cloneSkeleton(scene), [scene]);
 	const animationRootRef = useRef<THREE.Group>(null);
 	const presenceAnimator = useMemo(
 		() => createAvatarPresenceAnimator(model),
