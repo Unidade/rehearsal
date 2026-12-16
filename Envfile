@@ -39,3 +39,8 @@ env "LIVEKIT_HOSTNAME", optional: true, encrypted: false, redacted: false
 env "REHEARSAL_TLS", optional: true, encrypted: false, redacted: false
 env "REHEARSAL_AGENT_MEMORY_LIMIT", optional: true, encrypted: false, redacted: false
 env "LOG_LEVEL", enum: ["fatal", "error", "warn", "info", "debug", "trace", "silent"], encrypted: false, redacted: false
+
+# Only required by compose.backup.yaml.
+env "CF_ACCOUNT_ID", optional: true, encrypted: false, redacted: false
+env "R2_ACCESS_KEY", optional: true
+env "R2_SECRET_KEY", optional: true

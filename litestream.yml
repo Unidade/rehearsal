@@ -1,0 +1,15 @@
+snapshot:
+  interval: 24h
+  retention: 168h
+
+dbs:
+  - path: /data/rehearsal.sqlite
+    replica:
+      type: s3
+      bucket: rehearsal-backup
+      path: production
+      endpoint: ${CF_ACCOUNT_ID}.r2.cloudflarestorage.com
+      region: auto
+      access-key-id: ${R2_ACCESS_KEY}
+      secret-access-key: ${R2_SECRET_KEY}
+      sync-interval: 1m

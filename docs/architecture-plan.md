@@ -13,7 +13,7 @@ Browser SPA ──same origin──▶ Fastify ──▶ SQLite
                               └─▶ Deepgram / DeepSeek / Fish Audio
 ```
 
-The deployed processes are `api`, `agent`, and `livekit`. Fastify serves the Vite/TanStack Router build and approved media through digest URLs. Catalog sources ship in `apps/api/public/rehearsal/`; imported bytes persist beside SQLite in `media/`. See [SPA serving](adr/0004-fastify-serves-spa.md).
+The deployed processes are `api`, `agent`, and `livekit`. The optional Litestream sidecar replicates SQLite to Cloudflare R2 every minute. Fastify uses only the local database. See [database backups](deployment.md#database-backups). Fastify serves the Vite/TanStack Router build and approved media through digest URLs. Catalog sources ship in `apps/api/public/rehearsal/`; imported bytes persist beside SQLite in `media/`. See [SPA serving](adr/0004-fastify-serves-spa.md).
 
 ## Ownership boundaries
 
@@ -48,6 +48,7 @@ Validate these boundaries in a running environment:
 - Review a completed Rehearsal while its Student has the workspace open in a browser, and confirm the per-response feedback and the "Parecer do instrutor" card appear without a reload. Review one still in progress and confirm the Student sees nothing until it is read-only, and that the dashboard's "feedback disponível" link then lands on the card.
 - Exercise Sheet interactions on mobile browsers with screen readers, software keyboards, text zoom, reduced motion, detent gestures, and rotation.
 - Exercise durable acquisition with independent API processes against a file database before claiming multi-process concurrency validation.
+- Verify a restore from R2 with the deployment credentials before relying on replication.
 
 ## Verification
 
