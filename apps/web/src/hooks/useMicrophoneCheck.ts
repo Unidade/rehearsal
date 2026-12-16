@@ -1,25 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-	classifyRehearsalMicrophonePreviewFailure,
 	createRehearsalMicrophonePreviewRequestKey,
-	isRehearsalMicrophonePreviewDeviceMissing,
-	REHEARSAL_MICROPHONE_PREVIEW_STATUS,
+	openRehearsalMicrophonePreviewCapture,
 	type RehearsalMicrophonePreviewCapture,
+	type RehearsalMicrophonePreviewInput,
 	type RehearsalMicrophonePreviewStatus,
 	resolveRehearsalMicrophonePreviewStatus,
 } from "@/lib/rehearsal-microphone-preview";
 import { useAudioStore } from "@/stores/audio-store";
 
-export interface MicrophoneOption {
-	deviceId: string;
-	label: string;
-}
-
 export interface MicrophoneCheck {
 	status: RehearsalMicrophonePreviewStatus;
-	devices: MicrophoneOption[];
-	/** The device in use, or the one being requested. */
-	activeDeviceId: string | null;
+	/** Inputs the browser lets the Student request, listed after every outcome. */
+	inputs: readonly RehearsalMicrophonePreviewInput[];
+	/** The Student's choice; null requests the browser default. */
+	requestedDeviceId: string | null;
+	/** The device the live track reports; a default request may open any input. */
+	capturedDeviceId: string | null;
 	/** Present while the requested device is open; it may still be muted. */
 	track: MediaStreamTrack | null;
 	/** Choosing the device already requested reopens it. */
@@ -27,15 +24,6 @@ export interface MicrophoneCheck {
 	/** Reopens the requested device, for example after permission is restored. */
 	retry: () => void;
 }
-
-const PREVIEW_CONSTRAINTS: MediaTrackConstraints = {
-	channelCount: 1,
-	echoCancellation: true,
-	noiseSuppression: true,
-	autoGainControl: true,
-};
-
-const PREVIEW_TRACK_EVENTS = ["mute", "unmute", "ended"] as const;
 
 /**
  * The pre-rehearsal microphone check, in the shape every meeting app uses: ask
@@ -48,7 +36,9 @@ const PREVIEW_TRACK_EVENTS = ["mute", "unmute", "ended"] as const;
  * confirmed — no switching a running capture, no tearing down a VAD mid-call.
  *
  * The preview owns exactly one MediaStream at a time and hands the device back
- * when deactivated before the Rehearsal claims it.
+ * when deactivated before the Rehearsal claims it. A failed capture still lists
+ * the permitted inputs, so a busy device never leaves the Student without
+ * another choice.
  */
 export function useMicrophoneCheck(active: boolean): MicrophoneCheck {
 	const preferredMicDeviceId = useAudioStore((s) => s.preferredMicDeviceId);
@@ -57,7 +47,8 @@ export function useMicrophoneCheck(active: boolean): MicrophoneCheck {
 	);
 
 	const [attempt, setAttempt] = useState(0);
-	const [devices, setDevices] = useState<MicrophoneOption[]>([]);
+	const [inputs, setInputs] =
+		useState<readonly RehearsalMicrophonePreviewInput[]>([]);
 	const [capture, setCapture] =
 		useState<RehearsalMicrophonePreviewCapture<MediaStreamTrack> | null>(null);
 	// Mute, unmute and ended change the track in place; this re-reads it.
@@ -71,100 +62,15 @@ export function useMicrophoneCheck(active: boolean): MicrophoneCheck {
 			setCapture(null);
 			return;
 		}
-		const media = navigator.mediaDevices;
-		if (!media?.getUserMedia) {
-			setCapture({
-				requestKey,
-				track: null,
-				failure: REHEARSAL_MICROPHONE_PREVIEW_STATUS.UNAVAILABLE,
-			});
-			return;
-		}
-		let cancelled = false;
-		let owned: MediaStream | null = null;
-		let enumeration = 0;
-		function refreshDevices() {
-			const version = ++enumeration;
-			void media
-				.enumerateDevices()
-				.then((devices) => {
-					if (cancelled || version !== enumeration) return;
-					setDevices(
-						devices
-							.filter((d) => d.kind === "audioinput")
-							.map((d, i) => ({
-								deviceId: d.deviceId,
-								label: d.label || `Microfone ${i + 1}`,
-							})),
-					);
-				})
-				.catch(() => {
-					/* A working input remains usable without labels. */
-				});
-		}
-		function observeTrack(event: Event) {
-			if (cancelled) return;
-			setTrackRevision((revision) => revision + 1);
-			if (event.type === "ended") refreshDevices();
-		}
-		setCapture({ requestKey, track: null, failure: null });
-		media.addEventListener("devicechange", refreshDevices);
-		// Let a discarded StrictMode mount cancel before asking for permission.
-		void Promise.resolve().then(async () => {
-			if (cancelled) return;
-			try {
-				const stream = await media.getUserMedia({
-					audio: preferredMicDeviceId
-						? {
-								...PREVIEW_CONSTRAINTS,
-								deviceId: { exact: preferredMicDeviceId },
-							}
-						: PREVIEW_CONSTRAINTS,
-				});
-				if (cancelled) {
-					for (const input of stream.getTracks()) input.stop();
-					return;
-				}
-				owned = stream;
-				const input = stream.getAudioTracks()[0];
-				for (const type of PREVIEW_TRACK_EVENTS) {
-					input?.addEventListener(type, observeTrack);
-				}
-				setCapture({
-					requestKey,
-					track: input ?? null,
-					failure: input
-						? null
-						: REHEARSAL_MICROPHONE_PREVIEW_STATUS.UNAVAILABLE,
-				});
-				refreshDevices();
-			} catch (error) {
-				const errorName = error instanceof DOMException ? error.name : "";
-				if (cancelled) return;
-				if (
-					preferredMicDeviceId &&
-					isRehearsalMicrophonePreviewDeviceMissing(errorName)
-				) {
-					setPreferredMicDeviceId(null);
-					return;
-				}
-				setCapture({
-					requestKey,
-					track: null,
-					failure: classifyRehearsalMicrophonePreviewFailure(errorName),
-				});
-			}
+		return openRehearsalMicrophonePreviewCapture<MediaStreamTrack>({
+			media: navigator.mediaDevices,
+			requestKey,
+			deviceId: preferredMicDeviceId,
+			onCaptureChange: setCapture,
+			onTrackChange: () => setTrackRevision((revision) => revision + 1),
+			onInputsChange: setInputs,
+			onRequestedDeviceMissing: () => setPreferredMicDeviceId(null),
 		});
-		return () => {
-			cancelled = true;
-			media.removeEventListener("devicechange", refreshDevices);
-			for (const input of owned?.getTracks() ?? []) {
-				for (const type of PREVIEW_TRACK_EVENTS) {
-					input.removeEventListener(type, observeTrack);
-				}
-				input.stop();
-			}
-		};
 	}, [requestKey, preferredMicDeviceId, setPreferredMicDeviceId]);
 
 	const retry = useCallback(() => {
@@ -192,9 +98,9 @@ export function useMicrophoneCheck(active: boolean): MicrophoneCheck {
 
 	return {
 		status,
-		devices,
-		activeDeviceId:
-			currentTrack?.getSettings().deviceId ?? preferredMicDeviceId,
+		inputs,
+		requestedDeviceId: preferredMicDeviceId,
+		capturedDeviceId: currentTrack?.getSettings().deviceId || null,
 		track: currentTrack,
 		select,
 		retry,

@@ -62,7 +62,9 @@ pnpm build
 
 ### Local microphone feedback
 
-A voice Room waits for a live, unmuted preview track. Permission denial, device loss and hardware mute keep Start disabled. Retry reopens the selected input. Quiet audio never blocks Start. Text-only Rooms skip capture. During connection, microphone publication and mute changes run in sequence and follow the latest Student choice.
+A voice Room waits for a live, unmuted preview track. Permission denial, a busy or lost device and hardware mute keep Start disabled. Retry reopens the selected input. Quiet audio never blocks Start. Text-only Rooms skip capture. During connection, microphone publication and mute changes run in sequence and follow the latest Student choice.
+
+Each preview request calls `getUserMedia` once. Success, failure, a device change and an ended track all list the inputs the browser permits, so a busy device (`NotReadableError`) still leaves other inputs without a second capture. The browser default is always offered, the selector shows the Student's request, and a note names the input a default request actually opened. A stream, failure or listing that completes after release is discarded, only the newest listing applies, and a failed listing keeps the previous one.
 
 The setup panel owns a temporary capture until release. The live dock borrows LiveKit’s microphone publication and follows track restarts. Both meters use a 512-sample RMS window on the shared playback context, a −60 dBFS floor, immediate attack, and a 45 ms release. The history stops moving at silence. Reduced motion switches to a level bar. Neither analyser connects input to speakers. Only the runtime and SDK stop published tracks.
 
