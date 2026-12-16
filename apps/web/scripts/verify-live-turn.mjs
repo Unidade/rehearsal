@@ -353,7 +353,7 @@ const listLiveTurnTranscriptRoles = (snapshot) =>
 		);
 		await page
 			.getByRole("status")
-			.filter({ hasText: /^Salva$/ })
+			.filter({ hasText: /^Alterações salvas$/ })
 			.waitFor();
 		markLiveTurnVerificationStep("activity response autosaved");
 		await page

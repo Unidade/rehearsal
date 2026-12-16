@@ -1,3 +1,4 @@
+import { useBlocker } from "@tanstack/react-router";
 import type { ActivityResponse } from "@rehearsal/shared/contracts/activity-response";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import {
@@ -81,6 +82,24 @@ export function useRehearsalActivityWorkspace({
 			snapshotActivityResponses,
 		);
 	}, [activityWorkspace, snapshotActivityResponses]);
+
+	// Wait for the last write before the dashboard fetches its counts. Switching
+	// between Conversa and Atividades keeps the same owner and needs no guard.
+	useBlocker({
+		enableBeforeUnload: false,
+		shouldBlockFn: async ({ current, next }) => {
+			if (
+				current.pathname === next.pathname ||
+				!activityWorkspace.hasUnsettledActivityDrafts()
+			)
+				return false;
+			await activityWorkspace.settleActivityDraftSaves();
+			return (
+				activityWorkspace.hasUnsettledActivityDrafts() &&
+				!window.confirm("Há respostas que não foram salvas. Sair mesmo assim?")
+			);
+		},
+	});
 
 	// A hidden tab may never come back: send what is due while it still can,
 	// and ask before a close or reload would drop an answer the API lacks.

@@ -58,8 +58,20 @@ export const ROOM_LIFECYCLE_JOURNAL_EVENT_TYPE = {
 	ARCHIVED: "room_archived",
 } as const;
 
+/**
+ * What the Student's dashboard says about one Rehearsal. The API derives it from
+ * the Rehearsal and Room lifecycle plus the Student's own Evidence counts; the
+ * browser only presents it.
+ */
 export const STUDENT_REHEARSAL_STATUS = {
-	IN_PROGRESS: "in_progress",
+	/** Ready, or Conversing before the Student has sent a single message. */
+	AWAITING_FIRST_STUDENT_MESSAGE: "awaiting_first_student_message",
+	/** Conversing with at least one Student message: the interview resumes. */
+	CONVERSATION_IN_PROGRESS: "conversation_in_progress",
+	/** Conversation time is over and a required Activity is still unanswered. */
+	CONVERSATION_ENDED_ACTIVITY_RESPONSES_PENDING: "conversation_ended_activity_responses_pending",
+	/** Conversation time is over and every required Activity is answered. */
+	CONVERSATION_ENDED_READY_TO_FINALIZE: "conversation_ended_ready_to_finalize",
 	COMPLETED: REHEARSAL_LIFECYCLE_STATE.COMPLETED,
 	EXPIRED: REHEARSAL_LIFECYCLE_STATE.EXPIRED,
 	ARCHIVED: REHEARSAL_LIFECYCLE_STATE.ARCHIVED,

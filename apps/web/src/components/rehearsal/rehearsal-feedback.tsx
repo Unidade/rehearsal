@@ -46,8 +46,8 @@ const REHEARSAL_ACTIVITY_RESPONSE_JUDGMENT_PRESENTATION = {
 >;
 
 const REHEARSAL_ACTIVITY_RESPONSE_FEEDBACK_SOURCE_LABEL = {
-	[FEEDBACK_SOURCE.AUTO]: "Correção automática",
-	[FEEDBACK_SOURCE.INSTRUCTOR]: "Revisão do instrutor",
+	[FEEDBACK_SOURCE.AUTO]: "Conferida pelo sistema",
+	[FEEDBACK_SOURCE.INSTRUCTOR]: "Avaliada pelo instrutor",
 } satisfies Record<RehearsalActivityResponseFeedbackValue["source"], string>;
 
 /** The verdict and message the Student may see under one saved answer. */
@@ -74,7 +74,7 @@ export function RehearsalActivityResponseFeedback({
 					<JudgmentIcon className="size-3.5" aria-hidden="true" />
 					{judgment.label}
 				</span>
-				<span className="text-[11px] uppercase tracking-wide text-muted-foreground">
+				<span className="text-xs text-muted-foreground">
 					{REHEARSAL_ACTIVITY_RESPONSE_FEEDBACK_SOURCE_LABEL[feedback.source]}
 				</span>
 			</div>

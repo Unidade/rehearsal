@@ -3,21 +3,26 @@ import { memo } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
+	REHEARSAL_ACTIVITY_AUTOSAVE_STATUS,
 	REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER,
 	REHEARSAL_ACTIVITY_FINALIZATION_PHASE,
 	REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS,
+	type RehearsalActivityAutosaveStatus,
 	type RehearsalActivityWorkspace,
 } from "@/lib/rehearsal-activity-workspace";
+import { cn } from "@/lib/utils";
 import {
 	jumpToRehearsalActivityCard,
+	REHEARSAL_ACTIVITY_AUTOSAVE_STATUS_MESSAGE,
 	REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER_MESSAGE,
 } from "./activity-workspace-presentation";
 import { useRehearsalActivityWorkspaceSelection } from "./use-rehearsal-activity-workspace";
 
 /**
- * Pinned under the Activities: what Finalize would lock, the one action that
- * locks it, and why it cannot yet. Ending the conversation is confirmed in an
- * in-app dialog driven by the workspace's own phase.
+ * Pinned under the Activities: how autosave stands, what Finalize would lock,
+ * the one action that locks it, and why it cannot yet. Ending the
+ * conversation is confirmed in an in-app dialog driven by the workspace's own
+ * phase.
  */
 export const RehearsalActivityFinalizeBar = memo(
 	function RehearsalActivityFinalizeBar({
@@ -68,6 +73,10 @@ export const RehearsalActivityFinalizeBar = memo(
 			activityWorkspace,
 			(snapshot) => !snapshot.editingLocked,
 		);
+		const autosaveStatus = select(
+			activityWorkspace,
+			(snapshot) => snapshot.autosaveStatus,
+		);
 
 		const working =
 			phase === REHEARSAL_ACTIVITY_FINALIZATION_PHASE.SETTLING_SAVES ||
@@ -77,11 +86,6 @@ export const RehearsalActivityFinalizeBar = memo(
 				REHEARSAL_ACTIVITY_FINALIZATION_PHASE.AWAITING_CONVERSATION_END_CONFIRMATION ||
 			(finalizationRequiresConversationEndConfirmation &&
 				phase === REHEARSAL_ACTIVITY_FINALIZATION_PHASE.FINALIZING);
-		const unsavedBlocksFinalization =
-			attemptBlocked &&
-			blockers.includes(
-				REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER.UNSAVED_CHANGES,
-			);
 		const firstMissingRequired = unansweredRequiredActivityIds[0];
 
 		return (
@@ -89,7 +93,7 @@ export const RehearsalActivityFinalizeBar = memo(
 				<div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2">
 					<div className="min-w-0 flex-1 text-xs leading-5">
 						<p className="font-medium tabular-nums">
-							{savedCount} de {activityCount} salvas
+							Respostas: {savedCount} de {activityCount}
 							{firstMissingRequired ? (
 								<>
 									{" · "}
@@ -124,28 +128,18 @@ export const RehearsalActivityFinalizeBar = memo(
 							<p role="alert" className="text-destructive">
 								{finalizationError}
 							</p>
-						) : (
-							<p className="hidden text-muted-foreground sm:block">
-								Suas respostas são salvas automaticamente. Finalizar as bloqueia
-								como evidência.
-							</p>
-						)}
+						) : null}
+						<RehearsalActivityAutosaveIndicator
+							autosaveStatus={autosaveStatus}
+							onRetry={activityWorkspace.retryActivityResponseSaves}
+							onRestore={() =>
+								activityWorkspace.discardUnsavedActivityDrafts(
+									unsavedActivityIds,
+								)
+							}
+						/>
 					</div>
 					<div className="flex shrink-0 items-center gap-2">
-						{unsavedBlocksFinalization ? (
-							<Button
-								type="button"
-								size="sm"
-								variant="outline"
-								onClick={() =>
-									activityWorkspace.discardUnsavedActivityDrafts(
-										unsavedActivityIds,
-									)
-								}
-							>
-								Descartar alterações
-							</Button>
-						) : null}
 						<Button
 							type="button"
 							size="sm"
@@ -163,7 +157,7 @@ export const RehearsalActivityFinalizeBar = memo(
 						if (!open) activityWorkspace.cancelRehearsalFinalization();
 					}}
 					title="Encerrar a conversa e finalizar?"
-					description="Finalizar agora encerra a conversa com o stakeholder e bloqueia suas respostas permanentemente."
+					description="Depois de finalizar, você só poderá consultar a entrevista e as respostas."
 					confirmLabel="Encerrar e finalizar"
 					cancelLabel="Continuar conversando"
 					pending={phase === REHEARSAL_ACTIVITY_FINALIZATION_PHASE.FINALIZING}
@@ -173,11 +167,49 @@ export const RehearsalActivityFinalizeBar = memo(
 					}
 				>
 					<p className="text-sm text-muted-foreground tabular-nums">
-						{savedCount} de {activityCount} respostas salvas serão enviadas como
-						evidência.
+						Respostas salvas: {savedCount} de {activityCount}.
 					</p>
 				</ConfirmDialog>
 			</footer>
 		);
 	},
 );
+
+/**
+ * One discreet line: quiet while saving or saved, and an action only when an
+ * edit did not reach the API.
+ */
+function RehearsalActivityAutosaveIndicator({
+	autosaveStatus,
+	onRetry,
+	onRestore,
+}: {
+	autosaveStatus: RehearsalActivityAutosaveStatus;
+	onRetry: () => void;
+	onRestore: () => void;
+}) {
+	if (!REHEARSAL_ACTIVITY_AUTOSAVE_STATUS_MESSAGE[autosaveStatus]) return null;
+	const failed =
+		autosaveStatus === REHEARSAL_ACTIVITY_AUTOSAVE_STATUS.SAVE_FAILED;
+	const unsaved = autosaveStatus === REHEARSAL_ACTIVITY_AUTOSAVE_STATUS.UNSAVED;
+	return (
+		<p
+			role="status"
+			className={cn(
+				"flex items-center gap-1.5",
+				failed ? "text-destructive" : "text-muted-foreground",
+			)}
+		>
+			{REHEARSAL_ACTIVITY_AUTOSAVE_STATUS_MESSAGE[autosaveStatus]}
+			{failed || unsaved ? (
+				<button
+					type="button"
+					onClick={failed ? onRetry : onRestore}
+					className="font-medium text-primary underline-offset-2 hover:underline"
+				>
+					{failed ? "Tentar novamente" : "Restaurar"}
+				</button>
+			) : null}
+		</p>
+	);
+}

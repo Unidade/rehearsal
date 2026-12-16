@@ -34,16 +34,32 @@ export type RehearsalActivityResponsesLoadStatus =
 /** How one Activity's editable answer relates to its persisted Response. */
 export const REHEARSAL_ACTIVITY_DRAFT_STATUS = {
 	UNANSWERED: "unanswered",
-	/** Differs from the API and no save will be sent on its own, such as a cleared answer. */
+	/** Differs from the API but is not an answer to save, such as a cleared answer. */
 	UNSAVED: "unsaved",
-	/** An autosave of this draft is due shortly. */
+	/** An autosave of this draft is due shortly, or waits for the saved Responses to load. */
 	SAVE_SCHEDULED: "save_scheduled",
 	SAVING: "saving",
+	/** The save failed, or the saved Responses could not be loaded to save against. */
 	SAVE_FAILED: "save_failed",
 	SAVED: "saved",
 } as const;
 export type RehearsalActivityDraftStatus =
 	(typeof REHEARSAL_ACTIVITY_DRAFT_STATUS)[keyof typeof REHEARSAL_ACTIVITY_DRAFT_STATUS];
+
+/** How the Student's edits stand with the API, across every Activity. */
+export const REHEARSAL_ACTIVITY_AUTOSAVE_STATUS = {
+	/** Nothing edited since the workspace connected. */
+	IDLE: "idle",
+	SAVING: "saving",
+	/** Every edit is saved. */
+	SAVED: "saved",
+	/** A save failed; retrying sends it again. */
+	SAVE_FAILED: "save_failed",
+	/** A cleared answer is not saved; the earlier answer can be restored. */
+	UNSAVED: "unsaved",
+} as const;
+export type RehearsalActivityAutosaveStatus =
+	(typeof REHEARSAL_ACTIVITY_AUTOSAVE_STATUS)[keyof typeof REHEARSAL_ACTIVITY_AUTOSAVE_STATUS];
 
 export const REHEARSAL_ACTIVITY_FINALIZATION_PHASE = {
 	IDLE: "idle",
@@ -90,8 +106,6 @@ export type RehearsalActivityWorkspaceEntry = {
 	saveError: string | null;
 	/** The draft differs from the persisted Response (or there is none yet). */
 	unsaved: boolean;
-	/** The draft is a valid answer and no save of this Activity is in flight. */
-	saveAvailable: boolean;
 	/** A Response is persisted, whatever the draft says now. */
 	persisted: boolean;
 	/**
@@ -111,6 +125,7 @@ export type RehearsalActivityWorkspaceSnapshot = {
 	responsesLoadStatus: RehearsalActivityResponsesLoadStatus;
 	responsesLoadError: string | null;
 	entries: Readonly<Record<string, RehearsalActivityWorkspaceEntry>>;
+	autosaveStatus: RehearsalActivityAutosaveStatus;
 	persistedResponseCount: number;
 	/** Required Activities with no persisted Response; the API stays the judge. */
 	unansweredRequiredActivityIds: readonly string[];
@@ -118,7 +133,7 @@ export type RehearsalActivityWorkspaceSnapshot = {
 	finalizationPhase: RehearsalActivityFinalizationPhase;
 	/** Current blockers; empty when Finalize may be sent. */
 	finalizationBlockers: readonly RehearsalActivityFinalizationBlocker[];
-	/** Activities with changes no save covers, to save or discard before Finalize. */
+	/** Activities whose save failed or whose answer was cleared, to resolve before Finalize. */
 	unsavedActivityIds: readonly string[];
 	/** Set once a Finalize click was refused locally, until it can proceed. */
 	finalizationAttemptBlocked: boolean;
@@ -207,22 +222,6 @@ function isRehearsalActivityDraftUnsaved(
 	);
 }
 
-/** The draft is exactly what its in-flight save submitted. */
-function isRehearsalActivityDraftPendingSave(
-	activity: RehearsalWorkspaceActivity,
-	entry: RehearsalActivityEntryState,
-) {
-	const answer = buildRehearsalActivityAnswerFromDraft(
-		activity,
-		entry.draftValue,
-	);
-	return (
-		entry.pendingSave !== null &&
-		answer !== null &&
-		areRehearsalActivityAnswersEqual(answer, entry.pendingSave.submittedAnswer)
-	);
-}
-
 function readActivityResponseFeedbackInstant(response: ActivityResponse) {
 	return response.feedback
 		? Date.parse(response.feedback.assessedAt)
@@ -257,7 +256,6 @@ function areRehearsalActivityWorkspaceEntriesEqual(
 		left.status === right.status &&
 		left.saveError === right.saveError &&
 		left.unsaved === right.unsaved &&
-		left.saveAvailable === right.saveAvailable &&
 		left.persisted === right.persisted &&
 		left.feedback === right.feedback
 	);
@@ -281,19 +279,23 @@ function reuseRehearsalActivityIdList<Item>(
 /**
  * Owns the Student's Activity drafts for one Rehearsal: each Activity keeps
  * its editable answer, its last persisted Response, its pending save, and its
- * save error. A free-text draft saves on its own once typing rests, a choice
- * saves at once, and an edit made during a save is saved right after it with
- * the revision that save returned, so the newest draft always reaches the API
- * and no two saves of one Activity overlap. Completions apply only to the
- * request and connection generation that started them, so a stale answer can
- * neither clear a newer pending save nor replace a newer draft.
+ * save error. Every edit saves on its own: free text once typing rests, a
+ * choice at once, and an edit made during a save right after it with the
+ * revision that save returned, so the newest draft always reaches the API and
+ * no two saves of one Activity overlap. Nothing saves before the persisted
+ * Responses load, since a save must name the revision it replaces; edits made
+ * meanwhile save once the load lands. Completions apply only to the request
+ * that started them, so a stale answer can neither clear a newer pending save
+ * nor replace a newer draft. Disconnecting sends due saves at once and lets
+ * saves in flight finish, so leaving the page never drops an edit.
  *
- * Finalize first lets every due and in-flight save settle, then refuses if a
- * draft still differs from what the API holds (a failed save, or a cleared
- * answer that cannot be saved), so Finalize never silently locks an older
- * answer. Ending the conversation is confirmed through this workspace's own
- * phase, never a blocking browser dialog. The API stays the judge of required
- * Activities, capabilities, and lifecycle.
+ * Finalize first retries failed saves and lets every due and in-flight save
+ * settle, then refuses if a draft still differs from what the API holds (a
+ * save that failed again, or a cleared answer that cannot be saved), so
+ * Finalize never silently locks an older answer. Ending the conversation is
+ * confirmed through this workspace's own phase, never a blocking browser
+ * dialog. The API stays the judge of required Activities, capabilities, and
+ * lifecycle.
  */
 export function createRehearsalActivityWorkspace(dependencies: {
 	listActivityResponses: (
@@ -307,13 +309,11 @@ export function createRehearsalActivityWorkspace(dependencies: {
 	) => Promise<RehearsalApiResult<RehearsalFinalizationResult>>;
 	/** Reads the server again after Finalize, or after an outcome is unknown. */
 	reloadRehearsalWorkspace: () => void;
-	/** How long a free-text draft rests before saving; null turns autosave off. */
-	autosaveDelayMs?: number | null;
+	/** How long a free-text draft rests before saving. */
+	autosaveDelayMs?: number;
 }) {
 	const autosaveDelayMs =
-		dependencies.autosaveDelayMs === undefined
-			? REHEARSAL_ACTIVITY_AUTOSAVE_DELAY_MS
-			: dependencies.autosaveDelayMs;
+		dependencies.autosaveDelayMs ?? REHEARSAL_ACTIVITY_AUTOSAVE_DELAY_MS;
 	let inputs: RehearsalActivityWorkspaceInputs = {
 		activities: [],
 		activityResponseEditingAllowed: false,
@@ -330,6 +330,8 @@ export function createRehearsalActivityWorkspace(dependencies: {
 	let finalizationAttemptBlocked = false;
 	let finalizationError: string | null = null;
 	let missingActivityIds: readonly string[] = [];
+	/** Some save succeeded since connecting, so "saved" means the Student's edits. */
+	let activityResponseSavedSinceConnect = false;
 
 	let connectionGeneration = 0;
 	let connected = false;
@@ -381,56 +383,79 @@ export function createRehearsalActivityWorkspace(dependencies: {
 		return false;
 	}
 
+	function readActivityDraftStatus(
+		activity: RehearsalWorkspaceActivity,
+		entry: RehearsalActivityEntryState,
+	): RehearsalActivityDraftStatus {
+		if (entry.pendingSave) return REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVING;
+		if (!isRehearsalActivityDraftUnsaved(activity, entry)) {
+			return entry.persistedResponse
+				? REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVED
+				: REHEARSAL_ACTIVITY_DRAFT_STATUS.UNANSWERED;
+		}
+		if (
+			autosaveTimers.has(activity.id) ||
+			entry.saveQueued ||
+			responsesLoadStatus === REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.LOADING
+		) {
+			return REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVE_SCHEDULED;
+		}
+		if (
+			entry.saveError ||
+			responsesLoadStatus === REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.FAILED
+		) {
+			return REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVE_FAILED;
+		}
+		return REHEARSAL_ACTIVITY_DRAFT_STATUS.UNSAVED;
+	}
+
+	/** A failure outranks saving, which outranks a cleared answer. */
+	function readActivityAutosaveStatus(
+		draftStatuses: ReadonlySet<RehearsalActivityDraftStatus>,
+	): RehearsalActivityAutosaveStatus {
+		if (draftStatuses.has(REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVE_FAILED)) {
+			return REHEARSAL_ACTIVITY_AUTOSAVE_STATUS.SAVE_FAILED;
+		}
+		if (
+			draftStatuses.has(REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVING) ||
+			draftStatuses.has(REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVE_SCHEDULED)
+		) {
+			return REHEARSAL_ACTIVITY_AUTOSAVE_STATUS.SAVING;
+		}
+		if (draftStatuses.has(REHEARSAL_ACTIVITY_DRAFT_STATUS.UNSAVED)) {
+			return REHEARSAL_ACTIVITY_AUTOSAVE_STATUS.UNSAVED;
+		}
+		return activityResponseSavedSinceConnect
+			? REHEARSAL_ACTIVITY_AUTOSAVE_STATUS.SAVED
+			: REHEARSAL_ACTIVITY_AUTOSAVE_STATUS.IDLE;
+	}
+
 	function buildSnapshot(): RehearsalActivityWorkspaceSnapshot {
 		const previous = snapshot;
 		const editingLocked = isEditingLocked();
 		const entries: Record<string, RehearsalActivityWorkspaceEntry> = {};
 		const unsavedActivityIds: string[] = [];
 		const unansweredRequiredActivityIds: string[] = [];
+		const draftStatuses = new Set<RehearsalActivityDraftStatus>();
 		let persistedResponseCount = 0;
-		let savePending = false;
 		for (const activity of inputs.activities) {
 			const entry = readEntryState(activity.id);
-			const unsaved = isRehearsalActivityDraftUnsaved(activity, entry);
-			const saveScheduled = autosaveTimers.has(activity.id);
-			const answer = buildRehearsalActivityAnswerFromDraft(
-				activity,
-				entry.draftValue,
-			);
+			const status = readActivityDraftStatus(activity, entry);
+			draftStatuses.add(status);
 			if (
-				unsaved &&
-				!saveScheduled &&
-				!entry.saveQueued &&
-				!isRehearsalActivityDraftPendingSave(activity, entry)
+				status === REHEARSAL_ACTIVITY_DRAFT_STATUS.UNSAVED ||
+				status === REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVE_FAILED
 			) {
 				unsavedActivityIds.push(activity.id);
 			}
 			if (entry.persistedResponse) persistedResponseCount += 1;
 			else if (activity.required)
 				unansweredRequiredActivityIds.push(activity.id);
-			if (entry.pendingSave || entry.saveQueued || saveScheduled) {
-				savePending = true;
-			}
 			const nextEntry: RehearsalActivityWorkspaceEntry = {
 				draftValue: entry.draftValue,
-				status: entry.pendingSave
-					? REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVING
-					: saveScheduled && unsaved
-						? REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVE_SCHEDULED
-						: unsaved && entry.saveError
-							? REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVE_FAILED
-							: unsaved
-								? REHEARSAL_ACTIVITY_DRAFT_STATUS.UNSAVED
-								: entry.persistedResponse
-									? REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVED
-									: REHEARSAL_ACTIVITY_DRAFT_STATUS.UNANSWERED,
+				status,
 				saveError: entry.saveError,
-				unsaved,
-				saveAvailable:
-					!editingLocked &&
-					entry.pendingSave === null &&
-					unsaved &&
-					answer !== null,
+				unsaved: isRehearsalActivityDraftUnsaved(activity, entry),
 				persisted: entry.persistedResponse !== null,
 				feedback: entry.persistedResponse?.feedback ?? null,
 			};
@@ -449,7 +474,7 @@ export function createRehearsalActivityWorkspace(dependencies: {
 				REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER.RESPONSES_NOT_LOADED,
 			);
 		}
-		if (savePending) {
+		if (hasUnsettledSaves()) {
 			finalizationBlockers.push(
 				REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER.SAVE_PENDING,
 			);
@@ -463,6 +488,7 @@ export function createRehearsalActivityWorkspace(dependencies: {
 			responsesLoadStatus,
 			responsesLoadError,
 			entries,
+			autosaveStatus: readActivityAutosaveStatus(draftStatuses),
 			persistedResponseCount,
 			unansweredRequiredActivityIds: reuseRehearsalActivityIdList(
 				previous?.unansweredRequiredActivityIds,
@@ -521,11 +547,21 @@ export function createRehearsalActivityWorkspace(dependencies: {
 	/** Schedules the draft's save; a draft that is not a valid answer waits. */
 	function scheduleActivityAutosave(activity: RehearsalWorkspaceActivity) {
 		clearActivityAutosave(activity.id);
-		if (autosaveDelayMs === null) return;
 		const entry = readEntryState(activity.id);
+		// Reverting to the last persisted answer still needs a write if a
+		// different answer is on its way to the server.
+		const answer = buildRehearsalActivityAnswerFromDraft(
+			activity,
+			entry.draftValue,
+		);
 		if (
-			!isRehearsalActivityDraftUnsaved(activity, entry) ||
-			buildRehearsalActivityAnswerFromDraft(activity, entry.draftValue) === null
+			!answer ||
+			(entry.pendingSave
+				? areRehearsalActivityAnswersEqual(
+						answer,
+						entry.pendingSave.submittedAnswer,
+					)
+				: !isRehearsalActivityDraftUnsaved(activity, entry))
 		) {
 			return;
 		}
@@ -577,6 +613,12 @@ export function createRehearsalActivityWorkspace(dependencies: {
 				if (result.ok) {
 					mergeLoadedActivityResponses(result.data);
 					responsesLoadStatus = REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.LOADED;
+					// Edits made while loading save now that their revision is known.
+					for (const activity of inputs.activities) {
+						if (readEntryState(activity.id).draftEditedLocally) {
+							scheduleActivityAutosave(activity);
+						}
+					}
 				} else {
 					responsesLoadStatus = REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.FAILED;
 					responsesLoadError = result.failure.message;
@@ -592,12 +634,17 @@ export function createRehearsalActivityWorkspace(dependencies: {
 	/**
 	 * Saves the current draft now. While a save of the same Activity is in
 	 * flight, the request is queued and sent with the newest draft once that
-	 * save answers.
+	 * save answers. Before the persisted Responses load, the draft waits.
 	 */
 	async function saveActivityResponse(activityId: string) {
 		const activity = findActivity(activityId);
 		if (!activity || !isSavingAllowed()) return;
 		clearActivityAutosave(activityId);
+		if (
+			responsesLoadStatus !== REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.LOADED
+		) {
+			return;
+		}
 		const entry = readEntryState(activityId);
 		if (entry.pendingSave) {
 			if (!entry.saveQueued) {
@@ -617,7 +664,6 @@ export function createRehearsalActivityWorkspace(dependencies: {
 			return;
 		}
 
-		const generation = connectionGeneration;
 		nextSaveRequestId += 1;
 		const requestId = nextSaveRequestId;
 		writeEntryState(activityId, {
@@ -637,15 +683,12 @@ export function createRehearsalActivityWorkspace(dependencies: {
 		} catch {
 			result = null;
 		}
+		// A save outlives a disconnect, so leaving never drops the newest edit.
 		const settledEntry = readEntryState(activityId);
-		if (
-			generation !== connectionGeneration ||
-			settledEntry.pendingSave?.requestId !== requestId
-		) {
-			return;
-		}
+		if (settledEntry.pendingSave?.requestId !== requestId) return;
 		const saveQueued = settledEntry.saveQueued;
 		if (result?.ok) {
+			activityResponseSavedSinceConnect = true;
 			writeEntryState(activityId, {
 				pendingSave: null,
 				saveQueued: false,
@@ -674,13 +717,27 @@ export function createRehearsalActivityWorkspace(dependencies: {
 		publish();
 	}
 
-	/** Sends every due autosave now and resolves once no save is unsettled. */
-	function settleActivityDraftSaves() {
+	/** Sends every due autosave now. */
+	function sendDueActivityAutosaves() {
 		const dueActivityIds = [...autosaveTimers.keys()];
 		clearAllActivityAutosaves();
 		for (const activityId of dueActivityIds) {
 			void saveActivityResponse(activityId);
 		}
+	}
+
+	/** Sends every failed save again; a save of an unchanged answer is skipped. */
+	function retryFailedActivityResponseSaves() {
+		for (const [activityId, entry] of entryStates) {
+			if (entry.saveError !== null && entry.pendingSave === null) {
+				void saveActivityResponse(activityId);
+			}
+		}
+	}
+
+	/** Sends every due save now and resolves once none is unsettled. */
+	function settleActivityDraftSaves() {
+		sendDueActivityAutosaves();
 		if (!hasUnsettledSaves()) return Promise.resolve();
 		return new Promise<void>((resolve) => {
 			settledSaveWaiters.add(resolve);
@@ -759,6 +816,7 @@ export function createRehearsalActivityWorkspace(dependencies: {
 		missingActivityIds = [];
 		publish();
 
+		retryFailedActivityResponseSaves();
 		await settleActivityDraftSaves();
 		if (
 			generation !== connectionGeneration ||
@@ -799,17 +857,17 @@ export function createRehearsalActivityWorkspace(dependencies: {
 			connected = true;
 			loadActivityResponses();
 		},
-		/** Invalidates every in-flight completion, timer, and the load. */
+		/**
+		 * Abandons the load and any Finalize under way, but sends due saves at
+		 * once and lets saves in flight finish, so leaving keeps every edit.
+		 */
 		disconnect() {
 			if (!connected) return;
 			connected = false;
 			connectionGeneration += 1;
 			responsesListing?.abort();
 			responsesListing = null;
-			clearAllActivityAutosaves();
-			for (const activityId of entryStates.keys()) {
-				writeEntryState(activityId, { pendingSave: null, saveQueued: false });
-			}
+			sendDueActivityAutosaves();
 			if (
 				finalizationPhase !== REHEARSAL_ACTIVITY_FINALIZATION_PHASE.IDLE &&
 				finalizationPhase !== REHEARSAL_ACTIVITY_FINALIZATION_PHASE.FINALIZED
@@ -827,10 +885,25 @@ export function createRehearsalActivityWorkspace(dependencies: {
 				loadActivityResponses();
 			}
 		},
+		/** Retries whatever kept edits from saving: the load, or failed saves. */
+		retryActivityResponseSaves() {
+			if (
+				responsesLoadStatus === REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.FAILED
+			) {
+				if (connected) loadActivityResponses();
+				return;
+			}
+			retryFailedActivityResponseSaves();
+		},
 		updateActivityDraft(activityId: string, draftValue: string) {
 			const activity = findActivity(activityId);
 			if (isEditingLocked() || !activity) return;
-			writeEntryState(activityId, { draftValue, draftEditedLocally: true });
+			// A failed save of an older draft says nothing about this one.
+			writeEntryState(activityId, {
+				draftValue,
+				draftEditedLocally: true,
+				saveError: null,
+			});
 			scheduleActivityAutosave(activity);
 			publish();
 		},
@@ -843,8 +916,11 @@ export function createRehearsalActivityWorkspace(dependencies: {
 		settleActivityDraftSaves,
 		/** Whether leaving now could lose an answer the API does not hold. */
 		hasUnsettledActivityDrafts() {
+			const autosaveStatus = snapshot?.autosaveStatus;
 			return (
-				hasUnsettledSaves() || (snapshot?.unsavedActivityIds.length ?? 0) > 0
+				hasUnsettledSaves() ||
+				(autosaveStatus !== REHEARSAL_ACTIVITY_AUTOSAVE_STATUS.IDLE &&
+					autosaveStatus !== REHEARSAL_ACTIVITY_AUTOSAVE_STATUS.SAVED)
 			);
 		},
 		/**
@@ -859,7 +935,6 @@ export function createRehearsalActivityWorkspace(dependencies: {
 			mergeLoadedActivityResponses(responses);
 			publish();
 		},
-		saveActivityResponse,
 		/** Restores the persisted answers; a pending save is left to finish. */
 		discardUnsavedActivityDrafts(activityIds: readonly string[]) {
 			if (isEditingLocked()) return;

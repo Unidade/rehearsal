@@ -1,19 +1,21 @@
 import { SUBMISSION_JUDGMENT } from "@rehearsal/shared";
 import {
+	REHEARSAL_ACTIVITY_AUTOSAVE_STATUS,
 	REHEARSAL_ACTIVITY_DRAFT_STATUS,
 	REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER,
+	type RehearsalActivityAutosaveStatus,
 	type RehearsalActivityDraftStatus,
 	type RehearsalActivityFinalizationBlocker,
 } from "@/lib/rehearsal-activity-workspace";
 
-/** How each draft status reads beside its answer and in the navigator. */
+/** Shared by the answer footer and the activity navigator. */
 export const REHEARSAL_ACTIVITY_DRAFT_STATUS_PRESENTATION = {
 	[REHEARSAL_ACTIVITY_DRAFT_STATUS.UNANSWERED]: {
 		label: "Sem resposta",
 		tone: "idle",
 	},
 	[REHEARSAL_ACTIVITY_DRAFT_STATUS.UNSAVED]: {
-		label: "Não salva",
+		label: "Em branco",
 		tone: "attention",
 	},
 	[REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVE_SCHEDULED]: {
@@ -28,11 +30,25 @@ export const REHEARSAL_ACTIVITY_DRAFT_STATUS_PRESENTATION = {
 		label: "Não salva",
 		tone: "attention",
 	},
-	[REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVED]: { label: "Salva", tone: "done" },
+	[REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVED]: {
+		label: "Alterações salvas",
+		tone: "done",
+	},
 } satisfies Record<
 	RehearsalActivityDraftStatus,
 	{ label: string; tone: RehearsalActivityStatusTone }
 >;
+
+/** The footer's one line on how the Student's edits stand. */
+export const REHEARSAL_ACTIVITY_AUTOSAVE_STATUS_MESSAGE = {
+	[REHEARSAL_ACTIVITY_AUTOSAVE_STATUS.IDLE]:
+		"Suas respostas são salvas automaticamente.",
+	[REHEARSAL_ACTIVITY_AUTOSAVE_STATUS.SAVING]: "",
+	[REHEARSAL_ACTIVITY_AUTOSAVE_STATUS.SAVED]: "",
+	[REHEARSAL_ACTIVITY_AUTOSAVE_STATUS.SAVE_FAILED]: "Não foi possível salvar.",
+	[REHEARSAL_ACTIVITY_AUTOSAVE_STATUS.UNSAVED]:
+		"Respostas em branco não são salvas.",
+} satisfies Record<RehearsalActivityAutosaveStatus, string>;
 
 export type RehearsalActivityStatusTone =
 	| "idle"
@@ -71,11 +87,11 @@ export const REHEARSAL_ACTIVITY_JUDGMENT_TONE = {
 
 export const REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER_MESSAGE = {
 	[REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER.RESPONSES_NOT_LOADED]:
-		"Suas respostas salvas ainda não foram carregadas.",
+		"Aguarde suas respostas carregarem.",
 	[REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER.SAVE_PENDING]:
-		"Aguarde o salvamento das respostas.",
+		"Aguarde o salvamento.",
 	[REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER.UNSAVED_CHANGES]:
-		"Algumas respostas não foram salvas. Tente salvar de novo ou descarte a alteração.",
+		"Resolva as respostas marcadas antes de finalizar.",
 } satisfies Record<RehearsalActivityFinalizationBlocker, string>;
 
 /** The DOM id a navigator entry or a summary link jumps to. */

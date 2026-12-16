@@ -14,7 +14,7 @@ The browser always calls its own origin. In a deployment Fastify serves the buil
 
 ## Presentation ownership
 
-Instructor drafts preserve Activity and option identities through editing and reordering. Student Activity payloads omit the grading rule; saves and reviews use the persisted response revision. The browser keeps unsaved work separate from server Evidence and never retries a mutation implicitly.
+Instructor drafts preserve Activity and option identities through editing and reordering. Student Activity payloads omit the grading rule; saves and reviews use the persisted response revision. The browser keeps unsaved work separate from server Evidence. A failed Activity save can be retried explicitly or by choosing Finalize.
 
 `src/localization/` owns typed page dictionaries for `en` and `pt-BR`. The authenticated user's locale selects UI text, document language and `Intl` formatting; it does not alter route URLs or the Stakeholder's speech locale. Translation tokens identify role, page, element/state and intent, such as `studentDashboardPageTitle`. See [TanStack's i18n boundary](https://tanstack.com/router/latest/docs/guide/internationalization-i18n).
 
@@ -83,7 +83,7 @@ Run `pnpm --dir apps/web exec vite --port 5189 --strictPort`, then `pnpm exec no
 
 These are development component measurements. Callback time includes instrumentation. The original probe checked all bars and detected no pulse. The new probe checks just the newest bar to exclude residual history. Neither measures scanout, physical devices, WebGL load or a full conversation.
 
-The inline audio error button invokes the same workspace retry command as the boot overlay. It replaces the failed live attempt without navigating away or discarding local Activity edits. After microphone denial, restore permission before retrying.
+The inline audio error button in Conversa and Atividades invokes the same workspace retry command as the boot overlay. It replaces the failed live attempt without navigating away or discarding local Activity edits. After microphone denial, restore permission before retrying.
 
 ### Practice rendering
 

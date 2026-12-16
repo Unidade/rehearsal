@@ -79,6 +79,8 @@ This is a client affordance, not authorization, and gives no exclusivity across 
 
 ## Browser experience
 
+The Student dashboard projects the server clock on each read, including deadlines reached since the last reconciliation. An open interview with no Student message offers Iniciar entrevista even if the clock has started. A greeting alone does not count. Once the Student replies, the action resumes the interview. After conversation time runs out, the card opens Atividades to finish required answers or review and finalize. Completed, expired and archived entries open for review.
+
 Entry ceremony:
 
 ```text
@@ -99,7 +101,7 @@ Workspace:
 - Finalizing during conversation requires confirming that interaction ends and responses lock permanently.
 - Completed, Expired, and Archived Rehearsals reopen the same workspace read-only, with the feedback the Student may see.
 
-Workspace views: the Rehearsal page has two views, Conversa and Atividades, switched from the header (or Alt+1 and Alt+2). Both views render the same mounted transcript, stage, and Activities in one grid; a switch only reassigns grid areas, so the avatar scene, the voice connection, and the live stream never remount, reconnect, or refetch. In Atividades the stage becomes a live card (beside the transcript on desktop, floating on phones) with the stakeholder's speaking state and mute, and the Activities show a navigator, required/optional tags, per-answer save status, and a pinned Finalize bar. Finalize first lets pending saves settle, then asks for an in-app confirmation when the conversation is still running. A read-only Rehearsal opens Atividades on its feedback: counts by verdict, the "Parecer do instrutor" card, and each answer with its verdict. See [web presentation ownership](../apps/web/README.md#presentation-ownership).
+Workspace views: the Rehearsal page has two views, Conversa and Atividades, switched from the header (or Alt+1 and Alt+2). Both views render the same mounted transcript, stage, and Activities in one grid; a switch only reassigns grid areas, so the avatar scene, the voice connection, and the live stream never remount, reconnect, or refetch. In Atividades the stage becomes a live card (beside the transcript on desktop, floating on phones) with the stakeholder's speaking state and mute, and the Activities show a navigator, required/optional tags, a save indicator below each answer, and a pinned Finalize bar. The bar offers retry on failure or restore for cleared answers. Navigation away waits for scheduled saves and asks before discarding unresolved edits. Closing the browser can still interrupt an unacknowledged write. Finalize first lets pending saves settle, then asks for an in-app confirmation when the conversation is still running. A read-only Rehearsal opens Atividades on its feedback: counts by verdict, the "Parecer do instrutor" card, and each answer with its verdict. See [web presentation ownership](../apps/web/README.md#presentation-ownership).
 
 ## Deferred
 

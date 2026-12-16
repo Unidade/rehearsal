@@ -3,9 +3,9 @@ import type { UiLocale } from "@rehearsal/shared";
 export const studentJoinPageDictionary = {
 	en: {
 		studentJoinPageTitle: "Join with code",
-		studentJoinBackNavigationLabel: "My rehearsals",
+		studentJoinBackNavigationLabel: "My rooms",
 		studentJoinPageDescription:
-			"Use the invitation code shared by your instructor. It is required only the first time you enter a room.",
+			"Enter the code from your instructor. You only need it the first time.",
 		studentJoinInvitationCodeFieldLabel: "Invitation code",
 		studentJoinInvitationCodePlaceholder: "e.g. interview-2026",
 		studentJoinInvitationCodeRequiredError: "Enter the invitation code.",
@@ -16,9 +16,9 @@ export const studentJoinPageDictionary = {
 	},
 	"pt-BR": {
 		studentJoinPageTitle: "Entrar com código",
-		studentJoinBackNavigationLabel: "Minhas rehearsals",
+		studentJoinBackNavigationLabel: "Minhas salas",
 		studentJoinPageDescription:
-			"Use o código de convite que o instrutor compartilhou. Ele é necessário apenas na primeira entrada de cada sala.",
+			"Digite o código do instrutor. Você só precisa dele na primeira vez.",
 		studentJoinInvitationCodeFieldLabel: "Código de convite",
 		studentJoinInvitationCodePlaceholder: "ex.: entrevista-2026",
 		studentJoinInvitationCodeRequiredError: "Informe o código de convite.",

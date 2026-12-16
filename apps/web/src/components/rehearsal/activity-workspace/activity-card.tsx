@@ -27,7 +27,6 @@ const EMPTY_REHEARSAL_ACTIVITY_ENTRY: RehearsalActivityWorkspaceEntry = {
 	status: REHEARSAL_ACTIVITY_DRAFT_STATUS.UNANSWERED,
 	saveError: null,
 	unsaved: false,
-	saveAvailable: false,
 	persisted: false,
 	feedback: null,
 };
@@ -106,14 +105,6 @@ export const RehearsalActivityCard = memo(function RehearsalActivityCard({
 						{activity.configuration.prompt}
 					</p>
 				</div>
-				{readOnly ? null : (
-					<RehearsalActivitySaveStatus
-						entry={entry}
-						onRetry={() =>
-							void activityWorkspace.saveActivityResponse(activity.id)
-						}
-					/>
-				)}
 			</header>
 
 			<div className="mt-4 sm:pl-9">
@@ -193,6 +184,7 @@ export const RehearsalActivityCard = memo(function RehearsalActivityCard({
 						})}
 					</fieldset>
 				)}
+				{readOnly ? null : <RehearsalActivitySaveStatus entry={entry} />}
 				{entry.feedback ? (
 					<RehearsalActivityResponseFeedback feedback={entry.feedback} />
 				) : null}
@@ -203,41 +195,29 @@ export const RehearsalActivityCard = memo(function RehearsalActivityCard({
 
 function RehearsalActivitySaveStatus({
 	entry,
-	onRetry,
 }: {
 	entry: RehearsalActivityWorkspaceEntry;
-	onRetry: () => void;
 }) {
-	if (entry.status === REHEARSAL_ACTIVITY_DRAFT_STATUS.UNANSWERED) return null;
 	const { label, tone } =
 		REHEARSAL_ACTIVITY_DRAFT_STATUS_PRESENTATION[entry.status];
-	const failed = entry.status === REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVE_FAILED;
 	return (
-		<div className="flex shrink-0 flex-col items-end gap-1">
-			<span
-				role="status"
-				aria-live="polite"
-				className="flex items-center gap-1.5 text-[11px] whitespace-nowrap text-muted-foreground"
-			>
-				<span
-					aria-hidden="true"
-					className={cn(
-						"size-1.5 rounded-full",
-						REHEARSAL_ACTIVITY_STATUS_TONE_DOT[tone],
-					)}
-				/>
-				{label}
-			</span>
-			{failed ? (
-				<button
-					type="button"
-					onClick={onRetry}
-					title={entry.saveError ?? undefined}
-					className="text-[11px] font-medium text-primary underline-offset-2 hover:underline"
-				>
-					Tentar de novo
-				</button>
-			) : null}
-		</div>
+		<p
+			role="status"
+			title={entry.saveError ?? undefined}
+			className="mt-1.5 flex min-h-4 items-center gap-1.5 text-xs text-muted-foreground"
+		>
+			{entry.status === REHEARSAL_ACTIVITY_DRAFT_STATUS.UNANSWERED ? null : (
+				<>
+					<span
+						aria-hidden="true"
+						className={cn(
+							"size-1.5 rounded-full",
+							REHEARSAL_ACTIVITY_STATUS_TONE_DOT[tone],
+						)}
+					/>
+					{label}
+				</>
+			)}
+		</p>
 	);
 }

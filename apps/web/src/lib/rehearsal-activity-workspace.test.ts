@@ -25,6 +25,7 @@ import {
 import {
 	createRehearsalActivityWorkspace,
 	REHEARSAL_ACTIVITY_AUTOSAVE_DELAY_MS,
+	REHEARSAL_ACTIVITY_AUTOSAVE_STATUS,
 	REHEARSAL_ACTIVITY_DRAFT_STATUS,
 	REHEARSAL_ACTIVITY_FINALIZATION_BLOCKER,
 	REHEARSAL_ACTIVITY_FINALIZATION_PHASE,
@@ -95,7 +96,7 @@ function ok<Data>(data: Data): RehearsalApiResult<Data> {
 
 function createControlledActivityWorkspace({
 	finalizationRequiresConversationEndConfirmation = false,
-	autosaveDelayMs = null as number | null,
+	autosaveDelayMs = REHEARSAL_ACTIVITY_AUTOSAVE_DELAY_MS,
 } = {}) {
 	const listings: Array<
 		Deferred<RehearsalApiResult<ActivityResponse[]>> & { signal: AbortSignal }
@@ -171,9 +172,8 @@ describe("Rehearsal Activity workspace saves", () => {
 		async (_, completionOrder) => {
 			const { workspace, saves, entry } = await createLoadedActivityWorkspace();
 			workspace.updateActivityDraft(ESSAY, "Because");
+			workspace.flushActivityDraftAutosave(ESSAY);
 			workspace.updateActivityDraft(CHOICE, "option-b");
-			void workspace.saveActivityResponse(ESSAY);
-			void workspace.saveActivityResponse(CHOICE);
 			expect(saves).toHaveLength(2);
 
 			const [firstIndex, secondIndex] = completionOrder as [number, number];
@@ -211,11 +211,11 @@ describe("Rehearsal Activity workspace saves", () => {
 	it("queues an overlapping save and sends the newest draft after it", async () => {
 		const { workspace, saves, entry } = await createLoadedActivityWorkspace();
 		workspace.updateActivityDraft(ESSAY, "First");
-		void workspace.saveActivityResponse(ESSAY);
+		workspace.flushActivityDraftAutosave(ESSAY);
 		workspace.updateActivityDraft(ESSAY, "Second");
-		void workspace.saveActivityResponse(ESSAY);
+		workspace.flushActivityDraftAutosave(ESSAY);
 		workspace.updateActivityDraft(ESSAY, "Third");
-		void workspace.saveActivityResponse(ESSAY);
+		workspace.flushActivityDraftAutosave(ESSAY);
 		expect(saves).toHaveLength(1);
 		expect(saves[0]?.command.answer).toEqual(freeText("First"));
 
@@ -230,23 +230,49 @@ describe("Rehearsal Activity workspace saves", () => {
 		expect(entry(ESSAY)?.status).toBe(REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVING);
 	});
 
-	it("keeps edits made during a save and reports them as unsaved", async () => {
+	it("keeps an edit made during a save and saves it next", async () => {
 		const { workspace, saves, entry } = await createLoadedActivityWorkspace();
 		workspace.updateActivityDraft(ESSAY, "Submitted");
-		void workspace.saveActivityResponse(ESSAY);
+		workspace.flushActivityDraftAutosave(ESSAY);
 		workspace.updateActivityDraft(ESSAY, "Submitted and extended");
-		saves[0]?.resolve(ok(buildActivityResponse(ESSAY, freeText("Submitted"))));
+		const submitted = buildActivityResponse(ESSAY, freeText("Submitted"));
+		saves[0]?.resolve(ok(submitted));
 		await settleMicrotasks();
 
-		expect(entry(ESSAY)?.draftValue).toBe("Submitted and extended");
-		expect(entry(ESSAY)?.status).toBe(REHEARSAL_ACTIVITY_DRAFT_STATUS.UNSAVED);
-		expect(entry(ESSAY)?.saveAvailable).toBe(true);
+		expect(entry(ESSAY)).toMatchObject({
+			draftValue: "Submitted and extended",
+			status: REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVE_SCHEDULED,
+		});
+		workspace.flushActivityDraftAutosave(ESSAY);
+		expect(saves[1]?.command).toMatchObject({
+			answer: freeText("Submitted and extended"),
+			expectedRevision: submitted.revision,
+		});
+	});
+
+	it("saves a return to the original choice while its replacement is in flight", async () => {
+		const original = singleChoice("option-a");
+		const { workspace, saves, entry } = await createLoadedActivityWorkspace([
+			buildActivityResponse(CHOICE, original),
+		]);
+		workspace.updateActivityDraft(CHOICE, "option-b");
+		workspace.updateActivityDraft(CHOICE, "option-a");
+		const replacement = buildActivityResponse(CHOICE, singleChoice("option-b"));
+		saves[0]?.resolve(ok(replacement));
+		await settleMicrotasks();
+		expect(saves[1]?.command).toMatchObject({
+			answer: original,
+			expectedRevision: replacement.revision,
+		});
+		saves[1]?.resolve(ok(buildActivityResponse(CHOICE, original)));
+		await settleMicrotasks();
+		expect(entry(CHOICE)?.status).toBe(REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVED);
 	});
 
 	it("compares free text the way the API stores it", async () => {
 		const { workspace, saves, entry } = await createLoadedActivityWorkspace();
 		workspace.updateActivityDraft(ESSAY, "  Padded  ");
-		void workspace.saveActivityResponse(ESSAY);
+		workspace.flushActivityDraftAutosave(ESSAY);
 		expect(saves[0]?.command.answer).toEqual(freeText("Padded"));
 		saves[0]?.resolve(ok(buildActivityResponse(ESSAY, freeText("Padded"))));
 		await settleMicrotasks();
@@ -256,7 +282,7 @@ describe("Rehearsal Activity workspace saves", () => {
 	it("retains the draft after a failed save and recovers on retry", async () => {
 		const { workspace, saves, entry } = await createLoadedActivityWorkspace();
 		workspace.updateActivityDraft(ESSAY, "Keep me");
-		void workspace.saveActivityResponse(ESSAY);
+		workspace.flushActivityDraftAutosave(ESSAY);
 		saves[0]?.resolve({
 			ok: false,
 			failure: {
@@ -269,14 +295,21 @@ describe("Rehearsal Activity workspace saves", () => {
 			draftValue: "Keep me",
 			status: REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVE_FAILED,
 			saveError: REHEARSAL_API_NETWORK_FAILURE_MESSAGE,
-			saveAvailable: true,
 		});
+		expect(workspace.getSnapshot().autosaveStatus).toBe(
+			REHEARSAL_ACTIVITY_AUTOSAVE_STATUS.SAVE_FAILED,
+		);
+		expect(workspace.hasUnsettledActivityDrafts()).toBe(true);
 
-		void workspace.saveActivityResponse(ESSAY);
+		workspace.retryActivityResponseSaves();
+		expect(saves[1]?.command.answer).toEqual(freeText("Keep me"));
 		expect(entry(ESSAY)?.saveError).toBeNull();
 		saves[1]?.resolve(ok(buildActivityResponse(ESSAY, freeText("Keep me"))));
 		await settleMicrotasks();
 		expect(entry(ESSAY)?.status).toBe(REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVED);
+		expect(workspace.getSnapshot().autosaveStatus).toBe(
+			REHEARSAL_ACTIVITY_AUTOSAVE_STATUS.SAVED,
+		);
 	});
 
 	it("distinguishes an absent Response from an empty draft", async () => {
@@ -286,7 +319,6 @@ describe("Rehearsal Activity workspace saves", () => {
 		expect(entry(ESSAY)?.status).toBe(
 			REHEARSAL_ACTIVITY_DRAFT_STATUS.UNANSWERED,
 		);
-		expect(entry(ESSAY)?.saveAvailable).toBe(false);
 		workspace.updateActivityDraft(ESSAY, "   ");
 		expect(entry(ESSAY)?.status).toBe(
 			REHEARSAL_ACTIVITY_DRAFT_STATUS.UNANSWERED,
@@ -296,15 +328,26 @@ describe("Rehearsal Activity workspace saves", () => {
 });
 
 describe("Rehearsal Activity workspace loading", () => {
-	it("merges loaded Responses without replacing edits made while loading", async () => {
-		const { workspace, listings, entry } = createControlledActivityWorkspace();
+	it("keeps edits made while loading and saves them against the loaded revision", async () => {
+		const { workspace, listings, saves, entry } =
+			createControlledActivityWorkspace();
 		expect(workspace.getSnapshot().responsesLoadStatus).toBe(
 			REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.LOADING,
 		);
 		workspace.updateActivityDraft(ESSAY, "Typed while loading");
+		workspace.flushActivityDraftAutosave(ESSAY);
+		expect(saves).toHaveLength(0);
+		expect(entry(ESSAY)?.status).toBe(
+			REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVE_SCHEDULED,
+		);
+
+		const persistedEssay = buildActivityResponse(
+			ESSAY,
+			freeText("Persisted essay"),
+		);
 		listings[0]?.resolve(
 			ok([
-				buildActivityResponse(ESSAY, freeText("Persisted essay")),
+				persistedEssay,
 				buildActivityResponse(CHOICE, singleChoice("option-b")),
 			]),
 		);
@@ -312,24 +355,27 @@ describe("Rehearsal Activity workspace loading", () => {
 
 		expect(entry(ESSAY)).toMatchObject({
 			draftValue: "Typed while loading",
-			status: REHEARSAL_ACTIVITY_DRAFT_STATUS.UNSAVED,
+			status: REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVE_SCHEDULED,
 		});
 		expect(entry(CHOICE)).toMatchObject({
 			draftValue: "option-b",
 			status: REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVED,
 		});
+		workspace.flushActivityDraftAutosave(ESSAY);
+		expect(saves[0]?.command).toMatchObject({
+			answer: freeText("Typed while loading"),
+			expectedRevision: persistedEssay.revision,
+		});
 	});
 
-	it("keeps a newer saved Response over an older loaded one", async () => {
-		const { workspace, listings, saves, entry } =
-			createControlledActivityWorkspace();
-		const olderLoadedResponse = buildActivityResponse(ESSAY, freeText("Old"));
+	it("keeps a newer saved Response over an older read", async () => {
+		const olderResponse = buildActivityResponse(ESSAY, freeText("Old"));
+		const { workspace, saves, entry } = await createLoadedActivityWorkspace();
 		workspace.updateActivityDraft(ESSAY, "New");
-		void workspace.saveActivityResponse(ESSAY);
+		workspace.flushActivityDraftAutosave(ESSAY);
 		saves[0]?.resolve(ok(buildActivityResponse(ESSAY, freeText("New"))));
 		await settleMicrotasks();
-		listings[0]?.resolve(ok([olderLoadedResponse]));
-		await settleMicrotasks();
+		workspace.mergeRehearsalSnapshotActivityResponses([olderResponse]);
 		expect(entry(ESSAY)?.status).toBe(REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVED);
 	});
 
@@ -359,19 +405,13 @@ describe("Rehearsal Activity workspace loading", () => {
 		);
 	});
 
-	it("ignores load and save completions after disconnecting", async () => {
-		const { workspace, listings, saves, entry } =
-			createControlledActivityWorkspace();
-		workspace.updateActivityDraft(ESSAY, "Before leaving");
-		void workspace.saveActivityResponse(ESSAY);
+	it("ignores a load completion after disconnecting", async () => {
+		const { workspace, listings, entry } = createControlledActivityWorkspace();
 		workspace.disconnect();
 		expect(listings[0]?.signal.aborted).toBe(true);
 
 		const published = vi.fn();
 		workspace.subscribe(published);
-		saves[0]?.resolve(
-			ok(buildActivityResponse(ESSAY, freeText("Before leaving"))),
-		);
 		listings[0]?.resolve(
 			ok([buildActivityResponse(CHOICE, singleChoice("option-a"))]),
 		);
@@ -380,6 +420,30 @@ describe("Rehearsal Activity workspace loading", () => {
 		expect(entry(CHOICE)?.status).toBe(
 			REHEARSAL_ACTIVITY_DRAFT_STATUS.UNANSWERED,
 		);
+	});
+
+	it("keeps saving every edit after disconnecting, as leaving the page does", async () => {
+		const { workspace, saves } = await createLoadedActivityWorkspace();
+		workspace.updateActivityDraft(ESSAY, "Saved before leaving");
+		workspace.flushActivityDraftAutosave(ESSAY);
+		workspace.updateActivityDraft(ESSAY, "Typed just before leaving");
+		workspace.updateActivityDraft(CHOICE, "option-a");
+		workspace.disconnect();
+		expect(saves.map((save) => save.command.answer)).toEqual([
+			freeText("Saved before leaving"),
+			singleChoice("option-a"),
+		]);
+
+		const first = buildActivityResponse(
+			ESSAY,
+			freeText("Saved before leaving"),
+		);
+		saves[0]?.resolve(ok(first));
+		await settleMicrotasks();
+		expect(saves[2]?.command).toMatchObject({
+			answer: freeText("Typed just before leaving"),
+			expectedRevision: first.revision,
+		});
 	});
 
 	it("reloads cleanly when reconnected, as StrictMode remounts do", async () => {
@@ -429,7 +493,7 @@ describe("Rehearsal Activity workspace feedback", () => {
 
 		expect(entry(ESSAY)).toMatchObject({
 			draftValue: "Editing after the review",
-			status: REHEARSAL_ACTIVITY_DRAFT_STATUS.UNSAVED,
+			status: REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVE_SCHEDULED,
 			feedback: { message: "Mention the exceptions." },
 		});
 	});
@@ -456,7 +520,7 @@ describe("Rehearsal Activity workspace feedback", () => {
 		);
 		await settleMicrotasks();
 		workspace.updateActivityDraft(ESSAY, "Revised");
-		void workspace.saveActivityResponse(ESSAY);
+		workspace.flushActivityDraftAutosave(ESSAY);
 		saves[0]?.resolve(ok(buildActivityResponse(ESSAY, freeText("Revised"))));
 		await settleMicrotasks();
 		expect(entry(ESSAY)?.feedback).toBeNull();
@@ -468,7 +532,7 @@ describe("Rehearsal Activity workspace finalization", () => {
 		const { workspace, saves, finalizations } =
 			await createLoadedActivityWorkspace();
 		workspace.updateActivityDraft(ESSAY, "Pending");
-		void workspace.saveActivityResponse(ESSAY);
+		workspace.flushActivityDraftAutosave(ESSAY);
 		void workspace.finalizeRehearsal();
 		await settleMicrotasks();
 		expect(finalizations).toHaveLength(0);
@@ -483,11 +547,11 @@ describe("Rehearsal Activity workspace finalization", () => {
 		expect(finalizations).toHaveLength(1);
 	});
 
-	it("refuses Finalize when a save fails while it settles", async () => {
-		const { workspace, saves, finalizations } =
+	it("refuses Finalize when a save fails while it settles, and retries it on the next try", async () => {
+		const { workspace, saves, finalizations, entry } =
 			await createLoadedActivityWorkspace();
 		workspace.updateActivityDraft(ESSAY, "Pending");
-		void workspace.saveActivityResponse(ESSAY);
+		workspace.flushActivityDraftAutosave(ESSAY);
 		void workspace.finalizeRehearsal();
 		saves[0]?.resolve({
 			ok: false,
@@ -503,15 +567,27 @@ describe("Rehearsal Activity workspace finalization", () => {
 			finalizationAttemptBlocked: true,
 			unsavedActivityIds: [ESSAY],
 		});
+		expect(entry(ESSAY)?.draftValue).toBe("Pending");
+
+		void workspace.finalizeRehearsal();
+		expect(saves[1]?.command.answer).toEqual(freeText("Pending"));
+		saves[1]?.resolve(ok(buildActivityResponse(ESSAY, freeText("Pending"))));
+		await settleMicrotasks();
+		expect(finalizations).toHaveLength(1);
 	});
 
-	it("requires saving or discarding unsaved answers before Finalize", async () => {
-		const { workspace, finalizations, entry } =
+	it("requires restoring a cleared answer before Finalize", async () => {
+		const { workspace, saves, finalizations, entry } =
 			await createLoadedActivityWorkspace([
 				buildActivityResponse(ESSAY, freeText("Persisted")),
 			]);
-		workspace.updateActivityDraft(ESSAY, "Edited but not saved");
+		workspace.updateActivityDraft(ESSAY, "");
+		expect(entry(ESSAY)?.status).toBe(REHEARSAL_ACTIVITY_DRAFT_STATUS.UNSAVED);
+		expect(workspace.getSnapshot().autosaveStatus).toBe(
+			REHEARSAL_ACTIVITY_AUTOSAVE_STATUS.UNSAVED,
+		);
 		await workspace.finalizeRehearsal();
+		expect(saves).toHaveLength(0);
 		expect(finalizations).toHaveLength(0);
 		expect(workspace.getSnapshot()).toMatchObject({
 			finalizationAttemptBlocked: true,
@@ -530,20 +606,6 @@ describe("Rehearsal Activity workspace finalization", () => {
 		expect(finalizations).toHaveLength(1);
 	});
 
-	it("treats clearing a saved free-text answer as an unsaved change", async () => {
-		const { workspace, finalizations, entry } =
-			await createLoadedActivityWorkspace([
-				buildActivityResponse(ESSAY, freeText("Persisted")),
-			]);
-		workspace.updateActivityDraft(ESSAY, "");
-		expect(entry(ESSAY)).toMatchObject({
-			status: REHEARSAL_ACTIVITY_DRAFT_STATUS.UNSAVED,
-			saveAvailable: false,
-		});
-		await workspace.finalizeRehearsal();
-		expect(finalizations).toHaveLength(0);
-	});
-
 	it("sends one Finalize for repeated clicks and locks edits meanwhile", async () => {
 		const { workspace, finalizations, saves, reloadRehearsalWorkspace, entry } =
 			await createLoadedActivityWorkspace();
@@ -554,7 +616,7 @@ describe("Rehearsal Activity workspace finalization", () => {
 		expect(workspace.getSnapshot().editingLocked).toBe(true);
 
 		workspace.updateActivityDraft(ESSAY, "Too late");
-		void workspace.saveActivityResponse(ESSAY);
+		workspace.flushActivityDraftAutosave(ESSAY);
 		expect(entry(ESSAY)?.draftValue).toBe("");
 		expect(saves).toHaveLength(0);
 
@@ -676,6 +738,44 @@ describe("Rehearsal Activity workspace autosave", () => {
 		vi.advanceTimersByTime(1);
 		expect(saves).toHaveLength(1);
 		expect(saves[0]?.command.answer).toEqual(freeText("José"));
+	});
+
+	it("reports changes as saved only once their save succeeds", async () => {
+		const { workspace, saves } = await createAutosavingActivityWorkspace();
+		const autosaveStatus = () => workspace.getSnapshot().autosaveStatus;
+		expect(autosaveStatus()).toBe(REHEARSAL_ACTIVITY_AUTOSAVE_STATUS.IDLE);
+		workspace.updateActivityDraft(ESSAY, "Typing");
+		expect(autosaveStatus()).toBe(REHEARSAL_ACTIVITY_AUTOSAVE_STATUS.SAVING);
+		vi.advanceTimersByTime(REHEARSAL_ACTIVITY_AUTOSAVE_DELAY_MS);
+		expect(autosaveStatus()).toBe(REHEARSAL_ACTIVITY_AUTOSAVE_STATUS.SAVING);
+		saves[0]?.resolve(ok(buildActivityResponse(ESSAY, freeText("Typing"))));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(autosaveStatus()).toBe(REHEARSAL_ACTIVITY_AUTOSAVE_STATUS.SAVED);
+	});
+
+	it("forgets a failed save once the Student edits again", async () => {
+		const { workspace, saves, entry } =
+			await createAutosavingActivityWorkspace();
+		workspace.updateActivityDraft(ESSAY, "First try");
+		workspace.flushActivityDraftAutosave(ESSAY);
+		saves[0]?.resolve({
+			ok: false,
+			failure: {
+				kind: REHEARSAL_API_FAILURE_KIND.NETWORK,
+				message: REHEARSAL_API_NETWORK_FAILURE_MESSAGE,
+			},
+		});
+		await vi.advanceTimersByTimeAsync(0);
+		expect(entry(ESSAY)?.status).toBe(
+			REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVE_FAILED,
+		);
+		workspace.updateActivityDraft(ESSAY, "Second try");
+		expect(entry(ESSAY)).toMatchObject({
+			status: REHEARSAL_ACTIVITY_DRAFT_STATUS.SAVE_SCHEDULED,
+			saveError: null,
+		});
+		vi.advanceTimersByTime(REHEARSAL_ACTIVITY_AUTOSAVE_DELAY_MS);
+		expect(saves[1]?.command.answer).toEqual(freeText("Second try"));
 	});
 
 	it("saves a choice at once", async () => {

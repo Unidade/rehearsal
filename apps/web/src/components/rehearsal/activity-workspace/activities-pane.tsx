@@ -72,8 +72,8 @@ export const RehearsalActivitiesPane = memo(function RehearsalActivitiesPane({
 							</h2>
 							<p className="mt-0.5 text-xs text-muted-foreground">
 								{readOnly
-									? "Suas respostas finais e o feedback desta Rehearsal."
-									: "Responda com base na conversa. A transcrição continua ao lado."}
+									? "Consulte suas respostas e os comentários disponíveis."
+									: "Use a entrevista para responder às perguntas."}
 							</p>
 						</header>
 
@@ -88,7 +88,7 @@ export const RehearsalActivitiesPane = memo(function RehearsalActivitiesPane({
 						{loadStatus === REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.LOADING ? (
 							<p className="flex items-center gap-2 text-xs text-muted-foreground">
 								<Loader2 className="size-3.5 animate-spin" />
-								Carregando respostas salvas…
+								Carregando suas respostas…
 							</p>
 						) : null}
 						{loadStatus === REHEARSAL_ACTIVITY_RESPONSES_LOAD_STATUS.FAILED ? (
@@ -96,8 +96,8 @@ export const RehearsalActivitiesPane = memo(function RehearsalActivitiesPane({
 								role="alert"
 								className="space-y-2 rounded-lg border border-destructive p-3 text-xs"
 							>
-								<p className="text-destructive">
-									Não foi possível carregar suas respostas salvas. {loadError}
+								<p className="text-destructive" title={loadError ?? undefined}>
+									Não foi possível carregar suas respostas.
 								</p>
 								<Button
 									type="button"
@@ -175,8 +175,8 @@ function RehearsalActivitiesFeedbackSummary({
 			value: count(SUBMISSION_JUDGMENT.INCORRECT),
 		},
 		{
-			singular: "sem feedback ainda",
-			plural: "sem feedback ainda",
+			singular: "sem avaliação",
+			plural: "sem avaliação",
 			value: pending,
 		},
 	].filter((item) => item.value > 0);
@@ -184,7 +184,7 @@ function RehearsalActivitiesFeedbackSummary({
 	return (
 		<ul
 			className="flex flex-wrap gap-2 text-xs"
-			aria-label="Resumo do feedback"
+			aria-label="Resumo das avaliações"
 		>
 			{items.map((item) => (
 				<li
