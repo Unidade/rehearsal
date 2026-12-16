@@ -5,8 +5,11 @@ import type { MicrophoneCheck } from "@/hooks/useMicrophoneCheck";
 import { observeMicrophoneLevel } from "@/lib/microphone-level";
 import {
 	isRehearsalMicrophonePreviewRetryOffered,
+	REHEARSAL_MICROPHONE_PREVIEW_CHOICE_KIND,
 	REHEARSAL_MICROPHONE_PREVIEW_STATUS,
+	type RehearsalMicrophonePreviewChoice,
 	type RehearsalMicrophonePreviewStatus,
+	resolveRehearsalMicrophonePreviewSelection,
 } from "@/lib/rehearsal-microphone-preview";
 
 const MICROPHONE_PREVIEW_STATUS_MESSAGE = {
@@ -17,6 +20,8 @@ const MICROPHONE_PREVIEW_STATUS_MESSAGE = {
 		"Acesso bloqueado. Libere o microfone nas permissões do site e tente de novo.",
 	[REHEARSAL_MICROPHONE_PREVIEW_STATUS.UNAVAILABLE]:
 		"Nenhum microfone disponível. Conecte um ou escolha outra entrada.",
+	[REHEARSAL_MICROPHONE_PREVIEW_STATUS.BUSY]:
+		"O microfone parece estar em uso por outro aplicativo. Feche esse aplicativo ou escolha outra entrada.",
 	[REHEARSAL_MICROPHONE_PREVIEW_STATUS.ENDED]:
 		"O microfone foi desconectado. Escolha uma entrada ou tente de novo.",
 	[REHEARSAL_MICROPHONE_PREVIEW_STATUS.MUTED]:
@@ -47,6 +52,7 @@ function MicrophonePreviewStatusIcon({
 			);
 		case REHEARSAL_MICROPHONE_PREVIEW_STATUS.DENIED:
 		case REHEARSAL_MICROPHONE_PREVIEW_STATUS.UNAVAILABLE:
+		case REHEARSAL_MICROPHONE_PREVIEW_STATUS.BUSY:
 		case REHEARSAL_MICROPHONE_PREVIEW_STATUS.ENDED:
 			return (
 				<AlertTriangle
@@ -54,6 +60,21 @@ function MicrophonePreviewStatusIcon({
 					aria-hidden
 				/>
 			);
+	}
+}
+
+/** The browser default is always the first choice, so inputs count from 1. */
+function labelMicrophonePreviewChoice(
+	choice: RehearsalMicrophonePreviewChoice,
+	position: number,
+) {
+	switch (choice.kind) {
+		case REHEARSAL_MICROPHONE_PREVIEW_CHOICE_KIND.BROWSER_DEFAULT:
+			return "Padrão do navegador";
+		case REHEARSAL_MICROPHONE_PREVIEW_CHOICE_KIND.LISTED_INPUT:
+			return choice.label || `Microfone ${position}`;
+		case REHEARSAL_MICROPHONE_PREVIEW_CHOICE_KIND.UNLISTED_REQUEST:
+			return "Microfone escolhido";
 	}
 }
 
@@ -95,9 +116,13 @@ export function MicrophoneCheckPanel({
 	}, [check.track]);
 
 	const headingId = useId();
-	const isSelectedDeviceListed = check.devices.some(
-		(device) => device.deviceId === check.activeDeviceId,
-	);
+	const capturedInputId = useId();
+	const selection = resolveRehearsalMicrophonePreviewSelection({
+		inputs: check.inputs,
+		requestedDeviceId: check.requestedDeviceId,
+		capturedDeviceId: check.capturedDeviceId,
+	});
+	const capturedInputLabel = selection.capturedInput?.label || null;
 
 	return (
 		<section
@@ -115,20 +140,26 @@ export function MicrophoneCheckPanel({
 			<label className="mt-3 block">
 				<span className="sr-only">Escolher microfone</span>
 				<select
-					value={isSelectedDeviceListed ? (check.activeDeviceId ?? "") : ""}
+					value={selection.requestedValue}
 					onChange={(event) => check.select(event.target.value || null)}
+					aria-describedby={capturedInputLabel ? capturedInputId : undefined}
 					className="w-full rounded-lg border border-border bg-background px-2.5 py-2 text-sm"
 				>
-					{isSelectedDeviceListed ? null : (
-						<option value="">Padrão do navegador</option>
-					)}
-					{check.devices.map((device) => (
-						<option key={device.deviceId} value={device.deviceId}>
-							{device.label}
+					{selection.choices.map((choice, position) => (
+						<option key={choice.value} value={choice.value}>
+							{labelMicrophonePreviewChoice(choice, position)}
 						</option>
 					))}
 				</select>
 			</label>
+			{capturedInputLabel ? (
+				<p
+					id={capturedInputId}
+					className="mt-1.5 truncate text-xs text-muted-foreground"
+				>
+					Usando: {capturedInputLabel}
+				</p>
+			) : null}
 
 			<div className="mt-3 flex items-center gap-2">
 				<MicrophonePreviewStatusIcon status={check.status} />
