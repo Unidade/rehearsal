@@ -1,3 +1,4 @@
+import { stubStakeholderReplies } from '../helpers/deepseek'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
@@ -83,6 +84,7 @@ async function createEntryFixture() {
 
 test('entry isolates Evidence and typed messages preserve opening, idempotency and outage recovery', async () => {
   const { app, firstStudentId, secondStudentId } = await createEntryFixture()
+  const apiKey = stubStakeholderReplies(app)
   const first = expectDomainResultValue(
     await enterRoom(app, firstStudentId, 'invite-code'),
   )
@@ -135,7 +137,7 @@ test('entry isolates Evidence and typed messages preserve opening, idempotency a
   )
   assert.deepEqual(
     resumed.messages.map((message) => message.content),
-    ['Hello.', 'Private evidence', 'Resposta simulada para: Private evidence'],
+    ['Hello.', 'Private evidence', 'Reply to: Private evidence'],
   )
   assert.equal(resumed.messages[0]?.purpose, 'opening')
   assert.equal(
@@ -176,7 +178,7 @@ test('entry isolates Evidence and typed messages preserve opening, idempotency a
     transcript.map((message) => message.sequence),
     transcript.map((_, index) => index + 1),
   )
-  app.config.AI_DEBUG = false
+  delete app.config.DEEPSEEK_API_KEY
   const outageId = randomUUID()
   expectDomainResultError(
     await replyToStudent(
@@ -188,7 +190,7 @@ test('entry isolates Evidence and typed messages preserve opening, idempotency a
     ),
     StakeholderModelNotConfiguredError,
   )
-  app.config.AI_DEBUG = true
+  app.config.DEEPSEEK_API_KEY = apiKey
   const recovered = expectDomainResultValue(
     await replyToStudent(
       app,

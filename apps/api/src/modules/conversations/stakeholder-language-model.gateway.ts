@@ -75,7 +75,6 @@ export async function generateReply(
   fastify: FastifyInstance,
   request: ReplyRequest,
 ): Promise<Result<string, StakeholderModelNotConfiguredError | StakeholderReplyGenerationFailedError>> {
-  if (fastify.config.AI_DEBUG) return Result.ok(`Resposta simulada para: ${request.utterance}`)
   const adapterResult = resolveStakeholderModel(fastify)
   if (adapterResult.isErr()) return adapterResult
   // The reply is returned only once the stream has finished, so a stream that

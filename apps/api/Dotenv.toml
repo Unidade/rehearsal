@@ -13,7 +13,6 @@ PORT = { type = "port", storage = "plaintext" }
 HOST = { type = "ip", storage = "plaintext" }
 LOG_LEVEL = { enum = ["fatal", "error", "warn", "info", "debug", "trace", "silent"], storage = "plaintext" }
 LOG_HEALTH_ENDPOINTS = { type = "boolean", storage = "plaintext" }
-AI_DEBUG = { type = "boolean", storage = "plaintext" }
 # Web SPA build to serve; unset, the workspace apps/web/dist. The image sets it.
 WEB_CLIENT_ROOT = { optional = true, storage = "plaintext" }
 # Reverse proxy hops Fastify trusts for the client address: a hop count or

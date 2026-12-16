@@ -1,3 +1,4 @@
+import { stubStakeholderReplies } from '../helpers/deepseek'
 import { archiveRoom } from '../../src/modules/rooms/room.service'
 import assert from 'node:assert/strict'
 import { randomUUID, createHash } from 'node:crypto'
@@ -353,6 +354,7 @@ test('transcript identity retries preserve one record and digest media never ser
 
 test('retrying an unanswered question after another turn retrieves only its own reply', async () => {
   const { app, rehearsalId, studentId } = await normalizedFixture()
+  stubStakeholderReplies(app)
   const clientMessageId = randomUUID()
   const first = expectDomainResultValue(
     await appendRehearsalMessage(app, {

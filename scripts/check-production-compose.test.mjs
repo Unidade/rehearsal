@@ -38,7 +38,6 @@ function passingProductionConfig() {
           PUBLIC_URL: 'https://rehearsal.example.test',
           LIVEKIT_URL: 'wss://livekit.example.test',
           TRUST_PROXY: '1',
-          AI_DEBUG: 'false',
         },
       }),
       agent: hardenedService(),
@@ -100,7 +99,6 @@ test('origins must be secure, consistent and on separate hosts', () => {
     PUBLIC_URL: 'http://rehearsal.example.test',
     LIVEKIT_URL: 'ws://rehearsal.example.test',
     TRUST_PROXY: undefined,
-    AI_DEBUG: 'true',
   }
   assert.deepEqual(findProductionComposeViolations(config), [
     'PUBLIC_URL must be an https:// origin',
@@ -109,7 +107,6 @@ test('origins must be secure, consistent and on separate hosts', () => {
     'LIVEKIT_HOSTNAME must be the host name in LIVEKIT_URL',
     'LiveKit needs its own host name: the application site serves the SPA at /',
     'the API must trust exactly the proxy hop (TRUST_PROXY=1)',
-    'AI_DEBUG simulates Stakeholder replies and must be off',
   ])
 })
 

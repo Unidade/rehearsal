@@ -16,7 +16,7 @@ let deepSeekTestKeySequence = 0
 
 function buildStakeholderReplyTestServer() {
   deepSeekTestKeySequence += 1
-  return { config: { AI_DEBUG: false, DEEPSEEK_API_KEY: `deepseek-test-key-${deepSeekTestKeySequence}` } } as FastifyInstance
+  return { config: { DEEPSEEK_API_KEY: `deepseek-test-key-${deepSeekTestKeySequence}` } } as FastifyInstance
 }
 
 function encodeDeepSeekStreamEvent(content: string, finishReason: string | null = null) {
