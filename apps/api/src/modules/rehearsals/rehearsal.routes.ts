@@ -15,6 +15,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { replyWithDomainResult } from '../../transport/domain-error.http.js'
 import { describeHttpErrorResponses } from '../../transport/http-error-response.schemas.js'
+import { HTTP_RATE_LIMIT_EXEMPT_ROUTE_CONFIG } from '../../transport/http-rate-limit.js'
 import { httpError } from '../../shared/http/http-error.js'
 import { presentRehearsalEntry } from './rehearsal-entry.presenter.js'
 import { enterRoom } from './rehearsal-entry.service.js'
@@ -53,7 +54,10 @@ const rehearsalRoutes: FastifyPluginAsyncZod = async (fastify) => {
     return replyWithDomainResult(reply, await getRehearsalClock(fastify, request.params.rehearsalId, request.actor.userId))
   })
 
+  // Exempt from request quotas: a refused `EventSource` never reconnects, and
+  // the stream itself revalidates the session while it stays open.
   fastify.get('/rehearsals/:rehearsalId/events', {
+    config: HTTP_RATE_LIMIT_EXEMPT_ROUTE_CONFIG,
     schema: { params: RehearsalPathParametersSchema, querystring: RehearsalLiveEventQuerySchema },
   }, async (request, reply) => {
     if (request.actor.role !== USER_ROLE.STUDENT) httpError(StatusCodes.FORBIDDEN, 'student role required')

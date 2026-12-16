@@ -12,6 +12,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { replyWithDomainResult } from '../../transport/domain-error.http.js'
 import { describeHttpErrorResponses } from '../../transport/http-error-response.schemas.js'
+import { describeHttpRateLimitRouteConfig, HTTP_RATE_LIMIT_POLICY } from '../../transport/http-rate-limit.js'
 import { httpError } from '../../shared/http/http-error.js'
 import { replyToStudent } from './stakeholder-reply.service.js'
 
@@ -26,6 +27,7 @@ const conversationRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.post(
     '/rehearsals/:rehearsalId/messages',
     {
+      config: describeHttpRateLimitRouteConfig(fastify, HTTP_RATE_LIMIT_POLICY.TYPED_STAKEHOLDER_TURN),
       schema: {
         params: RehearsalPathParametersSchema,
         body: TypedStakeholderTurnCommandSchema,

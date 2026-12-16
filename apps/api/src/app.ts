@@ -8,6 +8,11 @@ import { jsonSchemaTransform } from 'fastify-type-provider-zod'
 import { EnvOptions } from './config/environment.js'
 import FastifyEnv from '@fastify/env'
 import fastifyStatic from '@fastify/static'
+import FastifyHelmet from '@fastify/helmet'
+import {
+  buildHttpSecurityHeaderOptions,
+  REHEARSAL_PERMISSIONS_POLICY,
+} from './transport/http-security-headers.js'
 
 export type AppOptions = FastifyServerOptions & Partial<AutoloadPluginOptions>
 const app: FastifyPluginAsync<AppOptions> = async (
@@ -15,6 +20,15 @@ const app: FastifyPluginAsync<AppOptions> = async (
   opts
 ): Promise<void> => {
   await fastify.register(FastifyEnv, EnvOptions)
+  if (process.env.NODE_ENV === 'production' && fastify.config.AI_DEBUG) {
+    fastify.log.warn('AI_DEBUG is enabled: typed Stakeholder replies and prompt drafts are simulated')
+  }
+  // First, so the headers are already on the reply when any later hook, such
+  // as authentication, refuses the request.
+  await fastify.register(FastifyHelmet, buildHttpSecurityHeaderOptions(fastify.config.LIVEKIT_URL))
+  fastify.addHook('onRequest', async (_request, reply) => {
+    reply.header('Permissions-Policy', REHEARSAL_PERMISSIONS_POLICY)
+  })
   // Rehearsal media (avatars, backgrounds, animations). The SPA is served
   // from this same origin, so the browser loads these without CORS. The web
   // client plugin owns the `reply.sendFile` decorator.
@@ -46,14 +60,22 @@ const app: FastifyPluginAsync<AppOptions> = async (
     options: opts
   })
 
-  await fastify.register(FastifySwaggerUi, {
-    routePrefix: '/documentation',
-    uiConfig: {
-      docExpansion: 'full',
-      deepLinking: false
-    },
-    staticCSP: true
-  })
+  // The OpenAPI document is still generated (`fastify.swagger()`); production
+  // serves neither it nor the UI unless explicitly asked to.
+  if (isApiDocumentationServed(fastify.config.API_DOCUMENTATION_ENABLED)) {
+    await fastify.register(FastifySwaggerUi, {
+      routePrefix: '/documentation',
+      uiConfig: {
+        docExpansion: 'full',
+        deepLinking: false
+      },
+      staticCSP: true
+    })
+  }
+}
+
+export function isApiDocumentationServed(configured: boolean | undefined) {
+  return configured ?? process.env.NODE_ENV !== 'production'
 }
 
 export default app

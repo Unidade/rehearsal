@@ -16,6 +16,27 @@ The default stack targets localhost. Remote microphones require a secure context
 
 Worker registration does not exercise dispatch, provider authentication, WebRTC audio or Evidence. Use a fictional Room to verify draft generation and voice preview independently. For conversation failures see [live diagnostics](live-diagnostics.md). Check provider access for the configured Deepgram, DeepSeek and Fish Audio accounts through dotenvx. Never dump the container environment. Keep the versioned Speech Profile and same-provider retries.
 
+## Request limits and response headers
+
+The API counts requests in memory, per process, over one-minute windows. Counters reset on restart; this assumes the single API instance the stack runs. A signed-in request counts against its user, so Students who share a university network do not share a budget. A request without a session counts against its client address. The values are per minute and configurable in `apps/api/.env`:
+
+| Policy | Counted per | Default | Variable |
+| --- | --- | --- | --- |
+| General API traffic, signed in | user | 120 | `API_RATE_LIMIT_AUTHENTICATED_PER_MINUTE` |
+| General API traffic, no session | client address (IPv6 by /64) | 60 | `API_RATE_LIMIT_ANONYMOUS_PER_MINUTE` |
+| Typed Stakeholder turns | Student, per route | 15 | `API_RATE_LIMIT_TYPED_STAKEHOLDER_TURNS_PER_MINUTE` |
+| LiveAgent attachments | Student, per route | 10 | `API_RATE_LIMIT_LIVE_ATTACHMENTS_PER_MINUTE` |
+| Voice previews and prompt drafts | Instructor, per route | 10 | `API_RATE_LIMIT_INSTRUCTOR_PROVIDER_REQUESTS_PER_MINUTE` |
+| Sign-in attempts (Better Auth) | client address, per path | 30 | `API_RATE_LIMIT_SIGN_IN_ATTEMPTS_PER_MINUTE` |
+
+Protected routes refuse a request without a session (401) in the authentication hook, before any quota counts it. Every public `/api` route today is either exempt or Better Auth's, so the anonymous budget is a safeguard for public routes added later. A provider-backed route counts against its own policy instead of the general one. The attachment default allows one full automatic reconnection cycle, which makes up to five attachments in thirty seconds. Health checks, the Rehearsal event stream, the Agent's `/api/live-agent/session` routes and the static SPA and media are never counted. `EventSource` stops reconnecting after any non-200 answer, so the event stream must not be throttled. Better Auth's own limiter covers `/api/auth/*`: 100 requests per 10 seconds by default and the sign-in rule above, and it is always enabled. A refusal is HTTP 429 with `Retry-After` in seconds and the shared `{ message }` body. The SPA shows a Portuguese wait message.
+
+`TRUST_PROXY` decides which client address the API believes. Unset, it is the TCP peer and `X-Forwarded-For` is ignored. Behind exactly one reverse proxy, set it to `1`, or to the proxy's addresses or CIDR ranges. A proxy that appends to `X-Forwarded-For` is required, since the API then trusts its last hop. Better Auth receives the address Fastify resolved and never reads forwarding headers itself. Without a proxy setting, every client behind the proxy shares one address and one budget.
+
+Every response carries a Content-Security-Policy limited to this origin plus the `LIVEKIT_URL` origin for signalling, `Permissions-Policy` allowing the microphone to this origin only, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer` and one year of HSTS without subdomains (ignored over plain HTTP). Recreate the API after changing `LIVEKIT_URL`, or the browser cannot reach LiveKit. The policy allows WebAssembly compilation and `blob:` workers for the avatar decoders, and inline styles for injected component styles. It allows no inline scripts and no third-party origins. A new external asset or script origin needs a policy change.
+
+Request bodies are limited to 1 MiB. Swagger UI and `/documentation/json` are served outside `NODE_ENV=production`, and in production only when `API_DOCUMENTATION_ENABLED=true`. The OpenAPI document is still generated in every environment. With `AI_DEBUG=true` under production, the API logs a warning at startup, because typed Stakeholder replies and prompt drafts are then simulated.
+
 ## Browser smoke test
 
 Use a fresh local project and free ports. The override binds to loopback, with separate media ports and a project-scoped volume. The script creates random disposable accounts, publishes a fictional Room and uses the configured providers, which can incur charges. It requires Playwright and Chromium, optionally selected via PLAYWRIGHT_PATH and CHROMIUM_PATH. Run from the root.

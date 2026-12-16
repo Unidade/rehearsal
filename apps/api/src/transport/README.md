@@ -49,6 +49,15 @@ returns 400 before the command writes to SQLite; response DTO roots may strip
 undeclared fields according to their contract. These policies are tested through
 HTTP injection in `test/routes/http-contract.test.ts`.
 
+`http-rate-limit.ts` owns the request quotas: the global `@fastify/rate-limit`
+options the `/api` route plugin registers, the per-route policies for
+provider-backed commands, and the exemption for health, event-stream and
+Agent routes. A quota counts by actor when the authentication hook resolved
+one, else by client address. Its refusal is an `HttpError` (429), so it goes
+through the application error handler and the `{ message }` body like any
+other guard, with `Retry-After` set by the plugin. `http-security-headers.ts`
+owns the Content-Security-Policy and Permissions-Policy registered in `app.ts`.
+
 Transport may depend on domain modules; domain behavior must not depend on
 transport. The `<entity>.http.ts` mappers import only the `DomainHttpError`
 type from here.

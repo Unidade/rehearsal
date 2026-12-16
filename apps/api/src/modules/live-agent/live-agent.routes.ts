@@ -25,6 +25,11 @@ import { requireInstructor } from '../../auth/authorization.js'
 import { httpError } from '../../shared/http/http-error.js'
 import { replyWithDomainResult } from '../../transport/domain-error.http.js'
 import { describeHttpErrorResponses } from '../../transport/http-error-response.schemas.js'
+import {
+  describeHttpRateLimitRouteConfig,
+  HTTP_RATE_LIMIT_EXEMPT_ROUTE_CONFIG,
+  HTTP_RATE_LIMIT_POLICY,
+} from '../../transport/http-rate-limit.js'
 import { LIVE_AGENT_SPEECH_PREVIEW_AUDIO_CONTENT_TYPE } from './fish-speech-preview.gateway.js'
 import type { LiveAgentSessionGrant } from './live-agent-session.js'
 import {
@@ -48,6 +53,7 @@ const liveAgentRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.post(
     '/rehearsals/:rehearsalId/live-attachment',
     {
+      config: describeHttpRateLimitRouteConfig(fastify, HTTP_RATE_LIMIT_POLICY.LIVE_ATTACHMENT),
       schema: {
         params: RehearsalPathParametersSchema,
         body: LiveAgentAttachmentCommandSchema,
@@ -81,6 +87,7 @@ const liveAgentRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.post(
     '/instructor/speech-profiles/:speechProfileId/preview',
     {
+      config: describeHttpRateLimitRouteConfig(fastify, HTTP_RATE_LIMIT_POLICY.INSTRUCTOR_PROVIDER_REQUEST),
       schema: {
         params: SpeechProfilePreviewPathParametersSchema,
         body: SpeechProfilePreviewRequestSchema,
@@ -108,7 +115,8 @@ const liveAgentRoutes: FastifyPluginAsyncZod = async (fastify) => {
  * The Agent worker authenticates with the Live Agent Session Token its job was
  * dispatched with. The token is the only thing that names a Rehearsal here: no
  * route in this plugin reads a Rehearsal id, a Room id, or a Student id from
- * the request.
+ * the request. Request quotas do not apply: every running conversation's Agent
+ * reaches the API from one internal address.
  */
 export const liveAgentWorkerRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.decorateRequest('liveAgentSessionGrant', null)
@@ -146,6 +154,7 @@ export const liveAgentWorkerRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.get(
     '/session',
     {
+      config: HTTP_RATE_LIMIT_EXEMPT_ROUTE_CONFIG,
       schema: {
         response: {
           [StatusCodes.OK]: LiveAgentSessionContextSchema,
@@ -170,6 +179,7 @@ export const liveAgentWorkerRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.post(
     '/session/messages',
     {
+      config: HTTP_RATE_LIMIT_EXEMPT_ROUTE_CONFIG,
       schema: {
         body: LiveAgentTranscriptAppendCommandSchema,
         response: {
@@ -196,6 +206,7 @@ export const liveAgentWorkerRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.post(
     '/session/runtime',
     {
+      config: HTTP_RATE_LIMIT_EXEMPT_ROUTE_CONFIG,
       schema: {
         body: LiveAgentRuntimeReportCommandSchema,
         response: { [StatusCodes.OK]: LiveAgentReportResultSchema },
@@ -217,6 +228,7 @@ export const liveAgentWorkerRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.post(
     '/session/failure',
     {
+      config: HTTP_RATE_LIMIT_EXEMPT_ROUTE_CONFIG,
       schema: {
         body: LiveAgentFailureReportCommandSchema,
         response: { [StatusCodes.CREATED]: LiveAgentReportResultSchema },
