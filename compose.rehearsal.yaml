@@ -119,5 +119,36 @@ services:
       api:
         condition: service_healthy
 
+  # Database backup job (docs/deployment.md#database-backups). The profile
+  # keeps it out of `up`: a host timer runs `pnpm compose run --rm backup`.
+  # It is the only service that receives the Turso values.
+  backup:
+    profiles: [backup]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    user: appuser
+    command: ["node", "scripts/backup-database.ts"]
+    environment:
+      NODE_ENV: production
+      DATABASE_PATH: /data/rehearsal.sqlite
+      REHEARSAL_BACKUP_DIRECTORY: /backups
+      REHEARSAL_BACKUP_LOCAL_RETENTION: ${REHEARSAL_BACKUP_LOCAL_RETENTION:-2}
+      REHEARSAL_BACKUP_REMOTE_RETENTION: ${REHEARSAL_BACKUP_REMOTE_RETENTION:-3}
+      REHEARSAL_BACKUP_TIMEOUT_SECONDS: ${REHEARSAL_BACKUP_TIMEOUT_SECONDS:-1800}
+      REHEARSAL_BACKUP_TURSO_ORGANIZATION: ${REHEARSAL_BACKUP_TURSO_ORGANIZATION:-}
+      REHEARSAL_BACKUP_TURSO_GROUP: ${REHEARSAL_BACKUP_TURSO_GROUP:-}
+      REHEARSAL_BACKUP_TURSO_API_TOKEN: ${REHEARSAL_BACKUP_TURSO_API_TOKEN:-}
+    volumes:
+      - rehearsal_data:/data
+      # A host path on another disk keeps the copy from competing with the
+      # API's commits for the same disk.
+      - ${REHEARSAL_BACKUP_VOLUME:-rehearsal_backups}:/backups
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp]
+    restart: "no"
 volumes:
   rehearsal_data:
+  rehearsal_backups:

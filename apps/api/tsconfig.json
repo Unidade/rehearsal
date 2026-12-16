@@ -24,6 +24,9 @@
     "src/**/*.ts",
     "test/**/*.ts",
     "scripts/avatar-lipsync-audio.ts",
+    "scripts/backup-database.ts",
+    "scripts/measure-snapshot-write-latency.ts",
+    "scripts/restore-database.ts",
     "scripts/provision-user.ts",
     "scripts/reset-rehearsal.ts",
     "scripts/rehearsal-development-reset.ts"
