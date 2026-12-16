@@ -1,10 +1,9 @@
-# Environment. The .env files are COMMITTED: the six credentials inside the
+# Environment. The .env files are COMMITTED: the credentials inside the
 # root one are encrypted with dotenvx, and everything else in them is
 # configuration that is meant to be read and diffed.
 #
 # .env.keys holds the private keys that decrypt them, and is the one thing that
-# must never be committed. Share it out of band, or keep it in the OS secret
-# store with `dotenvx native up`.
+# must never be committed. Transfer it securely out of band.
 .env.keys
 **/.env.keys
 

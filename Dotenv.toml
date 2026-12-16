@@ -1,0 +1,49 @@
+# Rehearsal - root environment contract, checked by `pnpm env:check` and
+# enforced by `dotenvx run` (so `pnpm compose`) before anything starts.
+# https://dotenvx.com/docs/dotenv-toml/
+strict = true
+required = true
+
+[env]
+
+# Shared credentials, encrypted in .env and redacted in dotenvx output.
+BETTER_AUTH_SECRET = { storage = "encrypted", redacted = true }
+LIVEKIT_API_KEY = { storage = "encrypted", redacted = true }
+LIVEKIT_API_SECRET = { storage = "encrypted", redacted = true }
+
+# Provider keys may stay empty: the stack still boots and the API and voice
+# worker refuse each job that needs a missing key, naming it.
+DEEPSEEK_API_KEY = { optional = true, storage = "encrypted", redacted = true }
+# Not read by any process; Gemini is not part of the provider set.
+GEMINI_API_KEY = { optional = true, storage = "encrypted", redacted = true }
+DEEPGRAM_API_KEY = { optional = true, storage = "encrypted", redacted = true }
+FISH_API_KEY = { optional = true, storage = "encrypted", redacted = true }
+
+# Local development Instructor, read by `pnpm --filter @rehearsal/api user:provision`.
+INSTRUCTOR_EMAIL = { optional = true, storage = "encrypted", redacted = true }
+INSTRUCTOR_NAME = { optional = true, storage = "encrypted", redacted = true }
+INSTRUCTOR_PASSWORD = { optional = true, storage = "encrypted", redacted = true }
+
+# Local development Student, read by `pnpm --filter @rehearsal/api user:provision --role student`.
+STUDENT_EMAIL = { optional = true, storage = "encrypted", redacted = true }
+STUDENT_NAME = { optional = true, storage = "encrypted", redacted = true }
+STUDENT_PASSWORD = { optional = true, storage = "encrypted", redacted = true }
+
+# Docker Compose plane configuration, plaintext by design.
+PUBLIC_URL = { type = "url", storage = "plaintext" }
+LIVEKIT_URL = { type = "url", storage = "plaintext" }
+LIVEKIT_NODE_IP = { type = "ip", storage = "plaintext" }
+AI_DEBUG = { type = "boolean", storage = "plaintext" }
+# Production overlay only (pnpm compose:production): the LiveKit site's host
+# name, Caddy's ACME contact email or `internal`, and the voice worker's
+# memory ceiling (default 4g). Usually set in the
+# deployment host's environment rather than committed.
+LIVEKIT_HOSTNAME = { optional = true, storage = "plaintext" }
+REHEARSAL_TLS = { optional = true, storage = "plaintext" }
+REHEARSAL_AGENT_MEMORY_LIMIT = { optional = true, storage = "plaintext" }
+LOG_LEVEL = { enum = ["fatal", "error", "warn", "info", "debug", "trace", "silent"], storage = "plaintext" }
+
+# Only required by compose.backup.yaml.
+CF_ACCOUNT_ID = { optional = true, storage = "plaintext" }
+R2_ACCESS_KEY = { optional = true, storage = "encrypted", redacted = true }
+R2_SECRET_KEY = { optional = true, storage = "encrypted", redacted = true }

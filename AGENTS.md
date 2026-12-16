@@ -22,11 +22,11 @@ Rehearsal is the only product name. Start with [docs/README.md](docs/README.md):
 ## Environment
 
 - `.env` files are managed with [dotenvx](https://dotenvx.com) and are committed. The root `.env` holds every credential, encrypted, plus plaintext Compose config; each app's `.env` holds plaintext config only. `.env.keys` holds the private key and is gitignored; a clone needs that file and nothing else.
-- Each `.env` is declared by the `Envfile` beside it ([spec](https://dotenvx.com/docs/envfile-spec/)). `pnpm env:check` runs `dotenvx check` on every plane, and `dotenvx run` enforces the same `strict` rules before starting a process. Declare a new variable in its Envfile. Do not hand-write env validation or secret scanning.
+- Each `.env` is declared by the `Dotenv.toml` beside it ([spec](https://dotenvx.com/docs/dotenv-toml/)). `pnpm env:check` uses `dotenvx run --strict --no-exec` on every plane. Launchers apply the same rules before starting a process. Declare a new variable in its Dotenv.toml. Do not hand-write env validation or secret scanning.
 - Anything that reads a credential goes through dotenvx: `dev`/`start`/`test` scripts wrap their process in `dotenvx run`, and Compose is `pnpm compose`, never bare `docker compose`, which would interpolate the ciphertext and start the stack with it.
 - Add or rotate a credential with `pnpm env:set NAME`, which prompts for the value and pins `-f .env -fk .env.keys`. Non-interactively, use `pnpm -s env:set NAME value`; without `-s`, pnpm echoes the plaintext. Never run an unqualified mutating dotenvx command from a child directory. Add a new credential name to the pattern rule in `.secretlintrc.json`.
-- `pnpm env:scan` (secretlint, also run on staged files before each commit) is the guard against a plaintext credential; `dotenvx check` does not enforce `encrypted:`.
-- dotenvx is pinned to the same version in `package.json` and `mise.toml`. Keys stay in `.env.keys`: since dotenvx 2.25 a newly generated keypair goes to the OS keyring instead, so never let dotenvx create a key where `.env.keys` is missing.
+- `pnpm env:scan` (Docker protection and Secretlint, with Secretlint also checking staged files) is the guard against a plaintext credential. Declare storage and redaction explicitly in `Dotenv.toml`.
+- dotenvx is pinned to the same version in `package.json` and `mise.toml`. Keys stay in `.env.keys`. Restore the matching key before mutation. Use `--algo mlkem768 --custody env-keys` for ML-KEM-768 and AES-256-GCM. See [deployment](docs/deployment.md) for CLI selection and key distribution.
 
 ## Documentation
 

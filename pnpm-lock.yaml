@@ -195,8 +195,8 @@ importers:
   .:
     devDependencies:
       '@dotenvx/dotenvx':
-        specifier: 2.34.2
-        version: 2.34.2
+        specifier: 3.0.0-rc9
+        version: 3.0.0-rc9
       '@secretlint/secretlint-rule-pattern':
         specifier: ^13.0.7
         version: 13.0.7(supports-color@10.2.2)
@@ -879,25 +879,69 @@ packages:
   '@dimforge/rapier3d-compat@0.12.0':
     resolution: {integrity: sha512-uekIGetywIgopfD97oDL5PfeezkFpNhwlzlaEYNOA0N6ghdsOvh/HYjSMek5Q2O1PYvRSDFcqFVJl4r4ZBwOow==}
 
+  '@dotenvx/dotenvx-darwin-arm64@3.0.0-rc9':
+    resolution: {integrity: sha512-5uyRtZlrUSf7KTpYc4RUPyNRw476mkkCSfdg3SC+ZCpv8Pb743hRcP53Mb7NzOJzyIOS3bFe2bVrXWx+jsgw/g==}
+    engines: {node: '>=20'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@dotenvx/dotenvx-darwin-x86_64@3.0.0-rc9':
+    resolution: {integrity: sha512-7QxzMohVPgTxExyFxgJ717Y0Ce7/HyBRkuvFwiPyLZURo0Qvv++Rjut5eb5ookwoeYGMMpeYgTipnMYpQ1Z/gg==}
+    engines: {node: '>=20'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@dotenvx/dotenvx-linux-arm64-musl@3.0.0-rc9':
+    resolution: {integrity: sha512-55d3Bq/Ca5OHWfPwcO+0a2xN19MrC39hq/bH0hRn4oL0CMBnC2/j1qydVEGDH9iqCZG5q2UURhJlK0CADC+/LA==}
+    engines: {node: '>=20'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@dotenvx/dotenvx-linux-arm64@3.0.0-rc9':
+    resolution: {integrity: sha512-e5npURGTZM/1Wh7v15PCvxmpeRDVekHhEUoBmcsRvjs45ExIgEh8M2UIn5YIbBHcSfpUXd9TnFPfBAAo21DVfg==}
+    engines: {node: '>=20'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@dotenvx/dotenvx-linux-x86_64-musl@3.0.0-rc9':
+    resolution: {integrity: sha512-l2SLRvA1yB0Egxi6bvtdfzzo34KbGHi/F3UqoTTfOcrbDwZveE5HaF/+tmLhuUfH0z4cxUi5WKGwktWjY9Igdg==}
+    engines: {node: '>=20'}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@dotenvx/dotenvx-linux-x86_64@3.0.0-rc9':
+    resolution: {integrity: sha512-ZWqbAIi78nDz+bxHvB0pqezeshypp69LZ5w6/HGpfpnLrcw4LEjbZfQ/ztsTE0UcjTKcu2w81thz2QDgjSyn5w==}
+    engines: {node: '>=20'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@dotenvx/dotenvx-windows-arm64@3.0.0-rc9':
+    resolution: {integrity: sha512-nkd1H2SgwwN9pN2GWTb+tXbIuLD57rnI3RQAVlQYfFoPXc4GBD+3JNhzFkZ8HYuilpGxhCHSjF45EocuqlELMA==}
+    engines: {node: '>=20'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@dotenvx/dotenvx-windows-x86_64@3.0.0-rc9':
+    resolution: {integrity: sha512-1eXBzW6hTNZNNbCR3VJXlWvCEDa8Bz+c6bknT5MY6hNrnlcooEwsWKr3/YI1JixN+KRPwdsW+CvpBDotLW4BJw==}
+    engines: {node: '>=20'}
+    cpu: [x64]
+    os: [win32]
+
   '@dotenvx/dotenvx@1.75.1':
     resolution: {integrity: sha512-/BITOC9dmS/edY2zQwZNicQ059O6RKabtQfyEafV0nGtfYRNHYy1DIPiYVcov40+tob9hfmBnbR963dS+EQ1DQ==}
     hasBin: true
 
-  '@dotenvx/dotenvx@2.34.2':
-    resolution: {integrity: sha512-vU83L7W77P4LPpzbkicEraleqEwh6a1mcyRvzZA4D/786mYAQH3yad7be86jx9voAuyWx1QhDcJ8h+Dzzt++ng==}
+  '@dotenvx/dotenvx@3.0.0-rc9':
+    resolution: {integrity: sha512-MMGJqqo6wmGL7VmtMyXb7NHBHcTdfBSOAef7smyh7HSGhF82MRqTYrlu0XgP/vB5A2eE7MoCtMnR70vrqatSmA==}
+    engines: {node: '>=20'}
     hasBin: true
 
   '@dotenvx/primitives@0.8.0':
     resolution: {integrity: sha512-VYJy0uhFm9zTJ1TxBaW/pA8bjbOM/OttaNMwZ1RHG4JKyRG7DhSdiqD1ipQoAyoD22olUtxbP78W9xY3Wd11bg==}
-
-  '@dotenvx/primitives@3.3.0':
-    resolution: {integrity: sha512-M5GnIMsooWrk3BLgrAs53tqXxd7Rj0Ukc+JnjedLxlvxPkYsBFF/kKrfkpskrrvT/wwma5UdXq+wKHWBcjDe9g==}
-
-  '@dotenvx/providers@0.3.5':
-    resolution: {integrity: sha512-tqePICOaMSZCpUXpTcooW8H+UMce1MTmMqI+nbeh1Xdh6Zgdl4ymkw+CZBQoCX8fcfTheCoi4PtUABUaqESp2A==}
-
-  '@dotenvx/tooling@1.0.5':
-    resolution: {integrity: sha512-XMAwZpxIajWaP31zLl2GQS3grIQsRY4B4VMss8fDv70XbGF/9aXSMHc3v9iJNZZVX/i0Loz1MAn6oM8dycbN4A==}
 
   '@drizzle-team/brocli@0.10.2':
     resolution: {integrity: sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w==}
@@ -4155,10 +4199,6 @@ packages:
     resolution: {integrity: sha512-AiohS3H80sXO6owEltjGX+glb7qXaDhBoJb9XcQVH4UI207xu/bDLUcadVKp7Qe576reg9yr/PXZjV5qx8gfbA==}
     engines: {node: '>=18'}
 
-  imurmurhash@0.1.4:
-    resolution: {integrity: sha512-JmXMZ6wuvDmLiHEml9ykzqO6lwFbof0GG4IkcGaENdCRDDmMVnny7s5HsIgHCbaq0w2MyPhDqkhTUgS2LU2PHA==}
-    engines: {node: '>=0.8.19'}
-
   index-to-position@1.2.0:
     resolution: {integrity: sha512-Yg7+ztRkqslMAS2iFaU+Oa4KTSidr63OsFGlOrJoW981kIYO3CGCS3wA95P1mUi/IVSJkn0D479KTJpVpvFNuw==}
     engines: {node: '>=18'}
@@ -5804,10 +5844,6 @@ packages:
   undici-types@7.18.2:
     resolution: {integrity: sha512-AsuCzffGHJybSaRrmr5eHr81mwJU3kjw6M+uprWvCXiNeN9SOGwQ3Jn8jb8m3Z6izVgknn1R0FTCEAP2QrLY/w==}
 
-  undici@6.29.0:
-    resolution: {integrity: sha512-R+RODBqp6i2pPflGdq+xIOUkl+RNfGgHwoinecKu/JCuf2uO06cOKoDbI2P7Dn6KcswdKwrczbU6IYJ6K8X+wg==}
-    engines: {node: '>=18.17'}
-
   undici@7.29.0:
     resolution: {integrity: sha512-IDxfleLmmbSskfWSUATiN1nfn2rDuvnMOqb5CWR92iIfojA0Ud+ulOAAEQ57LPr9rWmsreUyf5lwyao+7GNNVw==}
     engines: {node: '>=20.18.1'}
@@ -6049,10 +6085,6 @@ packages:
 
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
-
-  write-file-atomic@5.0.1:
-    resolution: {integrity: sha512-+QU2zd6OTD8XWIJCbffaiQeH9U73qIqafo1x6V1snCWYGJf6cVE0cDR4D8xRzcEnfI21IFrUPzPGtcPf8AC+Rw==}
-    engines: {node: ^14.17.0 || ^16.13.0 || >=18.0.0}
 
   ws@8.21.3:
     resolution: {integrity: sha512-201TZ/kPWxoPr/OKWjquZR1SWKXcvxdH+e1xrx89b3YbmzLMFCLfnaG1HFIgWzJOEWZ7MvpK++odZufgYR50Rw==}
@@ -6521,6 +6553,30 @@ snapshots:
 
   '@dimforge/rapier3d-compat@0.12.0': {}
 
+  '@dotenvx/dotenvx-darwin-arm64@3.0.0-rc9':
+    optional: true
+
+  '@dotenvx/dotenvx-darwin-x86_64@3.0.0-rc9':
+    optional: true
+
+  '@dotenvx/dotenvx-linux-arm64-musl@3.0.0-rc9':
+    optional: true
+
+  '@dotenvx/dotenvx-linux-arm64@3.0.0-rc9':
+    optional: true
+
+  '@dotenvx/dotenvx-linux-x86_64-musl@3.0.0-rc9':
+    optional: true
+
+  '@dotenvx/dotenvx-linux-x86_64@3.0.0-rc9':
+    optional: true
+
+  '@dotenvx/dotenvx-windows-arm64@3.0.0-rc9':
+    optional: true
+
+  '@dotenvx/dotenvx-windows-x86_64@3.0.0-rc9':
+    optional: true
+
   '@dotenvx/dotenvx@1.75.1':
     dependencies:
       '@dotenvx/primitives': 0.8.0
@@ -6540,25 +6596,18 @@ snapshots:
       which: 4.0.0
       yocto-spinner: 1.2.2
 
-  '@dotenvx/dotenvx@2.34.2':
-    dependencies:
-      '@dotenvx/primitives': 3.3.0
-      '@dotenvx/providers': 0.3.5
-      '@dotenvx/tooling': 1.0.5
-      undici: 6.29.0
-      write-file-atomic: 5.0.1
-      yocto-spinner: 1.2.2
+  '@dotenvx/dotenvx@3.0.0-rc9':
+    optionalDependencies:
+      '@dotenvx/dotenvx-darwin-arm64': 3.0.0-rc9
+      '@dotenvx/dotenvx-darwin-x86_64': 3.0.0-rc9
+      '@dotenvx/dotenvx-linux-arm64': 3.0.0-rc9
+      '@dotenvx/dotenvx-linux-arm64-musl': 3.0.0-rc9
+      '@dotenvx/dotenvx-linux-x86_64': 3.0.0-rc9
+      '@dotenvx/dotenvx-linux-x86_64-musl': 3.0.0-rc9
+      '@dotenvx/dotenvx-windows-arm64': 3.0.0-rc9
+      '@dotenvx/dotenvx-windows-x86_64': 3.0.0-rc9
 
   '@dotenvx/primitives@0.8.0': {}
-
-  '@dotenvx/primitives@3.3.0': {}
-
-  '@dotenvx/providers@0.3.5':
-    dependencies:
-      '@dotenvx/primitives': 3.3.0
-      '@dotenvx/tooling': 1.0.5
-
-  '@dotenvx/tooling@1.0.5': {}
 
   '@drizzle-team/brocli@0.10.2': {}
 
@@ -9534,8 +9583,6 @@ snapshots:
       es-module-lexer: 2.3.2
       module-details-from-path: 1.0.4
 
-  imurmurhash@0.1.4: {}
-
   index-to-position@1.2.0: {}
 
   inherits@2.0.4: {}
@@ -11072,8 +11119,6 @@ snapshots:
 
   undici-types@7.18.2: {}
 
-  undici@6.29.0: {}
-
   undici@7.29.0: {}
 
   undici@8.10.0:
@@ -11223,11 +11268,6 @@ snapshots:
   why-is-node-running@3.2.1: {}
 
   wrappy@1.0.2: {}
-
-  write-file-atomic@5.0.1:
-    dependencies:
-      imurmurhash: 0.1.4
-      signal-exit: 4.1.0
 
   ws@8.21.3: {}
 

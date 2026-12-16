@@ -53,7 +53,7 @@ export function assertLiveAgentStartupEnvironment() {
 
   throw new Error(
     `The live agent worker cannot start without:\n${describe(missing)}\n\n` +
-      'LIVEKIT_URL belongs in apps/agent/.env; the credentials in the root .env (see each Envfile).',
+      'LIVEKIT_URL belongs in apps/agent/.env; the credentials in the root .env (see each Dotenv.toml).',
   )
 }
 

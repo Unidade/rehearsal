@@ -2,6 +2,14 @@
 
 Run from the repository root with standalone pnpm and the existing private key file. `pnpm compose` selects the non-default Compose file after dotenvx loads credentials. Recreate services after changing their configuration during a maintenance window. Restarting retains the old environment. Keep the database and media volume across upgrades.
 
+## Encryption and key distribution
+
+The root `.env` uses [dotenvx v3 ML-KEM-768 with AES-256-GCM](https://dotenvx.com/blog/2026/12/03/post-quantum-encryption.html). Compose settings stay readable. Use the release candidate pinned in `package.json` and `mise.toml`. The npm launcher prefers standalone binaries on PATH. Run `mise install` and check `mise exec -- pnpm exec dotenvx -V` against the pin. Refresh older shells or prefix commands with `mise exec --`.
+
+Install the matching root `.env.keys` on each host through a secure channel with owner-only permissions before deploying. Run `pnpm env:check` and `pnpm env:scan`. Each directory has a [Dotenv.toml policy](https://dotenvx.com/docs/dotenv-toml/) for required values, types, storage and output redaction. Launchers use `dotenvx run --strict --no-exec` to reject loading errors and disable command substitution. Storage rules guide encryption. The scan runs `dotenvx protect --docker` and Secretlint checks the ciphertext prefix for named credentials.
+
+Use `pnpm env:set NAME` to update a credential. The script selects `--algo mlkem768 --custody env-keys`. Keep the previous key separately for rollback with its matching revision. Re-encryption leaves earlier ciphertext in Git history. Rotate provider credentials separately to invalidate those historical values.
+
 ## Readiness
 
 ```sh

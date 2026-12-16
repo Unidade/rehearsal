@@ -7,9 +7,7 @@
 # actually staged, which is what keeps a pre-commit hook fast enough not to be
 # reflexively skipped.
 #
-# The environment checks are dotenvx's own subcommands, not anything written
-# here. The root script passes each .env explicitly; `dotenvx check` holds it
-# to the Envfile beside it and uses the one root .env.keys for decryption.
+# pnpm verify checks each Dotenv.toml with dotenvx run --strict.
 #
 # Skip a single run with `LEFTHOOK=0 git commit`, or `git commit --no-verify`.
 
@@ -19,15 +17,8 @@ pre-commit:
     # The one mistake a later commit cannot undo: the value stays in the
     # history and has to be rotated.
     #
-    # secretlint rather than `dotenvx precommit`, which insists a committed env
-    # file be encrypted in FULL. The root .env is deliberately half plaintext —
-    # six encrypted credentials, the rest readable configuration — so precommit
-    # rejects it on principle while saying nothing about what is inside the app
-    # env files, which are committed in the clear. secretlint reads content
-    # instead: the recommended preset covers the well-known providers, and the
-    # pattern rule in .secretlintrc.json covers this project's six by name,
-    # since Deepgram, Fish Audio and LiveKit have no upstream rule.
-    #
+    # The root .env mixes ML-KEM-768 ciphertext and readable Compose settings.
+    # Secretlint checks provider patterns and project credentials by name.
     # Docker's separate boundary is enforced by .dockerignore: no env or key
     # file enters the build context or an image layer.
     - name: no secrets in staged files

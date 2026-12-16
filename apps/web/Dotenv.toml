@@ -1,7 +1,10 @@
 # Rehearsal web client configuration contract. `VITE_`-prefixed values are
 # inlined into the browser bundle and are public; the web client holds no
 # credentials and configures no API origin.
-# https://dotenvx.com/docs/envfile-spec/
-strict true
+# https://dotenvx.com/docs/dotenv-toml/
+strict = true
+required = true
 
-env "VITE_DEBUG_AI_MODE", type: "boolean", encrypted: false, redacted: false
+[env]
+
+VITE_DEBUG_AI_MODE = { type = "boolean", storage = "plaintext" }

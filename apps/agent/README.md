@@ -60,7 +60,7 @@ there:
 ```sh
 pnpm install
 pnpm dev                 # every app, this worker included
-pnpm env:check           # check every .env against its Envfile
+pnpm env:check           # check every .env against its Dotenv.toml
 ```
 
 This app alone:

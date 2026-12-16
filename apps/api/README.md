@@ -14,7 +14,7 @@ pnpm --filter @rehearsal/api dev     # http://localhost:3001
 ```
 
 `dev`, `test`, and the CLI scripts run through dotenvx, which decrypts the root
-`.env` with `.env.keys` and checks `apps/api/.env` against `apps/api/Envfile`. Account provisioning and the development reset are
+`.env` with `.env.keys` and checks `apps/api/.env` against `apps/api/Dotenv.toml`. Account provisioning and the development reset are
 documented in [the CLI guide](scripts/README.md).
 
 ## Schema changes

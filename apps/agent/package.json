@@ -13,13 +13,13 @@
     "format:check": "biome format .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "verify:livekit-output": "dotenvx run -q --ignore=MISSING_ENV_FILE -f .env.local -f .env -f ../../.env -fk ../../.env.keys -- node scripts/verify-livekit-output.ts",
-    "dev": "dotenvx run -q --ignore=MISSING_ENV_FILE -f .env.local -f .env -f ../../.env -fk ../../.env.keys -- node src/main.ts dev",
-    "start": "dotenvx run -q --ignore=MISSING_ENV_FILE -f .env.local -f .env -f ../../.env -fk ../../.env.keys -- node src/main.ts start",
+    "verify:livekit-output": "dotenvx run --strict --no-exec -q --ignore=MISSING_ENV_FILE -f .env.local -f .env -f ../../.env -fk ../../.env.keys -- node scripts/verify-livekit-output.ts",
+    "dev": "dotenvx run --strict --no-exec -q --ignore=MISSING_ENV_FILE -f .env.local -f .env -f ../../.env -fk ../../.env.keys -- node src/main.ts dev",
+    "start": "dotenvx run --strict --no-exec -q --ignore=MISSING_ENV_FILE -f .env.local -f .env -f ../../.env -fk ../../.env.keys -- node src/main.ts start",
     "check-types": "tsc --noEmit",
-    "measure:performance": "dotenvx run -q --ignore=MISSING_ENV_FILE -f .env.local -f .env -f ../../.env -fk ../../.env.keys -- node scripts/measure-live-agent-performance.mjs",
-    "measure:hops": "dotenvx run -q --ignore=MISSING_ENV_FILE -f .env.local -f .env -f ../../.env -fk ../../.env.keys -- node scripts/measure-live-agent-hops.mjs",
-    "measure:sdk-baseline": "dotenvx run -q --ignore=MISSING_ENV_FILE -f .env.local -f .env -f ../../.env -fk ../../.env.keys -- node scripts/measure-live-agent-sdk-baseline.mjs"
+    "measure:performance": "dotenvx run --strict --no-exec -q --ignore=MISSING_ENV_FILE -f .env.local -f .env -f ../../.env -fk ../../.env.keys -- node scripts/measure-live-agent-performance.mjs",
+    "measure:hops": "dotenvx run --strict --no-exec -q --ignore=MISSING_ENV_FILE -f .env.local -f .env -f ../../.env -fk ../../.env.keys -- node scripts/measure-live-agent-hops.mjs",
+    "measure:sdk-baseline": "dotenvx run --strict --no-exec -q --ignore=MISSING_ENV_FILE -f .env.local -f .env -f ../../.env -fk ../../.env.keys -- node scripts/measure-live-agent-sdk-baseline.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
