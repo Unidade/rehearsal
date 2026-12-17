@@ -25,6 +25,15 @@ assert.ok(port.endsWith("127.0.0.1:13001"), "Expected a running isolated API");
 const deny = process.argv.includes("--deny");
 const reconnect = process.argv.includes("--reconnect");
 assert.ok(!(deny && reconnect), "Run denial and reconnection separately");
+// Sustained traffic: each turn waits for the stored reply and quiet output
+// before the Student speaks again, so no turn interrupts the Stakeholder.
+const turnsArgument = process.argv.find((arg) => arg.startsWith("--turns="));
+const turns = turnsArgument ? Number(turnsArgument.slice(8)) : 1;
+assert.ok(
+	Number.isInteger(turns) && turns >= 1 && turns <= 60,
+	"--turns= takes 1 to 60",
+);
+assert.ok(!(deny && turns > 1), "Run denial with one turn");
 const fixture = readFileSync(
 	"apps/web/scripts/fixtures/avatar-lipsync-fish-pt-br.mp3",
 ).toString("base64");
@@ -41,7 +50,25 @@ function markLiveTurnVerificationStep(step) {
 		}),
 	);
 }
-const LIVE_TURN_EXPECTED_TRANSCRIPT_ROLES = ["assistant", "user", "assistant"];
+// Served at the app's origin, so the page keeps its CSP.
+const LIVE_TURN_OUTPUT_METER_URL = origin + "/__smoke/output-meter.js";
+const LIVE_TURN_OUTPUT_METER = `registerProcessor(
+	"output-meter",
+	class extends AudioWorkletProcessor {
+		last = -1;
+		process([input]) {
+			const samples = input[0];
+			if (
+				samples?.some((value) => Math.abs(value) > 0.01) &&
+				currentTime - this.last > 0.05
+			) {
+				this.last = currentTime;
+				this.port.postMessage(currentTime);
+			}
+			return true;
+		}
+	},
+);`;
 const LIVE_TURN_ACTIVITY_ANSWER = {
 	type: "free_text",
 	value: "Resumo de teste",
@@ -49,6 +76,47 @@ const LIVE_TURN_ACTIVITY_ANSWER = {
 // Every message role, unfiltered, so an unexpected role fails the assertion.
 const listLiveTurnTranscriptRoles = (snapshot) =>
 	snapshot.messages.map((message) => message.role);
+const countLiveTurnReplies = (snapshot) =>
+	listLiveTurnTranscriptRoles(snapshot).filter((role) => role === "assistant")
+		.length;
+/**
+ * The greeting, then for each turn one or more Student messages and exactly one
+ * reply. Speech recognition may end a turn at a short pause and store the rest
+ * as a second Student message; that is a split, not a duplicate, so two
+ * adjacent Student messages must differ. Returns the number of splits.
+ */
+function assertLiveTurnTranscript(snapshot) {
+	const roles = listLiveTurnTranscriptRoles(snapshot);
+	const transcriptOrderMessage =
+		"Transcript must hold the greeting, then each Student turn and one reply, in order";
+	assert.ok(
+		roles.every((role) => role === "assistant" || role === "user"),
+		transcriptOrderMessage,
+	);
+	assert.equal(roles[0], "assistant", transcriptOrderMessage);
+	assert.equal(roles.at(-1), "assistant", transcriptOrderMessage);
+	assert.equal(
+		countLiveTurnReplies(snapshot),
+		1 + turns,
+		transcriptOrderMessage,
+	);
+	let splits = 0;
+	for (let i = 1; i < roles.length; i++) {
+		assert.ok(
+			!(roles[i] === "assistant" && roles[i - 1] === "assistant"),
+			transcriptOrderMessage,
+		);
+		if (roles[i] === "user" && roles[i - 1] === "user") {
+			assert.notEqual(
+				snapshot.messages[i].content,
+				snapshot.messages[i - 1].content,
+				"A Student turn must not be stored twice",
+			);
+			splits++;
+		}
+	}
+	return splits;
+}
 (async () => {
 	const password = crypto.randomUUID();
 	const browser = await chromium.launch({
@@ -123,7 +191,7 @@ const listLiveTurnTranscriptRoles = (snapshot) =>
 		await post(teacher, "rooms/" + draft.id + "/publication", {
 			dueAt: new Date(Date.now() + 86400000).toISOString(),
 			authoringTimezone: "America/Sao_Paulo",
-			conversationDurationSeconds: 600,
+			conversationDurationSeconds: Math.max(600, turns * 40),
 		});
 		const entry = await post(page, "rehearsals/entry", {
 			key: draft.invitationCode,
@@ -134,10 +202,15 @@ const listLiveTurnTranscriptRoles = (snapshot) =>
 			if (!msg.text().startsWith('{"event":"live_agent"')) return;
 			const {
 				stage,
+				turnId,
 				elapsedMs,
 				durationMs,
+				sinceSpeakerInactiveMs,
 				slowFrames,
 				avatarFrames,
+				longTasks,
+				packetsLost,
+				concealedSamples,
 				meanJitterBufferMs,
 				meanDecodeMs,
 				meanPlayoutMs,
@@ -145,10 +218,15 @@ const listLiveTurnTranscriptRoles = (snapshot) =>
 			console.log(
 				JSON.stringify({
 					stage,
+					turnId,
 					elapsedMs,
 					durationMs,
+					sinceSpeakerInactiveMs,
 					slowFrames,
 					avatarFrames,
+					longTasks,
+					packetsLost,
+					concealedSamples,
 					meanJitterBufferMs,
 					meanDecodeMs,
 					meanPlayoutMs,
@@ -156,7 +234,7 @@ const listLiveTurnTranscriptRoles = (snapshot) =>
 			);
 		});
 		await page.addInitScript(
-			({ fixture, deny, reconnect }) => {
+			({ fixture, deny, reconnect, outputMeterUrl }) => {
 				if (reconnect) {
 					// Only the disposable stack's signaling socket. Media continues over RTC.
 					window.WebSocket = class extends WebSocket {
@@ -186,30 +264,59 @@ const listLiveTurnTranscriptRoles = (snapshot) =>
 					source.start(0, 0, 1.7);
 					window.end = performance.now() + 1700;
 				};
+				// Software rendering of the avatar can stall the main thread for
+				// seconds, long enough to miss a whole short reply. An AudioWorklet
+				// observes the rendered output on the audio thread and stamps it with
+				// the audio clock, mapped once onto the page clock.
+				const NativeAudioContext = window.AudioContext;
+				window.AudioContext = class extends NativeAudioContext {
+					constructor(...options) {
+						super(...options);
+						this.outputMeterModule =
+							this.audioWorklet.addModule(outputMeterUrl);
+					}
+				};
 				const connect = AudioNode.prototype.connect;
 				AudioNode.prototype.connect = function (node, ...args) {
 					if (
 						node instanceof AudioDestinationNode &&
-						this instanceof GainNode
+						this instanceof GainNode &&
+						this.context.outputMeterModule
 					) {
-						const meter = this.context.createAnalyser();
-						connect.call(this, meter);
-						const buf = new Float32Array(meter.fftSize);
+						const gain = this;
 						let last = -Infinity;
-						setInterval(() => {
-							meter.getFloatTimeDomainData(buf);
-							if (buf.some((v) => Math.abs(v) > 0.01)) {
-								const t = performance.now();
+						void this.context.outputMeterModule.then(() => {
+							const meter = new AudioWorkletNode(gain.context, "output-meter");
+							const audioOrigin = gain.context.currentTime;
+							const pageOrigin = performance.now();
+							meter.port.onmessage = ({ data: audioTime }) => {
+								const t = pageOrigin + (audioTime - audioOrigin) * 1000;
 								if (t - last > 600) window.times.push(t);
 								last = t;
-							}
-						}, 10);
+								window.lastOutput = t;
+							};
+							connect.call(gain, meter);
+						});
 					}
 					return connect.call(this, node, ...args);
 				};
 			},
-			{ fixture, deny, reconnect },
+			{ fixture, deny, reconnect, outputMeterUrl: LIVE_TURN_OUTPUT_METER_URL },
 		);
+		// Playwright routes miss worklet module requests, so the DevTools
+		// protocol answers this one URL.
+		const devtools = await page.context().newCDPSession(page);
+		devtools.on("Fetch.requestPaused", ({ requestId }) =>
+			devtools.send("Fetch.fulfillRequest", {
+				requestId,
+				responseCode: 200,
+				responseHeaders: [{ name: "Content-Type", value: "text/javascript" }],
+				body: Buffer.from(LIVE_TURN_OUTPUT_METER).toString("base64"),
+			}),
+		);
+		await devtools.send("Fetch.enable", {
+			patterns: [{ urlPattern: LIVE_TURN_OUTPUT_METER_URL }],
+		});
 		await page.goto(origin + "/student/rehearsal/" + entry.rehearsalId);
 		const wait = (ms) => page.waitForTimeout(ms);
 		const start = page.getByText("Iniciar entrevista", { exact: true }).first();
@@ -290,34 +397,63 @@ const listLiveTurnTranscriptRoles = (snapshot) =>
 			await page.evaluate(() => window.mics.map((d) => d.stream.active)),
 			[false, true],
 		);
-		await page.evaluate(() => window.speak());
-		markLiveTurnVerificationStep("fixture injected");
-		await page.waitForFunction(() => window.times.some((t) => t > window.end));
-		markLiveTurnVerificationStep("reply playing");
-		const times = await page.evaluate(() => ({
-			avatarDpr: Array.from(document.querySelectorAll("canvas"))
-				.filter((c) => c.clientHeight > 100)
-				.map((c) => c.width / c.clientWidth),
-			startToOutputMs: Math.round(window.times[0] - window.start),
-			fixtureEndToOutputMs: Math.round(
-				window.times.find((t) => t > window.end) - window.end,
-			),
-		}));
-		console.log(times);
 		const readLiveTurnSnapshot = () =>
 			post(page, "rehearsals/entry", { key: entry.rehearsalId });
-		// The Agent stores each turn once its item completes. Waiting for the
-		// stored reply replaces a fixed pause before mute and finalization.
-		const replyPersistenceDeadline = Date.now() + 45000;
-		while (
-			listLiveTurnTranscriptRoles(await readLiveTurnSnapshot()).length <
-			LIVE_TURN_EXPECTED_TRANSCRIPT_ROLES.length
-		) {
-			if (Date.now() > replyPersistenceDeadline)
-				throw Error("Reply turn was not persisted within 45 s");
-			await wait(500);
+		const fixtureEndToOutputMs = [];
+		for (let turn = 1; turn <= turns; turn++) {
+			const label = turns > 1 ? `turn ${turn}: ` : "";
+			await page.evaluate(() => window.speak());
+			markLiveTurnVerificationStep(label + "fixture injected");
+			await page.waitForFunction(() =>
+				window.times.some((t) => t > window.end),
+			);
+			markLiveTurnVerificationStep(label + "reply playing");
+			const times = await page.evaluate(() => ({
+				avatarDpr: Array.from(document.querySelectorAll("canvas"))
+					.filter((c) => c.clientHeight > 100)
+					.map((c) => c.width / c.clientWidth),
+				startToOutputMs: Math.round(window.times[0] - window.start),
+				fixtureEndToOutputMs: Math.round(
+					window.times.find((t) => t > window.end) - window.end,
+				),
+			}));
+			fixtureEndToOutputMs.push(times.fixtureEndToOutputMs);
+			console.log(
+				turn === 1
+					? times
+					: { turn, fixtureEndToOutputMs: times.fixtureEndToOutputMs },
+			);
+			// The Agent stores each turn once its item completes. Waiting for the
+			// stored reply replaces a fixed pause before the next turn, mute and
+			// finalization. Count replies: a split Student turn adds a message.
+			const replyPersistenceDeadline = Date.now() + 45000;
+			while (countLiveTurnReplies(await readLiveTurnSnapshot()) < 1 + turn) {
+				if (Date.now() > replyPersistenceDeadline)
+					throw Error("Reply turn was not persisted within 45 s");
+				await wait(500);
+			}
+			markLiveTurnVerificationStep(label + "reply persisted");
+			if (turn < turns)
+				await page.waitForFunction(
+					() => performance.now() - window.lastOutput > 1200,
+					undefined,
+					{ timeout: 45000 },
+				);
 		}
-		markLiveTurnVerificationStep("reply persisted");
+		if (turns > 1) {
+			const sorted = fixtureEndToOutputMs.toSorted((a, b) => a - b);
+			console.log(
+				JSON.stringify({
+					turns,
+					fixtureEndToOutputMs: {
+						min: sorted[0],
+						median: sorted[Math.floor(sorted.length / 2)],
+						max: sorted.at(-1),
+						perTurn: fixtureEndToOutputMs,
+					},
+				}),
+			);
+		}
 		// Each click flips the mute intent at once; wait for the label and pressed
 		// state so every toggle lands, ending unmuted after an even count.
 		for (let toggle = 0; toggle < 6; toggle++) {
@@ -420,11 +556,8 @@ const listLiveTurnTranscriptRoles = (snapshot) =>
 			"completed",
 			"Completed Rehearsal must be read-only",
 		);
-		assert.deepEqual(
-			listLiveTurnTranscriptRoles(snapshot),
-			LIVE_TURN_EXPECTED_TRANSCRIPT_ROLES,
-			"Transcript must hold greeting, Student turn and reply in order",
-		);
+		const splitStudentTurns = assertLiveTurnTranscript(snapshot);
+		console.log(JSON.stringify({ studentTurns: turns, splitStudentTurns }));
 		const answers = await page.request.get(
 			origin + "/api/rehearsals/" + entry.rehearsalId + "/activity-responses",
 		);

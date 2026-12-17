@@ -54,6 +54,7 @@ pnpm compose -p rehearsal-smoke -f deploy/compose.smoke.yaml up -d --build --wai
 pnpm exec node apps/web/scripts/verify-live-turn.mjs rehearsal-smoke             # voice turn to submission
 pnpm exec node apps/web/scripts/verify-live-turn.mjs rehearsal-smoke --deny      # microphone denial
 pnpm exec node apps/web/scripts/verify-live-turn.mjs rehearsal-smoke --reconnect # signalling reconnect
+pnpm exec node apps/web/scripts/verify-live-turn.mjs rehearsal-smoke --turns=30  # sustained voice turns
 pnpm compose -p rehearsal-smoke -f deploy/compose.smoke.yaml down
 ```
 
