@@ -60,6 +60,14 @@ pnpm format:check
 pnpm build
 ```
 
+`pnpm test` runs two Vitest projects. `node` covers logic through injected fakes in `*.test.ts`. `browser` renders shared components in headless Chromium through [Vitest Browser Mode](https://vitest.dev/guide/browser/) and `vitest-browser-react`, so accessible names, descriptions, focus and keyboard behavior come from a real browser. Name those files `*.browser.test.tsx`. Follow [Vitest component testing](https://vitest.dev/guide/browser/component-testing): `await render(...)`, query the returned screen by role or label, act through locator methods such as `fill` and `click`, and assert with `expect.element`, which retries. `src/test/browser-setup.ts` registers automatic cleanup. Install the pinned browser once per machine:
+
+```bash
+pnpm exec playwright install chromium
+```
+
+Run one project with `pnpm exec vitest run --project browser`.
+
 ### Local microphone feedback
 
 A voice Room waits for a live, unmuted preview track. Permission denial, a busy or lost device and hardware mute keep Start disabled. Retry reopens the selected input. Quiet audio never blocks Start. Text-only Rooms skip capture. During connection, microphone publication and mute changes run in sequence and follow the latest Student choice.

@@ -51,7 +51,7 @@ Validate these boundaries in a running environment:
 
 ## Verification
 
-Run `pnpm verify` before pushing. Adding `format:check` to the gate depends on repository-wide formatting.
+Run `pnpm verify` before pushing. Adding `format:check` to the gate depends on repository-wide formatting. The web suite includes a [browser project](../apps/web/README.md#checks) that renders shared components in headless Chromium; install it once per machine with `pnpm --filter @rehearsal/web exec playwright install chromium`.
 
 Follow [deployment and recovery](deployment.md) for service checks and [live diagnostics](live-diagnostics.md) for conversation failures. Test voice previews and draft generation separately. Provider authorization failures return HTTP 503 and leave manual authoring available.
 
