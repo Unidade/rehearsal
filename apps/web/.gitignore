@@ -10,3 +10,5 @@ public/**/*.onnx
 !public/vad/
 !public/vad/silero-vad-v6-16k-op15.onnx
 public/**/vad.worklet.bundle.min.js
+# Vitest Browser Mode failure screenshots.
+.vitest/

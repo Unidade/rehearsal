@@ -229,8 +229,7 @@ function InstructorRoomWizardShell({
 			<form onSubmit={submit} noValidate className="space-y-8">
 				<section
 					id={`room-step-${current.step}`}
-					role="tabpanel"
-					aria-labelledby={`room-step-tab-${current.step}`}
+					aria-labelledby={`room-step-label-${current.step}`}
 					className="space-y-6"
 				>
 					<div>
@@ -360,10 +359,7 @@ function InstructorRoomWizardStepper() {
 
 	return (
 		<nav aria-label="Etapas da criação">
-			<div
-				role="tablist"
-				className="grid grid-cols-5 gap-1 overflow-hidden rounded-2xl border border-border bg-muted/35 p-1"
-			>
+			<ol className="grid grid-cols-5 gap-1 overflow-hidden rounded-2xl border border-border bg-muted/35 p-1">
 				{WIZARD_STEPS.map((item) => {
 					const status: StepStatus =
 						item.step === step
@@ -375,58 +371,57 @@ function InstructorRoomWizardStepper() {
 									: "complete";
 					const reachable = isInstructorRoomStepReachable(editor, item.step);
 					return (
-						<button
-							key={item.step}
-							id={`room-step-tab-${item.step}`}
-							type="button"
-							role="tab"
-							aria-selected={item.step === step}
-							aria-controls={`room-step-${item.step}`}
-							aria-disabled={!reachable}
-							onClick={() => goToStep(item.step)}
-							className={cn(
-								"flex min-w-0 items-center justify-center gap-2 rounded-xl px-2 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40 md:justify-start md:px-3",
-								status === "current"
-									? "bg-background shadow-sm"
-									: "text-muted-foreground",
-								reachable
-									? "hover:text-foreground"
-									: "cursor-not-allowed opacity-50",
-							)}
-						>
-							<span
+						<li key={item.step} className="min-w-0 flex">
+							<button
+								id={`room-step-label-${item.step}`}
+								type="button"
+								aria-current={item.step === step ? "step" : undefined}
+								aria-disabled={!reachable}
+								onClick={() => goToStep(item.step)}
 								className={cn(
-									"flex size-7 shrink-0 items-center justify-center rounded-lg border font-mono text-xs",
-									status === "current" &&
-										"border-primary bg-primary text-primary-foreground",
-									status === "complete" && "border-foreground",
-									status === "attention" &&
-										"border-destructive text-destructive",
+									"flex w-full min-w-0 items-center justify-center gap-2 rounded-xl px-2 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40 md:justify-start md:px-3",
+									status === "current"
+										? "bg-background shadow-sm"
+										: "text-muted-foreground",
+									reachable
+										? "hover:text-foreground"
+										: "cursor-not-allowed opacity-50",
 								)}
 							>
-								{status === "complete" ? (
-									<Check className="size-3.5" aria-label="Etapa concluída" />
-								) : status === "attention" ? (
-									<AlertTriangle
-										className="size-3.5"
-										aria-label="Etapa com pendência"
-									/>
-								) : (
-									item.step + 1
-								)}
-							</span>
-							<span className="hidden min-w-0 md:block">
-								<strong className="block truncate text-sm font-medium text-foreground">
-									{item.label}
-								</strong>
-								<span className="block truncate text-xs">
-									{item.description}
+								<span
+									className={cn(
+										"flex size-7 shrink-0 items-center justify-center rounded-lg border font-mono text-xs",
+										status === "current" &&
+											"border-primary bg-primary text-primary-foreground",
+										status === "complete" && "border-foreground",
+										status === "attention" &&
+											"border-destructive text-destructive",
+									)}
+								>
+									{status === "complete" ? (
+										<Check className="size-3.5" aria-label="Etapa concluída" />
+									) : status === "attention" ? (
+										<AlertTriangle
+											className="size-3.5"
+											aria-label="Etapa com pendência"
+										/>
+									) : (
+										item.step + 1
+									)}
 								</span>
-							</span>
-						</button>
+								<span className="sr-only min-w-0 md:not-sr-only">
+									<strong className="block truncate text-sm font-medium text-foreground">
+										{item.label}
+									</strong>
+									<span className="block truncate text-xs">
+										{item.description}
+									</span>
+								</span>
+							</button>
+						</li>
 					);
 				})}
-			</div>
+			</ol>
 		</nav>
 	);
 }

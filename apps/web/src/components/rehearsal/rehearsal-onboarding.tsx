@@ -1,7 +1,8 @@
+import { Clock, Keyboard, Mic, Target } from "lucide-react";
 import { useId, useState } from "react";
-import { Clock, Keyboard, Loader2, Mic, Target } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import type { RehearsalOnboardingSnapshot } from "@/api/rehearsals";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { useMicrophoneCheck } from "@/hooks/useMicrophoneCheck";
 import { isRehearsalPreparationStartAllowed } from "@/lib/rehearsal-microphone-preview";
 import { MicrophoneCheckPanel } from "./microphone-check-panel";
@@ -176,9 +177,7 @@ export function RehearsalOnboarding({
 						}
 						onClick={() => void start()}
 					>
-						{isStarting ? (
-							<Loader2 className="size-4 animate-spin" aria-hidden />
-						) : null}
+						{isStarting ? <Spinner /> : null}
 						Iniciar entrevista
 					</Button>
 					<p

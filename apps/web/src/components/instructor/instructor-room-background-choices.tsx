@@ -1,4 +1,5 @@
 import { Check, ImageIcon } from "lucide-react";
+import { ChoiceCard, ChoiceGroup } from "@/components/shared/choice-group";
 import { INSTRUCTOR_ROOM_DRAFT_COMMAND } from "@/lib/instructor-room-draft";
 import { cn } from "@/lib/utils";
 import {
@@ -21,20 +22,23 @@ export function InstructorRoomBackgroundChoices() {
 				<ImageIcon className="size-4" />
 				Ambiente
 			</legend>
-			<div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+			<ChoiceGroup
+				aria-label="Ambiente"
+				value={selectedBackgroundId}
+				onValueChange={(id) =>
+					applyDraftCommand({
+						type: INSTRUCTOR_ROOM_DRAFT_COMMAND.UPDATE_STAKEHOLDER,
+						change: { backgroundAssetVersionId: id },
+					})
+				}
+				className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+			>
 				{backgrounds.map((background) => {
 					const selected = background.id === selectedBackgroundId;
 					return (
-						<button
+						<ChoiceCard
 							key={background.id}
-							type="button"
-							aria-pressed={selected}
-							onClick={() =>
-								applyDraftCommand({
-									type: INSTRUCTOR_ROOM_DRAFT_COMMAND.UPDATE_STAKEHOLDER,
-									change: { backgroundAssetVersionId: background.id },
-								})
-							}
+							value={background.id}
 							className={cn(
 								"overflow-hidden rounded-xl border text-left transition-colors focus-visible:ring-3 focus-visible:ring-ring/40",
 								selected ? "border-foreground" : "border-border",
@@ -50,10 +54,10 @@ export function InstructorRoomBackgroundChoices() {
 								{background.label}
 								{selected ? <Check className="size-3.5" /> : null}
 							</span>
-						</button>
+						</ChoiceCard>
 					);
 				})}
-			</div>
+			</ChoiceGroup>
 		</fieldset>
 	);
 }

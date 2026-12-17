@@ -2,7 +2,6 @@ import type { SpeechProfile } from "@rehearsal/shared/contracts/rehearsal-asset"
 import {
 	Box,
 	Eye,
-	Loader2,
 	MessageSquareText,
 	Move3d,
 	PersonStanding,
@@ -16,6 +15,7 @@ import {
 	type AvatarSceneFraming,
 } from "@/components/avatar/avatar-scene-framing";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { createAvatarSceneKey } from "@/lib/avatar-scene-reports";
 import type { AvatarLipsyncDriver } from "@/lib/lipsync";
 import {
@@ -213,7 +213,7 @@ export function InstructorRoomStakeholderPreview({
 					>
 						{speakingSample.status ===
 						SPEECH_PROFILE_PREVIEW_PLAYBACK_STATUS.LOADING ? (
-							<Loader2 className="size-3.5 animate-spin" />
+							<Spinner className="size-3.5" />
 						) : (
 							<span aria-hidden className="flex h-3 items-end gap-0.5">
 								<span className="h-full w-0.5 animate-pulse rounded-full bg-foreground" />

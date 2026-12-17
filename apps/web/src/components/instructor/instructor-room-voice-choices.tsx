@@ -1,5 +1,7 @@
 import type { SpeechProfile } from "@rehearsal/shared/contracts/rehearsal-asset";
-import { AudioLines, Check, Loader2, Play, Square } from "lucide-react";
+import { AudioLines, Check, Play, Square } from "lucide-react";
+import { ChoiceCard, ChoiceGroup } from "@/components/shared/choice-group";
+import { Spinner } from "@/components/ui/spinner";
 import {
 	describeSpeechProfileGender,
 	describeSpeechProfileLanguage,
@@ -39,7 +41,12 @@ export function InstructorRoomVoiceChoices({
 			<p className="mb-3 text-xs leading-5 text-muted-foreground">
 				O idioma da voz define o idioma da conversa e do rascunho que a IA gera.
 			</p>
-			<div className="grid gap-2 sm:grid-cols-2">
+			<ChoiceGroup
+				aria-label="Voz"
+				value={selectedSpeechProfileId}
+				onValueChange={onSelectSpeechProfile}
+				className="grid gap-2 sm:grid-cols-2"
+			>
 				{speechProfiles.map((profile) => {
 					const selected = profile.id === selectedSpeechProfileId;
 					const active = isSpeechProfilePreviewSampleActive(
@@ -64,10 +71,8 @@ export function InstructorRoomVoiceChoices({
 									: "border-border hover:bg-secondary/60",
 							)}
 						>
-							<button
-								type="button"
-								aria-pressed={selected}
-								onClick={() => onSelectSpeechProfile(profile.id)}
+							<ChoiceCard
+								value={profile.id}
 								className="min-w-0 flex-1 rounded-lg text-left after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-3 focus-visible:after:ring-ring/40"
 							>
 								<span className="flex items-center gap-1.5 text-sm font-medium">
@@ -86,7 +91,7 @@ export function InstructorRoomVoiceChoices({
 										{playback.message}
 									</span>
 								) : null}
-							</button>
+							</ChoiceCard>
 							<button
 								type="button"
 								onClick={() =>
@@ -105,7 +110,7 @@ export function InstructorRoomVoiceChoices({
 								)}
 							>
 								{loading ? (
-									<Loader2 className="size-4 animate-spin" />
+									<Spinner />
 								) : active ? (
 									<Square className="size-3.5 fill-current" />
 								) : (
@@ -115,7 +120,7 @@ export function InstructorRoomVoiceChoices({
 						</div>
 					);
 				})}
-			</div>
+			</ChoiceGroup>
 		</fieldset>
 	);
 }
