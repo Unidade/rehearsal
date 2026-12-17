@@ -60,6 +60,6 @@ Verify actionable errors, retry behavior, one announcement per status change, re
 
 ## Verification
 
-Capture existing behavior before replacing controls. Add regression tests at the consumer boundary and interaction tests for shared behavior. Compare desktop and mobile layouts, keyboard focus, screen reader announcements, contrast and reduced motion. Include evidence in each implementation PR.
+Capture existing behavior before replacing controls. Add regression tests at the consumer boundary and interaction tests for shared behavior. Write them as `*.browser.test.tsx` files, which run in headless Chromium through [Vitest Browser Mode](https://vitest.dev/guide/browser/component-testing), so accessible names, descriptions, focus and keyboard behavior come from a real browser. Compare desktop and mobile layouts, keyboard focus, screen reader announcements, contrast and reduced motion. Include evidence in each implementation PR.
 
 Run `pnpm --filter @rehearsal/web check-types`, `pnpm --filter @rehearsal/web test` and `pnpm --filter @rehearsal/web build`. Run `pnpm verify` before pushing implementation changes.
