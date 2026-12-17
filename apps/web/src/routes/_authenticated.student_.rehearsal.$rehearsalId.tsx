@@ -1,18 +1,24 @@
+import { Tabs } from "@base-ui/react/tabs";
 import {
 	createFileRoute,
 	Link,
 	redirect,
 	useRouter,
 } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo } from "react";
 import { TriangleAlert } from "lucide-react";
+import { useCallback, useEffect, useMemo } from "react";
+import {
+	getRehearsalWorkspaceSnapshot,
+	type RehearsalLifecycleSnapshotCorruptedFailure,
+	type RehearsalWorkspaceSnapshot,
+} from "@/api/rehearsals";
 import {
 	REHEARSAL_ACTIVITIES_PANE_HEADING_ID,
 	RehearsalActivitiesPane,
 } from "@/components/rehearsal/activity-workspace/activities-pane";
 import { useRehearsalActivityWorkspace } from "@/components/rehearsal/activity-workspace/use-rehearsal-activity-workspace";
-import { RehearsalOnboarding } from "@/components/rehearsal/rehearsal-onboarding";
 import { RehearsalHeader } from "@/components/rehearsal/rehearsal-header";
+import { RehearsalOnboarding } from "@/components/rehearsal/rehearsal-onboarding";
 import {
 	REHEARSAL_STAGE_PRESENTATION,
 	RehearsalStage,
@@ -26,17 +32,12 @@ import { RehearsalRenderProbe } from "@/devtools/render-probe";
 import { useRehearsalWorkspaceRuntime } from "@/hooks/useRehearsalWorkspaceRuntime";
 import { useRehearsalWorkspaceView } from "@/hooks/useRehearsalWorkspaceView";
 import {
-	getRehearsalWorkspaceSnapshot,
-	type RehearsalLifecycleSnapshotCorruptedFailure,
-	type RehearsalWorkspaceSnapshot,
-} from "@/api/rehearsals";
-import { requireRouteRehearsalApiData } from "@/lib/route-api-data";
-import {
-	readRequestedRehearsalWorkspaceView,
-	readRehearsalWorkspaceViewShortcut,
 	REHEARSAL_WORKSPACE_VIEW,
 	RehearsalWorkspaceSearchSchema,
+	readRehearsalWorkspaceViewShortcut,
+	readRequestedRehearsalWorkspaceView,
 } from "@/lib/rehearsal-workspace-view";
+import { requireRouteRehearsalApiData } from "@/lib/route-api-data";
 
 /**
  * The Rehearsal page.
@@ -169,17 +170,11 @@ function RehearsalWorkspaceRoute({
 		() => (
 			<RehearsalViewSwitch
 				view={view}
-				onViewChange={changeRehearsalWorkspaceView}
 				activityCount={workspace.activities.length}
 				activityWorkspace={activityWorkspace}
 			/>
 		),
-		[
-			view,
-			changeRehearsalWorkspaceView,
-			workspace.activities.length,
-			activityWorkspace,
-		],
+		[view, workspace.activities.length, activityWorkspace],
 	);
 
 	if (isOnboardingVisible) {
@@ -192,7 +187,17 @@ function RehearsalWorkspaceRoute({
 	}
 
 	return (
-		<div className="flex h-dvh w-full flex-col overflow-hidden bg-background">
+		<Tabs.Root
+			value={view}
+			onValueChange={(next) => {
+				if (
+					next === REHEARSAL_WORKSPACE_VIEW.CONVERSATION ||
+					next === REHEARSAL_WORKSPACE_VIEW.ACTIVITIES
+				)
+					changeRehearsalWorkspaceView(next);
+			}}
+			className="flex h-dvh w-full flex-col overflow-hidden bg-background"
+		>
 			<RehearsalRenderProbe id="header">
 				<RehearsalHeader
 					roomName={room.name}
@@ -246,7 +251,7 @@ function RehearsalWorkspaceRoute({
 			<RehearsalDevtoolsMount
 				onEngineOfflineChange={audioControls.setEngineOffline}
 			/>
-		</div>
+		</Tabs.Root>
 	);
 }
 

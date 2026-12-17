@@ -1,8 +1,9 @@
 import type { RehearsalAssetCatalog } from "@rehearsal/shared/contracts/rehearsal-asset";
 import { Check, Mars, Search, UserRound, Venus } from "lucide-react";
+import { ChoiceCard, ChoiceGroup } from "@/components/shared/choice-group";
 import { Input } from "@/components/ui/input";
-import { INSTRUCTOR_ROOM_DRAFT_COMMAND } from "@/lib/instructor-room-draft";
 import { filterInstructorRoomAvatars } from "@/lib/instructor-room-avatar-filter";
+import { INSTRUCTOR_ROOM_DRAFT_COMMAND } from "@/lib/instructor-room-draft";
 import { cn } from "@/lib/utils";
 import {
 	INSTRUCTOR_ROOM_AVATAR_GENDER_FILTER,
@@ -144,21 +145,24 @@ export function InstructorRoomAvatarChoices() {
 					</button>
 				</div>
 			) : null}
-			<div className="grid max-h-[26rem] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+			<ChoiceGroup
+				aria-label="Avatar"
+				value={selectedAvatarId}
+				onValueChange={(id) =>
+					applyDraftCommand({
+						type: INSTRUCTOR_ROOM_DRAFT_COMMAND.UPDATE_STAKEHOLDER,
+						change: { avatarAssetVersionId: id },
+					})
+				}
+				className="grid max-h-[26rem] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2"
+			>
 				{visible.map((avatar) => {
 					const isSelected = avatar.id === selectedAvatarId;
 					const GenderIcon = AVATAR_GENDER_ICON[avatar.gender];
 					return (
-						<button
+						<ChoiceCard
 							key={avatar.id}
-							type="button"
-							aria-pressed={isSelected}
-							onClick={() =>
-								applyDraftCommand({
-									type: INSTRUCTOR_ROOM_DRAFT_COMMAND.UPDATE_STAKEHOLDER,
-									change: { avatarAssetVersionId: avatar.id },
-								})
-							}
+							value={avatar.id}
 							className={cn(
 								"rounded-xl border p-3 text-left transition-colors focus-visible:ring-3 focus-visible:ring-ring/40",
 								isSelected
@@ -180,10 +184,10 @@ export function InstructorRoomAvatarChoices() {
 									{avatar.description}
 								</span>
 							) : null}
-						</button>
+						</ChoiceCard>
 					);
 				})}
-			</div>
+			</ChoiceGroup>
 		</fieldset>
 	);
 }

@@ -3,32 +3,27 @@ import {
 	ROOM_COMMAND,
 	ROOM_LIFECYCLE_STATE,
 } from "@rehearsal/shared";
+import type { Room } from "@rehearsal/shared/contracts/room";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-	ChevronLeft,
-	ChevronRight,
-	Eye,
-	Pencil,
-	Plus,
-	Search,
-} from "lucide-react";
+import { Eye, Pencil, Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
+import { listRehearsalRooms } from "@/api/rooms";
 import {
 	RoomLifecycleBadge,
 	RoomLifecycleControls,
 	roomLifecycle,
 } from "@/components/instructor/room-lifecycle";
+import { EmptyState } from "@/components/shared/empty-state";
+import { Pagination } from "@/components/shared/pagination";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatDueDateForViewer } from "@/lib/room-due-date";
+import { requireRouteRehearsalApiData } from "@/lib/route-api-data";
 import { cn } from "@/lib/utils";
 import {
 	instructorRoomsPageDictionary,
 	usePageTranslations,
 } from "@/localization";
-import { listRehearsalRooms } from "@/api/rooms";
-import { requireRouteRehearsalApiData } from "@/lib/route-api-data";
-import type { Room } from "@rehearsal/shared/contracts/room";
 
 export const Route = createFileRoute("/_authenticated/instructor/rooms/")({
 	loader: async ({ abortController, location }) => ({
@@ -177,49 +172,19 @@ function RoomsPage() {
 							<p className="text-sm tabular-nums text-muted-foreground">
 								Mostrando {firstResult}–{lastResult} de {visibleRooms.length}
 							</p>
-							<nav
-								aria-label="Paginação das salas"
-								className="flex items-center gap-2"
-							>
-								<button
-									type="button"
-									className={cn(
-										buttonVariants({ variant: "outline", size: "sm" }),
-										"px-2.5",
-									)}
-									disabled={currentPage === 1}
-									onClick={() => setPage((value) => Math.max(1, value - 1))}
-								>
-									<ChevronLeft className="size-4" />
-									<span className="sr-only sm:not-sr-only">Anterior</span>
-								</button>
-								<span className="min-w-20 text-center text-sm tabular-nums text-muted-foreground">
-									{currentPage} de {pageCount}
-								</span>
-								<button
-									type="button"
-									className={cn(
-										buttonVariants({ variant: "outline", size: "sm" }),
-										"px-2.5",
-									)}
-									disabled={currentPage === pageCount}
-									onClick={() =>
-										setPage((value) => Math.min(pageCount, value + 1))
-									}
-								>
-									<span className="sr-only sm:not-sr-only">Próxima</span>
-									<ChevronRight className="size-4" />
-								</button>
-							</nav>
+							<Pagination
+								currentPage={currentPage}
+								pageCount={pageCount}
+								onPageChange={setPage}
+								label="Paginação das salas"
+							/>
 						</div>
 					</div>
 				) : (
-					<div className="border border-dashed border-border p-8 text-center">
-						<p className="font-medium">{t.instructorRoomsEmptyStateTitle}</p>
-						<p className="mt-1 text-sm text-muted-foreground">
-							{t.instructorRoomsEmptyStateDescription}
-						</p>
-					</div>
+					<EmptyState
+						title={t.instructorRoomsEmptyStateTitle}
+						description={t.instructorRoomsEmptyStateDescription}
+					/>
 				)}
 			</section>
 		</div>

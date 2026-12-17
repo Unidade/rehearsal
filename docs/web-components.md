@@ -14,7 +14,7 @@ Under `apps/web/src/components/`, dependencies flow from features to shared patt
 
 Move existing components as their consumers migrate. Keep specialized controls local. Avoid reimplementing keyboard handling, positioning or focus management when Base UI provides it. Use native selects for simple options, Base UI Select for rich options and Combobox for searchable choices. Use Popover for interactive help and Tooltip for brief noninteractive hints.
 
-## Proposed field API
+## Field API
 
 ```tsx
 <TextField
@@ -28,15 +28,28 @@ Move existing components as their consumers migrate. Keep specialized controls l
 />
 ```
 
-Compose the same Field, Label, Description, Error and control parts for custom layouts. Generate stable IDs unless supplied, associate visible hints and errors, and preserve caller descriptions. Support controlled and uncontrolled inputs. Keep validation decisions with the caller.
+`shared/text-field.tsx` provides `TextField` and `TextareaField`. Every prop other than `label`, `description`, `error` and `fieldClassName` goes to the control, including refs, names, ids and native events. `required` stays a native attribute. The caller decides validity: a non-empty `error` marks the control invalid and describes it until the caller clears it. Both controlled and uncontrolled values work.
 
-## Delivery
+For custom layouts, compose the parts in `ui/field.tsx`: `Field`, `FieldLabel`, `FieldDescription` and `FieldError` over [Base UI Field](https://base-ui.com/react/components/field). `Input`, `Textarea` and `NativeSelect` render through Base UI's field control. Inside a `Field`, each gets a generated id unless one is supplied, a label, and an `aria-describedby` that lists caller ids first, then the visible description and error. `FieldError` shows only the caller's message, never the browser's unlocalized validation text. `NativeSelect` is shadcn's base-nova component, with `sm` and default sizes that match `Input`.
 
-Each step ships as one focused pull request; scope and tests are in its issue. Start with fields; navigation and selection can follow in any order; finish with feedback and documentation.
+## Consumers
 
-1. [Unify form fields and native selects](https://github.com/Unidade/rehearsal/issues/49)
-2. [Replace manual rehearsal tabs and clarify room wizard navigation](https://github.com/Unidade/rehearsal/issues/50)
-3. [Consolidate actions, pagination and single-choice cards](https://github.com/Unidade/rehearsal/issues/51)
-4. [Standardize feedback patterns and document web component conventions](https://github.com/Unidade/rehearsal/issues/52)
+These consumers use the field API:
 
-Capture existing behaviour before replacing a control and add tests at the consumer boundary. Compare desktop and mobile layouts, keyboard focus, screen-reader announcements, contrast and reduced motion.
+- Instructor draft fields. Plain fields use `TextField` or `TextareaField`. `InstructorRoomDraftField` covers fields with a help popover beside the label, or with an adornment such as the deadline icon or the "minutos" suffix. In both cases visible hints describe their control.
+- Evidence grading. `InstructorActivityResponseGradeForm` names its judgment `NativeSelect` and its comment input, and keeps its `judgment` and `message` form values. The review textareas have visible labels.
+- The student room filter, the interface language setting and the microphone choice use `NativeSelect` inside a `Field`. The microphone choice lists the browser default first and keeps its "Usando" description.
+
+Intentional exceptions:
+
+- The grading row and the three standalone selects keep visually hidden labels, because a visible label would break their compact layout or repeat a nearby heading.
+- The selects use `NativeSelect`'s `Input`-matched heights instead of their former custom heights.
+- In the draft editor, the Activity "required" checkbox and the radios that mark the correct option stay native controls. ChoiceCard is for card-sized choices.
+
+See [presentation ownership](../apps/web/README.md#presentation-ownership) for navigation, choice groups, feedback, and their feature-specific exceptions.
+
+## Verification
+
+Capture existing behavior before replacing controls. Add regression tests at the consumer boundary and interaction tests for shared behavior. Write them as `*.browser.test.tsx` files, which run in headless Chromium through [Vitest Browser Mode](https://vitest.dev/guide/browser/component-testing), so accessible names, descriptions, focus and keyboard behavior come from a real browser. Compare desktop and mobile layouts, keyboard focus, screen reader announcements, contrast and reduced motion. Include evidence in each implementation PR.
+
+Run `pnpm --filter @rehearsal/web check-types`, `pnpm --filter @rehearsal/web test` and `pnpm --filter @rehearsal/web build`. Run `pnpm verify` before pushing implementation changes.

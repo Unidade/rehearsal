@@ -8,9 +8,9 @@ import {
 	Trash2,
 } from "lucide-react";
 import type { Dispatch, ReactNode } from "react";
+import { TextareaField, TextField } from "@/components/shared/text-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import {
 	createInstructorRoomActivityDraft,
 	INSTRUCTOR_ROOM_DRAFT_COMMAND,
@@ -18,7 +18,6 @@ import {
 	type InstructorRoomDraftCommand,
 } from "@/lib/instructor-room-draft";
 import { useInstructorRoomAuthoring } from "./instructor-room-authoring-context";
-import { Field } from "./instructor-room-draft-fields";
 
 const createInstructorRoomLocalId = () => crypto.randomUUID();
 
@@ -189,20 +188,14 @@ function InstructorRoomActivityCard({
 				</div>
 			</header>
 			<div className="grid gap-5 p-5 sm:grid-cols-2">
-				<Field label="Título">
-					{(id) => (
-						<Input
-							id={id}
-							name={`activity-${activityId}-title`}
-							value={activity.title}
-							onChange={(event) =>
-								updateActivity({ title: event.target.value })
-							}
-							placeholder="Prioridades do projeto"
-							required
-						/>
-					)}
-				</Field>
+				<TextField
+					label="Título"
+					name={`activity-${activityId}-title`}
+					value={activity.title}
+					onChange={(event) => updateActivity({ title: event.target.value })}
+					placeholder="Prioridades do projeto"
+					required
+				/>
 				<label className="flex items-center gap-2 self-end pb-3 text-sm font-medium">
 					<input
 						type="checkbox"
@@ -214,20 +207,14 @@ function InstructorRoomActivityCard({
 					Obrigatória para finalizar a rehearsal
 				</label>
 				<div className="sm:col-span-2">
-					<Field label="Enunciado">
-						{(id) => (
-							<Textarea
-								id={id}
-								name={`activity-${activityId}-prompt`}
-								value={activity.prompt}
-								onChange={(event) =>
-									updateActivity({ prompt: event.target.value })
-								}
-								placeholder="Qual requisito deve ser priorizado?"
-								required
-							/>
-						)}
-					</Field>
+					<TextareaField
+						label="Enunciado"
+						name={`activity-${activityId}-prompt`}
+						value={activity.prompt}
+						onChange={(event) => updateActivity({ prompt: event.target.value })}
+						placeholder="Qual requisito deve ser priorizado?"
+						required
+					/>
 				</div>
 				{isChoice ? (
 					<fieldset className="sm:col-span-2">

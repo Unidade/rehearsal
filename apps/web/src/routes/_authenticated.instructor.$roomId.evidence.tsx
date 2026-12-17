@@ -1,12 +1,12 @@
 import {
+	type Activity,
+	type ActivityResponseJudgment,
 	ANSWER_TYPE,
 	FEEDBACK_SOURCE,
 	REHEARSAL_MESSAGE_PROVENANCE,
 	REHEARSAL_MESSAGE_ROLE,
-	SUBMISSION_JUDGMENT,
-	type Activity,
-	type ActivityResponseJudgment,
 	type RehearsalMessageRole,
+	SUBMISSION_JUDGMENT,
 } from "@rehearsal/shared";
 import type {
 	ActivityResponseEvidence,
@@ -15,14 +15,18 @@ import type {
 import type { RehearsalReview } from "@rehearsal/shared/contracts/review";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/textarea";
 import {
 	getRoomEvidence,
 	reviewActivityResponse,
 	reviewRehearsal,
 } from "@/api/reviews";
+import {
+	INSTRUCTOR_ACTIVITY_RESPONSE_JUDGMENT_LABEL,
+	InstructorActivityResponseGradeForm,
+} from "@/components/instructor/instructor-activity-response-grade-form";
+import { TextareaField } from "@/components/shared/text-field";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireRehearsalApiData } from "@/lib/api-client";
 import { requireRouteRehearsalApiData } from "@/lib/route-api-data";
 
@@ -36,12 +40,6 @@ export const Route = createFileRoute(
 		),
 	component: EvidencePage,
 });
-
-const JUDGMENT_LABEL = {
-	[SUBMISSION_JUDGMENT.CORRECT]: "Correta",
-	[SUBMISSION_JUDGMENT.PARTIAL]: "Parcial",
-	[SUBMISSION_JUDGMENT.INCORRECT]: "Incorreta",
-} satisfies Record<ActivityResponseJudgment, string>;
 
 const REHEARSAL_MESSAGE_ROLE_LABEL = {
 	[REHEARSAL_MESSAGE_ROLE.STUDENT]: "Estudante",
@@ -198,7 +196,7 @@ function ActivityResponseRow({
 			</p>
 			{feedback ? (
 				<p className="text-xs text-muted-foreground">
-					{JUDGMENT_LABEL[feedback.judgment]}
+					{INSTRUCTOR_ACTIVITY_RESPONSE_JUDGMENT_LABEL[feedback.judgment]}
 					{feedback.message ? ` · ${feedback.message}` : ""} ·{" "}
 					{feedback.source === FEEDBACK_SOURCE.AUTO
 						? "correção automática"
@@ -206,28 +204,12 @@ function ActivityResponseRow({
 				</p>
 			) : null}
 			{isFreeText ? (
-				<form onSubmit={grade} className="flex flex-wrap items-center gap-2">
-					<select
-						name="judgment"
-						defaultValue={feedback?.judgment ?? SUBMISSION_JUDGMENT.CORRECT}
-						className="rounded-md border bg-background p-1 text-xs"
-					>
-						{Object.entries(JUDGMENT_LABEL).map(([value, label]) => (
-							<option key={value} value={value}>
-								{label}
-							</option>
-						))}
-					</select>
-					<input
-						name="message"
-						defaultValue={feedback?.message ?? ""}
-						placeholder="Comentário para o estudante"
-						className="min-w-40 flex-1 rounded-md border bg-background p-1 text-xs"
-					/>
-					<Button type="submit" size="sm" variant="outline" disabled={saving}>
-						{saving ? "Salvando..." : "Avaliar"}
-					</Button>
-				</form>
+				<InstructorActivityResponseGradeForm
+					defaultJudgment={feedback?.judgment ?? SUBMISSION_JUDGMENT.CORRECT}
+					defaultMessage={feedback?.message ?? ""}
+					saving={saving}
+					onSubmit={grade}
+				/>
 			) : null}
 		</div>
 	);
@@ -265,15 +247,15 @@ function RehearsalReviewForm({
 	return (
 		<form onSubmit={submit} className="space-y-2 rounded-md border p-3">
 			<p className="text-sm font-medium">Parecer sobre a conversa</p>
-			<Textarea
+			<TextareaField
 				name="strengths"
+				label="O que o estudante fez bem"
 				defaultValue={review?.strengths ?? ""}
-				placeholder="O que o estudante fez bem"
 			/>
-			<Textarea
+			<TextareaField
 				name="improvements"
+				label="O que pode melhorar"
 				defaultValue={review?.improvements ?? ""}
-				placeholder="O que pode melhorar"
 			/>
 			<div className="flex items-center gap-2">
 				<Button type="submit" size="sm" disabled={saving}>

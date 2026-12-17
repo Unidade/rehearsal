@@ -1,3 +1,4 @@
+import { Tabs } from "@base-ui/react/tabs";
 import {
 	Activity,
 	type KeyboardEvent,
@@ -10,11 +11,10 @@ import {
 	clampRehearsalWorkspaceSideColumnWidth,
 	parseRehearsalWorkspaceSideColumnWidths,
 	REHEARSAL_WORKSPACE_SIDE_COLUMN,
-	type RehearsalWorkspaceSideColumnWidths,
 	REHEARSAL_WORKSPACE_VIEW,
+	type RehearsalWorkspaceSideColumnWidths,
 	type RehearsalWorkspaceView,
 } from "@/lib/rehearsal-workspace-view";
-import { REHEARSAL_CONVERSATION_AREA_ID } from "./rehearsal-view-switch";
 
 function readStoredRehearsalWorkspaceSideColumnWidths(): RehearsalWorkspaceSideColumnWidths {
 	try {
@@ -147,14 +147,28 @@ export function RehearsalWorkspaceLayout({
 
 	return (
 		<div ref={gridRef} data-view={view} className="rehearsal-workspace">
-			<section
-				id={REHEARSAL_CONVERSATION_AREA_ID}
+			{/* On desktop the transcript remains usable beside Activities as a named region. */}
+			<Tabs.Panel
+				keepMounted
+				value={REHEARSAL_WORKSPACE_VIEW.CONVERSATION}
+				render={({ role, ...props }) =>
+					view === REHEARSAL_WORKSPACE_VIEW.CONVERSATION ? (
+						<section {...props} role={role} />
+					) : (
+						<section
+							{...props}
+							aria-labelledby={undefined}
+							aria-label="Transcrição"
+							hidden={false}
+							inert={false}
+						/>
+					)
+				}
 				data-area="transcript"
-				aria-label="Transcrição"
 				className="min-h-0 min-w-0"
 			>
 				{transcript}
-			</section>
+			</Tabs.Panel>
 			{/* biome-ignore lint/a11y/useSemanticElements: a focusable, draggable separator has no native element */}
 			<div
 				ref={separatorRef}
@@ -177,15 +191,20 @@ export function RehearsalWorkspaceLayout({
 			<div data-area="stage" className="min-h-0 min-w-0">
 				{stage}
 			</div>
-			<Activity
-				mode={
-					view === REHEARSAL_WORKSPACE_VIEW.ACTIVITIES ? "visible" : "hidden"
-				}
+			<Tabs.Panel
+				keepMounted
+				value={REHEARSAL_WORKSPACE_VIEW.ACTIVITIES}
+				data-area="activities"
+				className="min-h-0 min-w-0"
 			>
-				<div data-area="activities" className="min-h-0 min-w-0">
+				<Activity
+					mode={
+						view === REHEARSAL_WORKSPACE_VIEW.ACTIVITIES ? "visible" : "hidden"
+					}
+				>
 					{activities}
-				</div>
-			</Activity>
+				</Activity>
+			</Tabs.Panel>
 		</div>
 	);
 }

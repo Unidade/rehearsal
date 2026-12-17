@@ -1,5 +1,6 @@
 import { CalendarClock, Check, LayoutTemplate } from "lucide-react";
 import { useId, useState } from "react";
+import { TextField } from "@/components/shared/text-field";
 import { Input } from "@/components/ui/input";
 import { INSTRUCTOR_ROOM_BEHAVIOR_PRESET_LABEL } from "@/lib/instructor-room-behavior-presets";
 import {
@@ -20,7 +21,10 @@ import {
 	useInstructorRoomAssets,
 	useInstructorRoomAuthoring,
 } from "./instructor-room-authoring-context";
-import { Field, HelpHint } from "./instructor-room-draft-fields";
+import {
+	HelpHint,
+	InstructorRoomDraftField,
+} from "./instructor-room-draft-fields";
 
 const INSTRUCTOR_ROOM_TEMPLATE_LOCALE_LABEL = {
 	"pt-BR": "Português",
@@ -50,69 +54,59 @@ export function InstructorRoomDetailsStep() {
 		<div className="space-y-6">
 			<div className="overflow-hidden rounded-2xl bg-muted/45 lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)]">
 				<div className="p-5 sm:p-7 lg:border-r lg:border-border">
-					<Field label="Nome da sala">
-						{(id) => (
-							<Input
-								id={id}
-								name="name"
-								value={draft.name}
-								onChange={(event) =>
-									updateRoomDetails({ name: event.target.value })
-								}
-								placeholder="Entrevista com gerente de operações"
-								aria-required
-								autoFocus
-								className="h-12 bg-background text-base"
-							/>
-						)}
-					</Field>
+					<TextField
+						label="Nome da sala"
+						name="name"
+						value={draft.name}
+						onChange={(event) =>
+							updateRoomDetails({ name: event.target.value })
+						}
+						placeholder="Entrevista com gerente de operações"
+						aria-required
+						autoFocus
+						className="h-12 bg-background text-base"
+					/>
 				</div>
 				<div className="min-w-0 space-y-6 border-t border-border p-5 sm:p-7 lg:border-t-0">
-					<Field
+					<InstructorRoomDraftField
 						label="Prazo final"
 						hint={`Fuso horário: ${draft.authoringTimezone}.`}
 					>
-						{(id) => (
-							<div className="relative min-w-0">
-								<CalendarClock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-								<Input
-									id={id}
-									name="dueAt"
-									type="datetime-local"
-									value={draft.dueAtWallTime}
-									onChange={(event) =>
-										updateRoomDetails({ dueAtWallTime: event.target.value })
-									}
-									aria-required
-									className="h-12 w-full min-w-0 bg-background pl-10 text-sm tracking-normal tabular-nums"
-								/>
-							</div>
-						)}
-					</Field>
-					<Field label="Duração máxima da conversa">
-						{(id) => (
-							<div className="relative">
-								<Input
-									id={id}
-									name="conversationDurationMinutes"
-									type="number"
-									min={1}
-									step={1}
-									value={draft.conversationDurationMinutes}
-									onChange={(event) =>
-										updateRoomDetails({
-											conversationDurationMinutes: event.target.value,
-										})
-									}
-									aria-required
-									className="h-12 bg-background pr-20 text-base tabular-nums"
-								/>
-								<span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-									minutos
-								</span>
-							</div>
-						)}
-					</Field>
+						<div className="relative min-w-0">
+							<CalendarClock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+							<Input
+								name="dueAt"
+								type="datetime-local"
+								value={draft.dueAtWallTime}
+								onChange={(event) =>
+									updateRoomDetails({ dueAtWallTime: event.target.value })
+								}
+								aria-required
+								className="h-12 w-full min-w-0 bg-background pl-10 text-sm tracking-normal tabular-nums"
+							/>
+						</div>
+					</InstructorRoomDraftField>
+					<InstructorRoomDraftField label="Duração máxima da conversa">
+						<div className="relative">
+							<Input
+								name="conversationDurationMinutes"
+								type="number"
+								min={1}
+								step={1}
+								value={draft.conversationDurationMinutes}
+								onChange={(event) =>
+									updateRoomDetails({
+										conversationDurationMinutes: event.target.value,
+									})
+								}
+								aria-required
+								className="h-12 bg-background pr-20 text-base tabular-nums"
+							/>
+							<span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+								minutos
+							</span>
+						</div>
+					</InstructorRoomDraftField>
 				</div>
 			</div>
 			<InstructorRoomTemplatePicker />
