@@ -1,6 +1,6 @@
 # Rehearsal lifecycle
 
-How Rooms and Rehearsals move through their states, who decides each transition, and how the browser reflects it. Terms are defined in [CONTEXT.md](../CONTEXT.md); remaining architecture work is in [the plan](architecture-plan.md).
+How Rooms and Rehearsals move through their states, who decides each transition, and how the browser reflects it. Terms are defined in [CONTEXT.md](../CONTEXT.md); the system design is in [the architecture guide](architecture.md).
 
 ## Room
 
@@ -55,8 +55,6 @@ Two Fastify modules own the lifecycle:
 - **Rooms** own authoring, publication, due-date extension, archival, duplication, deletion, and Room-level fanout.
 - **Rehearsals** own entry, Start, clock snapshots, interaction authorization, Activity Responses, Finalize, expiry, and archival propagation.
 
-Routes validate input, call one module operation, and map its Result. Expected failures are domain-qualified tagged errors (for example `RehearsalRequiredActivityResponsesMissingError`) that map to equally explicit HTTP codes (`REHEARSAL_REQUIRED_ACTIVITY_RESPONSES_MISSING`). The browser receives plain JSON, never Result instances.
-
 Every Student read and command first synchronizes due transitions in the transaction that authorizes it, scoped to that Student's own Rehearsal. A background reconciler also materializes overdue records every 30 seconds. It processes each Rehearsal in its own transaction so a corrupted record can be logged and skipped without blocking the rest.
 
 After finalization or archival commits, Fastify revokes the live session grant before requesting LiveKit room deletion. If deletion fails, the command still reports the committed outcome. The session remains in `ending` and the reconciler retries deletion on subsequent passes. Only successful deletion or confirmation that the room is already gone allows cleanup to finish.
@@ -102,7 +100,7 @@ Workspace:
 - Finalizing during conversation requires confirming that interaction ends and responses lock permanently.
 - Completed, Expired, and Archived Rehearsals reopen the same workspace read-only, with the feedback the Student may see.
 
-Workspace views: the Rehearsal page has two views, Conversa and Atividades, switched from the header (or Alt+1 and Alt+2). Both views render the same mounted transcript, stage, and Activities in one grid; a switch only reassigns grid areas, so the avatar scene, the voice connection, and the live stream never remount, reconnect, or refetch. In Atividades the stage becomes a live card (beside the transcript on desktop, floating on phones) with the stakeholder's speaking state and mute, and the Activities show a navigator, required/optional tags, local answer status and a pinned Finalize bar. A read-only Rehearsal opens Atividades on its feedback: counts by verdict, the "Parecer do instrutor" card, and each answer with its verdict. See [web presentation ownership](../apps/web/README.md#presentation-ownership).
+Conversa and Atividades (Alt+1, Alt+2) are two layouts of one mounted workspace, so switching never reconnects voice or reloads the scene. A read-only Rehearsal opens Atividades on its feedback. See [web presentation ownership](../apps/web/README.md#presentation-ownership).
 
 ## Deferred
 

@@ -54,23 +54,7 @@ contains no transcript text or provider messages.
 
 ## Running it
 
-From the repository root, because the lockfile and the shared secrets both live
-there:
-
-```sh
-pnpm install
-pnpm dev                 # every app, this worker included
-pnpm env:check           # check every .env against its Dotenv.toml
-```
-
-This app alone:
-
-```sh
-pnpm --filter @rehearsal/agent dev
-```
-
-The worker needs a LiveKit server to register with. `pnpm compose up livekit`
-brings up the self-hosted one the rest of the stack uses.
+`pnpm dev` at the root runs this worker with the other apps; `pnpm --filter @rehearsal/agent dev` runs it alone. It needs LiveKit: `pnpm compose up -d livekit`.
 
 ## Configuration
 
@@ -125,32 +109,6 @@ Run `pnpm measure:performance`, `pnpm measure:hops`, and `pnpm measure:sdk-basel
 from this workspace to repeat the component measurements. They use real providers
 and isolated LiveKit rooms, and the hop benchmark requires ffmpeg.
 
-```sh
-pnpm test
-pnpm lint
-pnpm check-types
-pnpm format:check
-```
-
-See `AGENTS.md` for the working guide, including how to reach current LiveKit
-documentation.
-
 The SDK speech handle links provider timing events to a best-effort participant attribute. See [live diagnostics](../../docs/live-diagnostics.md) for the measured boundaries and limits. A failure attribute also carries the same correlation UUID sent to Fastify. Registration health alone cannot establish provider availability.
 
-### Measuring microphone conditions with Silero
-
-From the repository root, run `pnpm --filter @rehearsal/agent test live-agent-voice-activity-detection.test --silent=false --reporter=verbose`. This runs the bundled model offline. The SDK decodes a Portuguese greeting into mono 24 kHz audio. Each case starts a fresh detector stream, sends 10 ms frames and reports detector timestamps in milliseconds. Delays are relative to the boundaries of the decoded clip, including its own quiet sections.
-
-| Input | Observed start delay | Observed end delay |
-| --- | ---: | ---: |
-| Clean | 140 ms | 520 ms |
-| Shifted by half a frame | 135 ms | 515 ms |
-| Speech with seeded noise | 172 ms | 552 ms |
-| Gain reduced by 20 dB | 236 ms | 584 ms |
-| Gain reduced by 35 dB | 1068 ms | 584 ms |
-| Gain reduced by 50 dB | Missed | — |
-| Attenuated playback plus a delayed copy, no Student | 236 ms | 648 ms |
-
-A 250 ms gap within the clip stayed inside one speech interval. An 850 ms pause between repetitions produced separate intervals. Hum, seeded broadband noise and synthetic clicks alone produced no starts. The quietest inputs and simulated speaker leakage are diagnostic cases so improvements can change their outcomes. The leakage probe bypasses acoustic echo cancellation. Detection there indicates an interruption risk, without proving that a physical speaker caused a false interruption.
-
-Deepgram Flux supplies turn boundaries. Silero supplies speech activity for interruption handling. Compare these measurements with Agent and browser diagnostics before changing either stage. Detector timestamps alone cannot establish syllable clipping, final transcript accuracy or playback latency.
+Silero detection under degraded microphone conditions is measured in [voice activity detection](../../docs/research/voice-activity-detection.md).

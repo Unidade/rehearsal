@@ -1,12 +1,13 @@
 # Rehearsal
 
-Start with [docs/README.md](docs/README.md). See the [architecture plan](docs/architecture-plan.md) for ownership and open work and [CONTEXT.md](CONTEXT.md) for domain names.
+Start with [docs/README.md](docs/README.md). See the [architecture guide](docs/architecture.md) for ownership, [remaining work](docs/remaining-work.md) for open work, and [CONTEXT.md](CONTEXT.md) for domain names.
 
 ## Working agreements
 
 - Use standalone pnpm and Node at the versions in [package.json](package.json). Leave Corepack disabled.
 - Check requested behavior and run relevant type checks, tests and builds. Lefthook runs `pnpm verify` before push.
 - Commit focused, working changes with their [documentation](docs/README.md#writing-docs). Omit co-author trailers.
+- `main` only merges verified commits: sign locally with a key registered on GitHub, or create the PR's commits through GitHub's `createCommitOnBranch` GraphQL API, which signs them.
 
 ## Code boundaries
 

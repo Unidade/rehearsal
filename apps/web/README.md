@@ -1,8 +1,8 @@
 # Rehearsal Web
 
-The web application is the browser client for Rehearsal: a client-only single-page app built with Vite and TanStack Router. Fastify owns authentication, authorization, domain behavior, AI orchestration, and SQLite persistence. The development database lives under `apps/api/data/` by default.
+The web application is the browser client for Rehearsal: a client-only single-page app built with Vite and TanStack Router. Fastify owns authentication, authorization, domain behavior, AI orchestration, and SQLite persistence.
 
-The browser always calls its own origin. In a deployment Fastify serves the built SPA alongside `/api`; under `pnpm dev`, Vite serves it and proxies `/api` and `/assets` to the API at `http://localhost:3001`.
+The browser always calls its own origin. Fastify serves the built SPA beside `/api`; under `pnpm dev`, Vite serves it on port 5173 and proxies `/api` and `/assets` to the API on 3001, whose `apps/api/.env` sets `PUBLIC_URL` to the Vite origin.
 
 ## Structure
 
@@ -29,36 +29,13 @@ The Rehearsal workspace keeps the live session out of the render path:
 
 `src/devtools/render-probe.tsx` wraps the workspace's subtrees in React `<Profiler>` during development and exposes commit counts, durations and live-connection transitions on `window.__rehearsalRenderProbe` (`summary()`, `reset()`). Production builds render the children directly.
 
-## Development
-
-Use Node 24 and standalone pnpm 12.11.2. The `.env` files are committed; restore the gitignored root `.env.keys` for credential decryption. From the repository root:
-
-```bash
-pnpm install
-pnpm dev
-```
-
-The web app is available at `http://localhost:5173`, with the API at
-`http://localhost:3001`. For the API to accept sign-in from the Vite origin,
-`apps/api/.env` sets `PUBLIC_URL=http://localhost:5173`.
-
 ## Environment
 
 Declared in `Dotenv.toml` and checked by `pnpm env:check`.
 
 - `VITE_DEBUG_AI_MODE` enables the browser-side AI debug experience in development builds.
 
-## Checks
-
-Run these from `apps/web`, or use `pnpm --filter @rehearsal/web <script>` at the root. `pnpm verify` is the full repository gate.
-
-```bash
-pnpm test
-pnpm lint
-pnpm check-types
-pnpm format:check
-pnpm build
-```
+## Microphone and rendering
 
 ### Local microphone feedback
 
@@ -68,20 +45,7 @@ Each preview request calls `getUserMedia` once. Success, failure, a device chang
 
 The setup panel owns a temporary capture until release. The live dock borrows LiveKit’s microphone publication and follows track restarts. Both meters use a 512-sample RMS window on the shared playback context, a −60 dBFS floor, immediate attack, and a 45 ms release. The history stops moving at silence. Reduced motion switches to a level bar. Neither analyser connects input to speakers. Only the runtime and SDK stop published tracks.
 
-Run `pnpm --dir apps/web exec vite --port 5189 --strictPort`, then `pnpm exec node apps/web/scripts/verify-microphone.mjs` with Playwright available (or PLAYWRIGHT_PATH pointing to its installation and CHROMIUM_PATH to the browser). The harness profiles the setup and dock in Chromium at desktop and mobile width with 4× mobile CPU throttling. It substitutes a Web Audio source with alternating amplitudes and pauses, holds speech activity off, and saves DevTools traces in /tmp. Use the same scripts against the original source for comparison.
-
-| Desktop / throttled mobile | Original | Published track |
-| --- | --- | --- |
-| Extra capture calls | 1 / 1 | 0 / 0 |
-| Setup React commits per second | 60 / 45 | 0 / 0 |
-| Canvas bounds reads | 392 / 399 | 0 / 0 |
-| Draws per second | 30 / 30 | 59.8 / 59.6 |
-| Mean draw callback ms | 1.16 / 2.13 | 0.30 / 1.68 |
-| Detected pulses out of 20 | 0 / 0 | 20 / 20 |
-| Signal change to newest bar p95 ms | no response | 31.9 / 35.8 |
-| Mute to canvas clear ms | no active signal | 10.6 / 69 |
-
-These are development component measurements. Callback time includes instrumentation. The original probe checked all bars and detected no pulse. The new probe checks just the newest bar to exclude residual history. Neither measures scanout, physical devices, WebGL load or a full conversation.
+The meter harness and its measurements are in [microphone feedback](../../docs/research/microphone-feedback.md).
 
 The inline audio error button in Conversa and Atividades invokes the same workspace retry command as the boot overlay. It replaces the failed live attempt without navigating away or discarding local Activity edits. After microphone denial, restore permission before retrying.
 

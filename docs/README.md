@@ -1,26 +1,18 @@
 # Rehearsal documentation
 
-- [Architecture and remaining work](architecture-plan.md): architecture, ownership boundaries, and verification.
-- [Dependency review and upgrade priorities](dependency-review.md)
-- [Live diagnostics](live-diagnostics.md) and [deployment and recovery](deployment.md).
-- [Rehearsal lifecycle](rehearsal-lifecycle.md): Room and Rehearsal rules, server authority, time, live updates, and the workspace.
-- [Frontend sitemap](frontend-sitemap.md): screens and the API operations behind them.
-- [Web component consolidation](web-components.md)
-- [Domain vocabulary](../CONTEXT.md): the terms used in code, UI, and docs.
-- [Data model](data-model.md): pt-BR tables, relationships, integrity rules, versioned assets, and persistence boundaries.
-- [Decisions](adr/): architecture decision records.
+Read the [project README](../README.md), the [architecture guide](architecture.md), then the README of the app you will change: [API](../apps/api/README.md) ([modules](../apps/api/src/modules/README.md), [transport](../apps/api/src/transport/README.md), [account CLI](../apps/api/scripts/README.md)), [web](../apps/web/README.md) or [Agent](../apps/agent/README.md).
 
-Package guides: [API](../apps/api/README.md) (with [modules](../apps/api/src/modules/README.md) and [transport](../apps/api/src/transport/README.md)), [web](../apps/web/README.md), [Agent](../apps/agent/README.md).
+- [Rehearsal lifecycle](rehearsal-lifecycle.md): Room and Rehearsal rules, time and the workspace.
+- [Data model](data-model.md): tables, integrity and versioned assets (pt-BR, like the schema).
+- [Frontend sitemap](frontend-sitemap.md): screens and their API operations.
+- [Domain vocabulary](../CONTEXT.md) and [decisions](adr/).
+- [Deployment and recovery](deployment.md) and [live diagnostics](live-diagnostics.md).
+- [Remaining work](remaining-work.md) and the [web component plan](web-components.md).
 
 ## Research
 
-Design rationale and reproducible measurements. Recorded measurements describe their workloads, not a guarantee of deployment performance.
-
-- [Role-play stakeholder prompting](research/role-play-agent-prompting.md)
-- [LiveAgent performance measurements](research/live-agent-performance/README.md)
-- [Avatar speech and secondary animation](research/avatar-speech-animation.md)
-- [Avatar viseme transfer and visual verification](research/avatar-viseme-transfer/README.md)
+Design rationale and reproducible measurements of their own workloads, not deployment guarantees: [role-play prompting](research/role-play-agent-prompting.md), [LiveAgent performance](research/live-agent-performance/README.md), [voice activity detection](research/voice-activity-detection.md), [microphone feedback](research/microphone-feedback.md), [avatar speech animation](research/avatar-speech-animation.md), [avatar viseme transfer](research/avatar-viseme-transfer/README.md).
 
 ## Writing docs
 
-Describe how the system works and what remains, not when it changed. Leave dates, commit hashes, and test counts to git history. Update the affected docs in the same commit as the change, and delete a doc once nothing current depends on it.
+Describe how the system works and what remains, not when it changed. Leave dates, version inventories, commit hashes and test counts to git. Update affected docs in the same commit as the change, keep measurements under `research/`, and delete a doc once nothing current depends on it.

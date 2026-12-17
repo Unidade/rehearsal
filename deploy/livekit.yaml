@@ -13,9 +13,8 @@ rtc:
   # A single multiplexed UDP port rather than a 10k range: one published port,
   # and one thing to forward when this runs behind a home or campus NAT.
   udp_port: 7882
-  # The address peers are told to send media to. Externally reachable only if it
-  # matches how clients actually reach this host — see LIVEKIT_NODE_IP in
-  # .env.example.
+  # The address peers are told to send media to comes from --node-ip
+  # (LIVEKIT_NODE_IP in the root .env); it must be how clients reach this host.
   use_external_ip: false
 
 # Single node, so no Redis: it exists to share room state between nodes.

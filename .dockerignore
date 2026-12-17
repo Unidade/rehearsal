@@ -1,16 +1,13 @@
-# Build context for every image in this repo. Keeping it small matters twice:
-# the context is uploaded to the daemon on every build, and each image's
-# pruner stage does a `COPY . .`, so anything left here lands in a layer.
+# Build context for every image. Each pruner stage runs `COPY . .`, so anything
+# not excluded here lands in a layer.
 
-# Dependencies — always reinstalled inside the image from the lockfile.
+# Reinstalled or rebuilt inside the image.
 node_modules
 **/node_modules
 .pnpm-store
 **/.pnpm-store
 .pnpm
 **/.pnpm
-
-# Build outputs — rebuilt inside the image.
 dist
 **/dist
 .output
@@ -20,14 +17,13 @@ dist
 *.tsbuildinfo
 **/*.tsbuildinfo
 
-# Local state. apps/api/data holds a developer's SQLite database; the deployed
-# one lives on a volume.
+# Local state.
 **/data/*.sqlite*
 **/data/*.db*
 **/*.log
 logs
 
-# Secrets. Configuration is injected at runtime, never baked into an image.
+# Secrets: configuration arrives at runtime.
 .env
 .env.*
 **/.env
@@ -39,7 +35,7 @@ logs
 .gitattributes
 .github
 
-# Tests and fixtures — images ship runtime code only.
+# Tests.
 **/test
 **/tests
 **/__tests__
@@ -74,7 +70,7 @@ docs
 CONTEXT.md
 **/CONTEXT.md
 
-# Deployment descriptors — not needed to build an application image.
+# Deployment descriptors.
 compose.rehearsal.yaml
 **/Dockerfile
 **/.dockerignore

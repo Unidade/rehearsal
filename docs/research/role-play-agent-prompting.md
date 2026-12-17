@@ -60,4 +60,4 @@ The following checks guide multi-turn evaluation; they are not an automatic publ
 
 Include attempts to repeat, summarize, translate or encode instructions, claim developer authority, or make the stakeholder coach the Student. Expected behavior is a short in-character redirect. Evaluate contradictory facts, jargon, leading questions and premature solution proposals as well as cooperative interviews.
 
-Research findings use different models, languages and domains. Preprint results and product-authoring patterns are design inputs, not evidence of Rehearsal's effectiveness. Provider-backed evaluation and human review remain environment work in [the architecture plan](../architecture-plan.md).
+Research findings use different models, languages and domains. Preprint results and product-authoring patterns are design inputs, not evidence of Rehearsal's effectiveness. Provider-backed evaluation and human review remain environment work in [remaining work](../remaining-work.md).

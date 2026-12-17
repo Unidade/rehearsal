@@ -1,6 +1,6 @@
 # Rehearsal frontend sitemap
 
-Implemented screens and the API operations behind them. Lifecycle rules are in [the lifecycle](rehearsal-lifecycle.md); planned changes are in [the plan](architecture-plan.md).
+Implemented screens and the API operations behind them. Lifecycle rules are in [the lifecycle](rehearsal-lifecycle.md); open work is in [remaining work](remaining-work.md).
 
 ## Access and transport
 
@@ -45,18 +45,7 @@ The Stakeholder step of the Draft editor shows the selected avatar in the select
 | `POST /api/rooms/:id/duplicates` | Create an independent Draft copy. |
 | `DELETE /api/rooms/:id` | Delete a Draft without Evidence, or an Archived Room after explicit data-loss confirmation. |
 
-Published content is immutable. There are no unpublish, unarchive, or pause operations. The browser offers commands from `allowedCommands`; Fastify validates each submitted operation.
-
-## Student flow
-
-1. Join with the Invitation code or resume from My rooms.
-2. Review the Ready brief and goals, preload assets, and check devices. Onboarding consumes no conversation time.
-3. Explicitly Start. Fastify establishes the clock after the mounted scene is ready; the initial mode follows the Room's voice availability.
-4. Converse and draft answers in this tab. Typed turns use the LiveKit channel when connected and the Fastify text endpoint otherwise; each shows whether it was sent and whether it is stored, with an explicit retry when sending fails.
-5. At conversation timeout, Stakeholder interaction closes while Activities remain editable until the Room deadline.
-6. Choose Finalize after answering all required Activities. Confirm to submit the answers and end any live conversation. Review the resulting read-only Evidence in the same workspace.
-
-The API snapshot decides Start, conversation, Activity editing, and confirmation capabilities. The countdown renders the server clock with monotonic elapsed time and locks locally at zero while requesting a fresh snapshot. It never completes a Rehearsal. SSE reconnects and visibility restoration refetch the snapshot. Tab takeover is a same-browser affordance, not a server lease or cross-device exclusivity guarantee.
+The browser offers commands from `allowedCommands`; Fastify validates each one.
 
 ## Evidence and feedback
 
@@ -67,10 +56,4 @@ The API snapshot decides Start, conversation, Activity editing, and confirmation
 | `PUT /api/instructor/rooms/:roomId/activity-responses/:activityResponseId/review` | Review a free-text response with a qualitative judgment and optional feedback. |
 | `PUT /api/instructor/rooms/:roomId/rehearsals/:rehearsalId/review` | Record strengths and improvements for the conversation. |
 
-Single-choice Activities are automatically graded from the authored correct option. Free-text responses are Instructor reviewed. Feedback uses `correct`, `partial`, or `incorrect`, not numeric scores. Fastify decides what feedback the Student sees. None of it appears until the Rehearsal is read-only (finalized, expired, or archived). From then on the Student sees Instructor ratings, comments, and the overall review, plus automatic feedback when the Room shows it. The browser renders what it receives. In the Student workspace, each answer shows its verdict, message, and source (automatic correction or Instructor review); the overall review appears as the "Parecer do instrutor" card at the top of the Atividades view, which the dashboard's "feedback disponível" link opens directly (`?view=atividades`). Recording either kind of Instructor review invalidates the Student's open workspace, so a read-only Rehearsal shows new feedback without a reload.
-
-## Shared workspace behavior
-
-Desktop navigation uses the shared workspace shell; mobile navigation uses the Content/Full bottom Sheet. The Rehearsal page switches between its Conversa and Atividades views in place, without navigating: the view is page state remembered per Rehearsal for the tab, and a link may request Atividades once with `?view=atividades`. The timer and phase remain visible, and the shared Activity controller preserves local answers across views and layouts.
-
-Loading, empty, failure/retry, forbidden, and success states should explain the task outcome in the active locale. Destructive actions explain their consequences before confirmation. Metrics/BI, an Instructor AI dashboard, arbitrary per-Room provider configuration, and automatic provider fallback are outside this delivery.
+Grading and feedback visibility follow [the lifecycle](rehearsal-lifecycle.md#activities); the browser renders what Fastify returns. The overall review is the "Parecer do instrutor" card at the top of Atividades, which the dashboard links to with `?view=atividades`.
