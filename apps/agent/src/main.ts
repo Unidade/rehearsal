@@ -184,7 +184,7 @@ export default defineAgent({
     );
     /** Releases turns held for ordering, then waits a bounded time for queued writes. */
     const drainTranscriptWrites = async () => {
-      transcriptTurnOrder.releaseHeldConversationTurns();
+      transcriptTurnOrder.beginDrain();
       const { unsettledTurns } = await transcriptWriter.drain();
       sessionMetrics.recordUnsettledTranscriptTurns(unsettledTurns);
       if (unsettledTurns > 0) {

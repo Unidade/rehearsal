@@ -56,7 +56,6 @@ export function createLiveAgentTranscriptWriter<Turn>(
   let persistenceFailed = false;
   let full = false;
   let unsettledTurns = 0;
-
   const writeTurn = async (turn: Turn) => {
     if (persistenceFailed) {
       options.observeSkippedTurn();
@@ -101,23 +100,20 @@ export function createLiveAgentTranscriptWriter<Turn>(
         });
     },
     async drain() {
-      await waitForWritesWithin(writes, options.drainTimeoutMs);
-      return { unsettledTurns };
+      // The SDK can deliver another item during a slow append. Follow the
+      // moving tail without giving each new turn a fresh shutdown budget.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(true), options.drainTimeoutMs);
+      });
+      try {
+        while (unsettledTurns > 0) {
+          if (await Promise.race([writes, timeout])) break;
+        }
+        return { unsettledTurns };
+      } finally {
+        clearTimeout(timer);
+      }
     },
   };
-}
-
-/** Resolves when the queue settles or the timeout ends the wait, whichever is first. */
-async function waitForWritesWithin(writes: Promise<void>, timeoutMs: number): Promise<void> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    await Promise.race([
-      writes,
-      new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, timeoutMs);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
 }

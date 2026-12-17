@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createLiveAgentTranscriptWriter,
   LIVE_AGENT_TRANSCRIPT_APPEND_OUTCOME,
@@ -98,6 +98,43 @@ describe('LiveAgent transcript writer', () => {
       LIVE_AGENT_TRANSCRIPT_APPEND_OUTCOME.STORED,
       LIVE_AGENT_TRANSCRIPT_APPEND_OUTCOME.REVOKED,
     ]);
+  });
+
+  it('waits for a final SDK turn queued while a previous append drains', async () => {
+    const first = Promise.withResolvers<LiveAgentTranscriptAppendOutcome>();
+    const last = Promise.withResolvers<LiveAgentTranscriptAppendOutcome>();
+    const { writer, stored } = createRecordingWriter((turn) =>
+      turn.id === 'first' ? first.promise : last.promise,
+    );
+    writer.enqueue({ id: 'first' });
+    const closing = writer.drain();
+    writer.enqueue({ id: 'last' });
+    first.resolve(LIVE_AGENT_TRANSCRIPT_APPEND_OUTCOME.STORED);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    last.resolve(LIVE_AGENT_TRANSCRIPT_APPEND_OUTCOME.STORED);
+    expect(await closing).toEqual({ unsettledTurns: 0 });
+    expect(stored).toEqual(['first', 'last']);
+  });
+
+  it('keeps the original deadline when a late turn stalls', async () => {
+    vi.useFakeTimers();
+    try {
+      const { writer, stored } = createRecordingWriter(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 80));
+        return LIVE_AGENT_TRANSCRIPT_APPEND_OUTCOME.STORED;
+      }, 100);
+      writer.enqueue({ id: 'first' });
+      const closing = writer.drain();
+      await vi.advanceTimersByTimeAsync(50);
+      writer.enqueue({ id: 'late' });
+      await vi.advanceTimersByTimeAsync(50);
+      expect(await closing).toEqual({ unsettledTurns: 1 });
+      expect(stored).toEqual(['first']);
+      await vi.advanceTimersByTimeAsync(60);
+      expect(stored).toEqual(['first', 'late']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('gives up waiting after the drain timeout and reports the turns still unsettled', async () => {
