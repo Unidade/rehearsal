@@ -247,13 +247,6 @@ export function buildStakeholderPromptAuthoringModelInput(
   })
 }
 
-/** "Dono da padaria" reads as a role after a name; an acronym such as "CEO" keeps its capitals. */
-function formatStakeholderRoleAfterName(role: string) {
-  return /^\p{Lu}\p{Ll}/u.test(role)
-    ? role.charAt(0).toLocaleLowerCase() + role.slice(1)
-    : role
-}
-
 /**
  * Lays the draft out as the prompt the Instructor reviews: who the person is,
  * then the parts that never change (the interview topic, the facts and the
@@ -275,7 +268,7 @@ export function compileStakeholderPromptAuthoringResult(
   const stakeholderName =
     findStakeholderPromptAuthoringInstructorName(request) ||
     modelDraft.stakeholderName
-  const role = formatStakeholderRoleAfterName(modelDraft.stakeholderRole)
+  const role = modelDraft.stakeholderRole
   return StakeholderPromptAuthoringResultSchema.parse({
     stakeholderName,
     stakeholderDescription: modelDraft.stakeholderDescription,

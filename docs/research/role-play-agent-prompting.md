@@ -8,6 +8,8 @@ Both typed and spoken turns append the same reply rules from `buildStakeholderPe
 
 Three vibes change how the Stakeholder talks and how much effort the facts take, never the facts. They are kept far apart: lively and talkative, serious and direct, and skeptical and guarded. Each is written as observable behavior with its own reply length, humor and way of returning from a side question. The case templates offer six cases, two per vibe, each in Brazilian Portuguese and US English, with a name, a matching voice and avatar, and a drawing.
 
+In the Room wizard, the template language switch sits alongside the template heading when space allows. The help icons explain what applying a template fills in, how interview facts are disclosed, and which instructions the Stakeholder receives. Open field help by hovering, tabbing to the icon, or tapping it.
+
 ## Design rationale
 
 Business facts, disclosure rules and communication behavior need separate treatment. [Orange Research's persona simulator](https://aclanthology.org/2025.emnlp-industry.16/) separates persona, goal and scenario. [SimsChat](https://aclanthology.org/2025.findings-emnlp.1100/) evaluates character consistency, knowledge accuracy and rejection of unknown questions. These support a stable knowledge boundary and gradual disclosure rather than an assistant that volunteers every requirement.

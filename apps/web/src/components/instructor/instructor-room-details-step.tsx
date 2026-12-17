@@ -1,11 +1,11 @@
 import { CalendarClock, Check, LayoutTemplate } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { INSTRUCTOR_ROOM_BEHAVIOR_PRESET_LABEL } from "@/lib/instructor-room-behavior-presets";
 import {
 	INSTRUCTOR_ROOM_DRAFT_COMMAND,
 	type InstructorRoomDraft,
 } from "@/lib/instructor-room-draft";
-import { INSTRUCTOR_ROOM_BEHAVIOR_PRESET_LABEL } from "@/lib/instructor-room-behavior-presets";
 import {
 	chooseInstructorRoomTemplateAssets,
 	findInstructorRoomAppliedTemplate,
@@ -20,12 +20,12 @@ import {
 	useInstructorRoomAssets,
 	useInstructorRoomAuthoring,
 } from "./instructor-room-authoring-context";
+import { Field, HelpHint } from "./instructor-room-draft-fields";
 
 const INSTRUCTOR_ROOM_TEMPLATE_LOCALE_LABEL = {
 	"pt-BR": "Português",
 	"en-US": "English",
 } as const satisfies Record<InstructorRoomTemplateLocale, string>;
-import { Field } from "./instructor-room-draft-fields";
 
 /** Room name, due date in its authoring zone, and conversation duration. */
 export function InstructorRoomDetailsStep() {
@@ -50,10 +50,7 @@ export function InstructorRoomDetailsStep() {
 		<div className="space-y-6">
 			<div className="overflow-hidden rounded-2xl bg-muted/45 lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)]">
 				<div className="p-5 sm:p-7 lg:border-r lg:border-border">
-					<Field
-						label="Nome da sala"
-						hint="Use um nome que ajude a localizar esta prática depois."
-					>
+					<Field label="Nome da sala">
 						{(id) => (
 							<Input
 								id={id}
@@ -73,7 +70,7 @@ export function InstructorRoomDetailsStep() {
 				<div className="min-w-0 space-y-6 border-t border-border p-5 sm:p-7 lg:border-t-0">
 					<Field
 						label="Prazo final"
-						hint={`Data e hora de encerramento. Fuso horário: ${draft.authoringTimezone}.`}
+						hint={`Fuso horário: ${draft.authoringTimezone}.`}
 					>
 						{(id) => (
 							<div className="relative min-w-0">
@@ -92,10 +89,7 @@ export function InstructorRoomDetailsStep() {
 							</div>
 						)}
 					</Field>
-					<Field
-						label="Duração máxima da conversa"
-						hint="Tempo disponível por estudante."
-					>
+					<Field label="Duração máxima da conversa">
 						{(id) => (
 							<div className="relative">
 								<Input
@@ -145,6 +139,7 @@ function InstructorRoomTemplatePicker() {
 	)?.locale;
 	const [chosenLocale, setChosenLocale] =
 		useState<InstructorRoomTemplateLocale | null>(null);
+	const titleId = useId();
 	const locale: InstructorRoomTemplateLocale =
 		chosenLocale ??
 		applied?.locale ??
@@ -172,17 +167,22 @@ function InstructorRoomTemplatePicker() {
 	};
 
 	return (
-		<fieldset>
-			<legend className="mb-1 flex items-center gap-2 text-sm font-medium">
-				<LayoutTemplate className="size-4" />
-				Começar de um modelo{" "}
-				<span className="font-normal text-muted-foreground">(opcional)</span>
-			</legend>
-			<div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-				<p className="max-w-prose text-xs leading-5 text-muted-foreground">
-					Preenche o caso da etapa Persona, o nome, a voz no idioma escolhido e
-					um avatar. Você revisa e ajusta tudo antes de criar a sala.
-				</p>
+		<fieldset aria-labelledby={titleId}>
+			<div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+				<div className="flex items-center gap-2 text-sm font-medium">
+					<LayoutTemplate className="size-4 shrink-0" aria-hidden />
+					<span id={titleId}>
+						Começar de um modelo{" "}
+						<span className="font-normal text-muted-foreground">
+							(opcional)
+						</span>
+					</span>
+					<HelpHint topic="Começar de um modelo">
+						Preenche o caso da etapa Persona, os nomes da sala e do stakeholder,
+						uma voz no idioma escolhido e um avatar combinando. Nomes que você
+						digitou ficam como estão, e você revisa tudo antes de criar a sala.
+					</HelpHint>
+				</div>
 				<fieldset className="inline-flex shrink-0 rounded-full border border-border bg-background/60 p-0.5 text-xs">
 					<legend className="sr-only">Idioma do modelo</legend>
 					{INSTRUCTOR_ROOM_TEMPLATE_LOCALES.map((option) => (

@@ -61,7 +61,7 @@ test('stakeholder prompt compiler lays out a Portuguese character with fixed int
 
   assert.match(
     result.systemPrompt,
-    /^# Quem você é\nVocê é Rafael, recepcionista da clínica\. Você atende/,
+    /^# Quem você é\nVocê é Rafael, Recepcionista da clínica\. Você atende/,
   )
   assert.match(result.systemPrompt, /O que você quer: Você quer parar/)
   assert.match(result.systemPrompt, /Jeito: sério e direto/)
@@ -112,7 +112,7 @@ test('stakeholder prompt compiler produces an English character for an English v
   )
   assert.match(
     result.systemPrompt,
-    /^# Who you are\nYou are Michael, clinic receptionist\./,
+    /^# Who you are\nYou are Michael, Clinic receptionist\./,
   )
   assert.match(result.systemPrompt, /Vibe: skeptical/)
   assert.match(result.systemPrompt, /# The interview \(this never changes\)/)
@@ -145,7 +145,7 @@ test('stakeholder prompt drafting keeps the name the Instructor typed', () => {
     'pt-BR',
   )
   assert.equal(result.stakeholderName, 'Zé')
-  assert.match(result.systemPrompt, /^# Quem você é\nVocê é Zé, recepcionista/)
+  assert.match(result.systemPrompt, /^# Quem você é\nVocê é Zé, Recepcionista/)
 })
 
 test('stakeholder prompt drafting chooses a name when the Instructor left it blank', () => {
@@ -164,13 +164,19 @@ test('stakeholder prompt drafting chooses a name when the Instructor left it bla
   assert.equal(result.stakeholderName, 'Rafael')
 })
 
-test('stakeholder prompt compiler keeps an acronym role as written', () => {
-  const result = compileStakeholderPromptAuthoringResult(
+test('stakeholder prompt compiler preserves brands and acronyms in roles', () => {
+  const portuguese = compileStakeholderPromptAuthoringResult(
     request,
     buildModelDraft({ stakeholderRole: 'CEO da rede de clínicas' }),
     'pt-BR',
   )
-  assert.match(result.systemPrompt, /Você é Rafael, CEO da rede de clínicas\./)
+  const english = compileStakeholderPromptAuthoringResult(
+    { ...request, stakeholderRole: 'Uber driver' },
+    buildModelDraft({ stakeholderName: 'Joe', stakeholderRole: 'Uber driver' }),
+    'en-US',
+  )
+  assert.match(portuguese.systemPrompt, /Você é Rafael, CEO da rede de clínicas\./)
+  assert.match(english.systemPrompt, /You are Joe, Uber driver\./)
 })
 
 for (const locale of ['pt-BR', 'en-US'] as const) {

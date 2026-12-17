@@ -121,8 +121,17 @@ describe("Instructor Room templates", () => {
 			).toEqual({ template, locale });
 		}
 		expect(findInstructorRoomAppliedTemplate("Um caso próprio.")).toBeNull();
-		expect(INSTRUCTOR_ROOM_TEMPLATE_SUGGESTED_NAMES).toContain("José");
-		expect(INSTRUCTOR_ROOM_TEMPLATE_SUGGESTED_NAMES).toContain("Joe");
+	});
+
+	it("let another template replace every name they suggest", () => {
+		for (const template of INSTRUCTOR_ROOM_TEMPLATES) {
+			for (const locale of INSTRUCTOR_ROOM_TEMPLATE_LOCALES) {
+				const { roomName, stakeholderName } = template.cases[locale];
+				expect(INSTRUCTOR_ROOM_TEMPLATE_SUGGESTED_NAMES).toEqual(
+					expect.arrayContaining([roomName, stakeholderName]),
+				);
+			}
+		}
 	});
 
 	it("choose a voice in the case's language and the Stakeholder's gender", () => {

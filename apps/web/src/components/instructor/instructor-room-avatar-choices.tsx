@@ -71,13 +71,10 @@ export function InstructorRoomAvatarChoices() {
 
 	return (
 		<fieldset>
-			<legend className="mb-1 flex items-center gap-2 text-sm font-medium">
+			<legend className="mb-3 flex items-center gap-2 text-sm font-medium">
 				<UserRound className="size-4" />
 				Avatar
 			</legend>
-			<p className="mb-3 text-xs leading-5 text-muted-foreground">
-				Todos têm animação de fala. A prévia mostra o escolhido.
-			</p>
 			{selected ? (
 				<div
 					className="mb-3 flex items-start gap-3 rounded-xl border border-foreground bg-secondary p-3"

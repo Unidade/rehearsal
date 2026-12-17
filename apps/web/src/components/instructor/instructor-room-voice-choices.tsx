@@ -37,8 +37,7 @@ export function InstructorRoomVoiceChoices({
 				Voz e idioma do stakeholder
 			</legend>
 			<p className="mb-3 text-xs leading-5 text-muted-foreground">
-				O idioma da voz define o idioma da conversa. Ouça uma amostra antes de
-				escolher; o avatar da prévia fala junto.
+				O idioma da voz define o idioma da conversa e do rascunho que a IA gera.
 			</p>
 			<div className="grid gap-2 sm:grid-cols-2">
 				{speechProfiles.map((profile) => {

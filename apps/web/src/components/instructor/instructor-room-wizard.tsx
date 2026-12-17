@@ -40,7 +40,7 @@ const WIZARD_STEPS = [
 		label: "Informações",
 		description: "Nome, prazo e duração",
 		heading: "Informações da sala",
-		intro: "Defina o nome, o prazo final e a duração da conversa.",
+		intro: null,
 		Content: InstructorRoomDetailsStep,
 	},
 	{
@@ -48,8 +48,7 @@ const WIZARD_STEPS = [
 		label: "Aparência",
 		description: "Avatar, voz e ambiente",
 		heading: "Aparência do stakeholder",
-		intro:
-			"Escolha como o stakeholder se parece e soa. A prévia mostra exatamente o que o estudante verá.",
+		intro: "A prévia mostra exatamente o que o estudante verá.",
 		Content: InstructorRoomAppearanceStep,
 	},
 	{
@@ -57,8 +56,7 @@ const WIZARD_STEPS = [
 		label: "Persona",
 		description: "Caso e conversa",
 		heading: "Persona do stakeholder",
-		intro:
-			"Descreva o caso para a IA preparar o stakeholder e revise o que ele dirá.",
+		intro: null,
 		Content: InstructorRoomPersonaStep,
 	},
 	{
@@ -74,7 +72,7 @@ const WIZARD_STEPS = [
 		label: "Revisão",
 		description: "Conferir e criar",
 		heading: "Revisar e concluir",
-		intro: "Confira o resumo. Cada bloco leva de volta à etapa correspondente.",
+		intro: null,
 		Content: InstructorRoomReviewStep,
 	},
 ] as const satisfies readonly {
@@ -82,7 +80,8 @@ const WIZARD_STEPS = [
 	label: string;
 	description: string;
 	heading: string;
-	intro: string;
+	/** Only what the heading and the fields below don't already say. */
+	intro: string | null;
 	Content: () => React.ReactNode;
 }[];
 
@@ -242,9 +241,11 @@ function InstructorRoomWizardShell({
 						>
 							{current.heading}
 						</h2>
-						<p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-							{current.intro}
-						</p>
+						{current.intro ? (
+							<p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+								{current.intro}
+							</p>
+						) : null}
 					</div>
 					<current.Content />
 				</section>
