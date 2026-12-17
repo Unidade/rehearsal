@@ -18,6 +18,8 @@ Instructor drafts preserve Activity and option identities through editing and re
 
 `src/localization/` owns typed page dictionaries for `en` and `pt-BR`. The authenticated user's locale selects UI text, document language and `Intl` formatting; it does not alter route URLs or the Stakeholder's speech locale. Translation tokens identify role, page, element/state and intent, such as `studentDashboardPageTitle`. See [TanStack's i18n boundary](https://tanstack.com/router/latest/docs/guide/internationalization-i18n).
 
+Form fields compose [Base UI Field](https://base-ui.com/react/components/field) parts from `components/ui/field.tsx`: `Field`, `FieldLabel`, `FieldDescription` and `FieldError`. `Input`, `Textarea` and `NativeSelect` all render through Base UI's field control, so inside a `Field` they get a generated id, a label, and an `aria-describedby` that lists caller ids first, then the visible description and error. `components/shared/text-field.tsx` adds `TextField` and `TextareaField`, with `label`, `description` and `error` props in the style of Mantine. The caller decides validity: a non-empty `error` marks the control invalid until the caller clears it. Compose the parts directly for adornments or help beside the label. Use `NativeSelect` for short plain option lists. See the [component plan](../../docs/web-components.md).
+
 Mobile navigation uses the local `Sheet` wrapper over [Base UI Drawer](https://base-ui.com/react/components/drawer). Drawer owns focus trapping, gesture handling and scroll arbitration; the wrapper exposes Content/Full detents and an accessible handle. [Silk](https://silkhq.com/docs/sheet) is an interaction reference, not a runtime dependency.
 
 The Rehearsal workspace keeps the live session out of the render path:
