@@ -1,6 +1,7 @@
 import { Popover } from "@base-ui/react/popover";
 import { CircleQuestionMark } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 
 /** Layout primitives shared by the Instructor Room draft sections. */
@@ -85,8 +86,12 @@ export function HelpHint({
 	);
 }
 
-/** A label with its input; `hint` stays visible, `help` sits behind an icon. */
-export function Field({
+/**
+ * A draft field whose label may carry a help popover. Base UI's Field links
+ * the label, the visible hint and the control placed in `children`, so the
+ * control takes no id. Fields without help use the shared `TextField`.
+ */
+export function InstructorRoomDraftField({
 	label,
 	hint,
 	help,
@@ -95,21 +100,16 @@ export function Field({
 	label: string;
 	hint?: string;
 	help?: ReactNode;
-	children: (id: string) => ReactNode;
+	children: ReactNode;
 }) {
-	const id = useId();
 	return (
-		<div className="space-y-2">
+		<Field>
 			<div className="flex items-center gap-1">
-				<label htmlFor={id} className="block text-sm font-medium">
-					{label}
-				</label>
+				<FieldLabel>{label}</FieldLabel>
 				{help ? <HelpHint topic={label}>{help}</HelpHint> : null}
 			</div>
-			{children(id)}
-			{hint ? (
-				<p className="text-xs leading-5 text-muted-foreground">{hint}</p>
-			) : null}
-		</div>
+			{children}
+			{hint ? <FieldDescription>{hint}</FieldDescription> : null}
+		</Field>
 	);
 }
