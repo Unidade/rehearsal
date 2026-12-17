@@ -115,7 +115,15 @@ export async function buildRehearsalTestServer(
     await acquireRehearsalDatabase()
   }
 
-  const app = Fastify({ logger: false }).withTypeProvider<ZodTypeProvider>()
+  // The test timeout bounds boot. Autoload imports the application through tsx
+  // in each fork, so the first boot in a fork of the full parallel suite can
+  // exceed Fastify's 10 s plugin timeout on a loaded machine. The plugin body
+  // then keeps registering on a booted root, and the run reports only "Root
+  // plugin has already booted".
+  const app = Fastify({
+    logger: false,
+    pluginTimeout: 0,
+  }).withTypeProvider<ZodTypeProvider>()
   app.setValidatorCompiler(validatorCompiler)
   app.setSerializerCompiler(serializerCompiler)
   app.register(fp(serviceApp))
