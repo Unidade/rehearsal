@@ -30,15 +30,6 @@ The generator finalizes SQLite `NO ACTION` FKs as deferred and includes persiste
 
 Startup provisions approved visual files and versioned speech pipelines. It copies media to the `media/` directory beside the SQLite file, verifies SHA-256 digests, and refuses replacing an existing version's content. Preserve that directory with the database. Catalog flags control future selection; digest URLs retain historical visuals. [The data model](../../docs/data-model.md) describes naming, relationships, constraints, and persistence boundaries.
 
-## Checks
-
-```sh
-pnpm test
-pnpm lint
-pnpm check-types
-pnpm format:check
-```
-
 ## HTTP contracts
 
 Routes use `@rehearsal/shared/contracts/<domain>` for request and response
@@ -70,21 +61,9 @@ fails the boot.
 
 ## Runtime observability
 
-- Every response carries `x-request-id`. The API accepts UUIDv4 request IDs and generates a UUID for other inputs. Fastify logs carry
-  the same value as `reqId`, and the Live Agent attachment logs use the request
-  logger.
-- Each process keeps cumulative, fixed-bucket duration distributions and
-  counters in memory (`src/shared/observability/`): HTTP requests by route
-  template and status class; LiveKit calls by operation and outcome; Live Agent
-  attachments by outcome; SQLite writer-queue wait, per-attempt write duration,
-  and busy retries. Dimensions come from closed sets, and each kind holds at
-  most 256 series. Excess observations are counted in `droppedObservations`.
-- Snapshots are logged as `operational metrics snapshot` every five minutes and
-  at shutdown, at the logger's `info` level. There is no metrics endpoint or
-  exporter. Counts are per process, and nothing persists across restarts.
-- Metric labels are enumerated outcomes only. Snapshots include cumulative process CPU, resident memory, heap use and interval p99 event-loop delay. The Agent's failure reports use
-  bounded codes plus the attempt's correlation id.
-
-Bucket counts are per interval between adjacent bounds, inclusive at the upper end. `percentileUpperMs` reports conservative nearest-rank bucket ceilings for p50, p95 and p99 after at least 2, 20 and 100 observations respectively. These are coarse process-local estimates. For throughput and failure rates, difference counts by route and status class within one process lifetime. `sqlite_probe` measures the health query only. Write durations include transaction work and exclude the separately measured writer queue. No SQL text or parameter values enter the registry.
+- Every response carries `x-request-id` (an accepted UUIDv4 or a generated UUID), logged as `reqId`.
+- `src/shared/observability/` keeps per-process, in-memory duration histograms and counters for HTTP routes, LiveKit calls, Live Agent attachments and the SQLite writer queue, with closed label sets capped at 256 series each. No SQL text, parameters or identifiers enter it.
+- An `operational metrics snapshot` log line, including CPU, memory and event-loop delay, is written every five minutes and at shutdown. There is no metrics endpoint, and counts reset on restart.
+- Percentiles are conservative bucket ceilings (p50, p95 and p99 after 2, 20 and 100 observations). Difference counts within one process lifetime for rates.
 
 Remaining API work is in [remaining work](../../docs/remaining-work.md); the request path is traced in [the architecture guide](../../docs/architecture.md).

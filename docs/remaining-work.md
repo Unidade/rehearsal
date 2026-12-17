@@ -1,6 +1,6 @@
 # Remaining work
 
-Open engineering work and the checks automated tests cannot make. How the system works is in [the architecture guide](architecture.md); web component migration is tracked in [web components](web-components.md).
+Open engineering work and the checks automated tests cannot make.
 
 ## Data model
 
@@ -28,10 +28,6 @@ Automated tests use fakes for LiveKit, providers and devices. Validate these bou
 - Exercise durable acquisition with independent API processes against a file database before claiming multi-process concurrency validation.
 - Evaluate Stakeholder role-play against the deployment provider with human review; the [prompting research](research/role-play-agent-prompting.md) is a design input, not evidence of effectiveness.
 
-## Verification
+## Manual acceptance
 
-Run `pnpm verify` before pushing. Adding `format:check` to the gate depends on repository-wide formatting.
-
-Follow [deployment and recovery](deployment.md) for service checks and [live diagnostics](live-diagnostics.md) for conversation failures. Test voice previews and draft generation separately. Provider authorization failures return HTTP 503 and leave manual authoring available.
-
-Provision dedicated accounts with the [account CLI](../apps/api/scripts/README.md) and exercise sign-in, Room entry, explicit Start, typed and voice interaction, local Activity editing, final submission, Instructor review, and SSE reconnect replay. Automated checks do not establish physical device behavior or provider reliability.
+With accounts from the [account CLI](../apps/api/scripts/README.md), exercise sign-in, Room entry, Start, typed and voice turns, Activity editing, submission, Instructor review and SSE reconnect, then follow [live diagnostics](live-diagnostics.md) for any failure. `format:check` joins `pnpm verify` once the whole repository is formatted.

@@ -54,23 +54,7 @@ contains no transcript text or provider messages.
 
 ## Running it
 
-From the repository root, because the lockfile and the shared secrets both live
-there:
-
-```sh
-pnpm install
-pnpm dev                 # every app, this worker included
-pnpm env:check           # check every .env against its Dotenv.toml
-```
-
-This app alone:
-
-```sh
-pnpm --filter @rehearsal/agent dev
-```
-
-The worker needs a LiveKit server to register with. `pnpm compose up livekit`
-brings up the self-hosted one the rest of the stack uses.
+`pnpm dev` at the root runs this worker with the other apps; `pnpm --filter @rehearsal/agent dev` runs it alone. It needs LiveKit: `pnpm compose up -d livekit`.
 
 ## Configuration
 
@@ -124,16 +108,6 @@ Live provider benchmarks and network attribution are documented in
 Run `pnpm measure:performance`, `pnpm measure:hops`, and `pnpm measure:sdk-baseline`
 from this workspace to repeat the component measurements. They use real providers
 and isolated LiveKit rooms, and the hop benchmark requires ffmpeg.
-
-```sh
-pnpm test
-pnpm lint
-pnpm check-types
-pnpm format:check
-```
-
-See `AGENTS.md` for the working guide, including how to reach current LiveKit
-documentation.
 
 The SDK speech handle links provider timing events to a best-effort participant attribute. See [live diagnostics](../../docs/live-diagnostics.md) for the measured boundaries and limits. A failure attribute also carries the same correlation UUID sent to Fastify. Registration health alone cannot establish provider availability.
 

@@ -1,8 +1,8 @@
 # Rehearsal Web
 
-The web application is the browser client for Rehearsal: a client-only single-page app built with Vite and TanStack Router. Fastify owns authentication, authorization, domain behavior, AI orchestration, and SQLite persistence. The development database lives under `apps/api/data/` by default.
+The web application is the browser client for Rehearsal: a client-only single-page app built with Vite and TanStack Router. Fastify owns authentication, authorization, domain behavior, AI orchestration, and SQLite persistence.
 
-The browser always calls its own origin. In a deployment Fastify serves the built SPA alongside `/api`; under `pnpm dev`, Vite serves it and proxies `/api` and `/assets` to the API at `http://localhost:3001`.
+The browser always calls its own origin. Fastify serves the built SPA beside `/api`; under `pnpm dev`, Vite serves it on port 5173 and proxies `/api` and `/assets` to the API on 3001, whose `apps/api/.env` sets `PUBLIC_URL` to the Vite origin.
 
 ## Structure
 
@@ -29,36 +29,13 @@ The Rehearsal workspace keeps the live session out of the render path:
 
 `src/devtools/render-probe.tsx` wraps the workspace's subtrees in React `<Profiler>` during development and exposes commit counts, durations and live-connection transitions on `window.__rehearsalRenderProbe` (`summary()`, `reset()`). Production builds render the children directly.
 
-## Development
-
-Use the Node and pnpm versions pinned in the root `package.json`. The `.env` files are committed; restore the gitignored root `.env.keys` to decrypt credentials. From the repository root:
-
-```bash
-pnpm install
-pnpm dev
-```
-
-The web app is available at `http://localhost:5173`, with the API at
-`http://localhost:3001`. For the API to accept sign-in from the Vite origin,
-`apps/api/.env` sets `PUBLIC_URL=http://localhost:5173`.
-
 ## Environment
 
 Declared in `Dotenv.toml` and checked by `pnpm env:check`.
 
 - `VITE_DEBUG_AI_MODE` enables the browser-side AI debug experience in development builds.
 
-## Checks
-
-Run these from `apps/web`, or use `pnpm --filter @rehearsal/web <script>` at the root. `pnpm verify` is the full repository gate.
-
-```bash
-pnpm test
-pnpm lint
-pnpm check-types
-pnpm format:check
-pnpm build
-```
+## Microphone and rendering
 
 ### Local microphone feedback
 

@@ -1,20 +1,10 @@
 name: rehearsal
 
-# Development stack: three services. The API serves the web SPA and the API on
-# one origin (http://localhost:3001); the browser also talks to LiveKit
-# directly for WebRTC. There is no reverse proxy in front: production adds one
-# through deploy/compose.production.yaml (`pnpm compose:production`).
-#
-# RUN THIS WITH `pnpm compose up`, not `docker compose up`. Six credentials in
-# the root .env are dotenvx ciphertext; bare compose interpolates the
-# ciphertext and starts a stack whose tokens are all rejected. `pnpm compose`
-# decrypts with .env.keys first. Images contain no env files (.dockerignore)
-# and receive configuration only through the variables below.
-#
-# Images are built from apps/*/Dockerfile following Turborepo's Docker guide
-# (https://turborepo.dev/docs/guides/tools/docker) for `turbo prune`, and
-# pnpm's (https://pnpm.io/docker) for the install cache and `pnpm deploy`.
-#
+# Local stack: api (SPA + API on http://localhost:3001), agent and livekit.
+# Run through `pnpm compose`, which decrypts the root .env; bare `docker compose`
+# passes ciphertext. Production adds deploy/compose.production.yaml. Images are
+# built with `turbo prune` and `pnpm deploy` and contain no env files.
+
 services:
   # Self-hosted LiveKit.
   livekit:
@@ -62,9 +52,7 @@ services:
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
       HOST: 0.0.0.0
       PORT: 3001
-      # Without this the server logs nothing at all: server.ts defaults to
-      # `silent` when stdout is not a TTY, so a boot failure exits with an empty
-      # log and a container that only says "Restarting".
+      # server.ts is silent without a TTY unless this is set.
       LOG_LEVEL: ${LOG_LEVEL:-info}
     ports:
       - 3001:3001
@@ -76,22 +64,19 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
-    # Compose sends SIGTERM and then SIGKILL after this many seconds. close-with-grace
-    # gives Fastify's close 10 seconds before it exits, so 10 seconds alone would race.
+    # Above close-with-grace's 10 s Fastify shutdown.
     stop_grace_period: 20s
     depends_on:
       livekit:
         condition: service_started
 
-  # The voice worker. It publishes nothing and exposes no port: it dials out to
-  # LiveKit, registers under its agent name, and waits to be dispatched.
+  # Voice worker: dials out to LiveKit and waits for dispatch; no port.
   agent:
     build:
       context: .
       dockerfile: apps/agent/Dockerfile
     restart: unless-stopped
-    # The SDK's HTTP server on 8081 answers 200 on / only while connected to
-    # LiveKit, so the probe stays inside the container and publishes nothing.
+    # The SDK answers 200 on :8081 only while connected to LiveKit.
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
       interval: 30s
@@ -102,8 +87,6 @@ services:
     stop_grace_period: 30s
     environment:
       NODE_ENV: production
-      # Workers reach LiveKit over the compose network, not through the
-      # published port.
       LIVEKIT_URL: ws://livekit:7880
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
