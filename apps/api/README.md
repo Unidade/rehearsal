@@ -85,6 +85,6 @@ fails the boot.
 - Metric labels are enumerated outcomes only. Snapshots include cumulative process CPU, resident memory, heap use and interval p99 event-loop delay. The Agent's failure reports use
   bounded codes plus the attempt's correlation id.
 
-Remaining API work is in [the architecture plan](../../docs/architecture-plan.md).
-
 Bucket counts are per interval between adjacent bounds, inclusive at the upper end. `percentileUpperMs` reports conservative nearest-rank bucket ceilings for p50, p95 and p99 after at least 2, 20 and 100 observations respectively. These are coarse process-local estimates. For throughput and failure rates, difference counts by route and status class within one process lifetime. `sqlite_probe` measures the health query only. Write durations include transaction work and exclude the separately measured writer queue. No SQL text or parameter values enter the registry.
+
+Remaining API work is in [remaining work](../../docs/remaining-work.md); the request path is traced in [the architecture guide](../../docs/architecture.md).

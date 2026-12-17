@@ -1,42 +1,20 @@
-# Architecture and remaining work
+# Remaining work
 
-Rehearsal uses one server authority and a browser SPA. Product rules live in [the lifecycle](rehearsal-lifecycle.md), and vocabulary in [CONTEXT.md](../CONTEXT.md).
+Open engineering work and the checks automated tests cannot make. How the system works is in [the architecture guide](architecture.md); web component migration is tracked in [web components](web-components.md).
 
-## Architecture
-
-```text
-Browser SPA ──same origin──▶ Fastify ──▶ SQLite
-   │                           ├─▶ DeepSeek (typed turns, prompt authoring)
-   │                           ├─▶ Fish Audio (authoring voice previews)
-   │                           └─▶ LiveKit server API (rooms, dispatch)
-   └──WebRTC──▶ LiveKit ──▶ Agent ──token──▶ Fastify /api/live-agent/*
-                              └─▶ Deepgram / DeepSeek / Fish Audio
-```
-
-The deployed processes are `api`, `agent`, and `livekit`. The optional Litestream sidecar replicates SQLite to Cloudflare R2 every minute. Fastify uses only the local database. See [database backups](deployment.md#database-backups). Fastify serves the Vite/TanStack Router build and approved media through digest URLs. Catalog sources ship in `apps/api/public/rehearsal/`; imported bytes persist beside SQLite in `media/`. See [SPA serving](adr/0004-fastify-serves-spa.md).
-
-## Ownership boundaries
-
-- Fastify owns authentication, authorization, lifecycle transitions, clocks, AI orchestration, and persistence. The browser renders server capabilities and owns temporary editing and transport presentation state.
-- SQLite persistence uses Drizzle schemas and generated migrations. The pt-BR model uses relational ownership, immutable catalog versions and persistent structural guards. The baseline installs the current model into an empty database. See [the data model](data-model.md).
-- Expected domain failures use Better Result v3 tagged errors inside Fastify modules. The transport seam maps them exhaustively to stable HTTP errors.
-- `@rehearsal/shared/contracts/<domain>` contains validated JSON request/response shapes and wire error codes. It does not expose Result classes, provider SDKs, Drizzle, or Fastify to the browser.
-- LiveKit Agents owns speech recognition, turn handling, synthesis, and live transcript writes. The API pins each Published Room to an immutable Speech Profile version; attempts resolve it through their Rehearsal. Retries remain within the configured provider; there is no runtime provider fallback. See [durable acquisition](adr/0003-durable-rehearsal-live-sessions.md), [model calls](adr/0005-deepseek-language-model.md), and [voice failures](adr/0006-recorded-live-session-setups-and-failures.md).
-- Web Locks and targeted BroadcastChannel handoffs coordinate browser tabs only. They do not replace server authorization or provide cross-device exclusivity.
-- SSE carries durable journal invalidations and replay cursors. The browser refreshes server snapshots rather than deriving lifecycle transitions from events.
-- Each browser draft or runtime has one framework-free owner bound by a thin hook, such as the Activity workspace and the LiveAgent conversation runtime. Owners keep unsaved edits and transport state apart from server data, and apply an asynchronous completion only while its request, draft revision, or connection generation is still current.
-
-## Remaining work
-
-Data modelling work:
+## Data model
 
 - Align email identity across Better Auth, provisioning and database uniqueness; verify case variants through account creation and sign-in.
 - Audit runtime validation for JSON columns. `json_valid` establishes syntax, while document shape belongs to the owning domain; add database shape checks where useful.
 - Use semantic names for new constraints. Evaluate SQLite STRICT support in the installed Drizzle generator before changing type enforcement; retain domain CHECKs and validate fresh installation with SQLite integrity and foreign-key checks.
 
+## Performance
+
 Performance changes start from a measured baseline on a running system: record the workload, the boundary measured, the baseline, and a success threshold, then change one demonstrated bottleneck at a time and repeat the same workload. The candidates are SSE invalidation bursts and the full-workspace refreshes they cause, long transcripts under streaming updates, journal polling as concurrent streams grow (each open stream polls independently), and Instructor Evidence reads that load responses per Rehearsal and filter the transcript in memory. Keep the refresh coalescer and durable journal replay; an in-process emitter may speed up notification but must not replace replay.
 
-Validate these boundaries in a running environment:
+## Running-environment validation
+
+Automated tests use fakes for LiveKit, providers and devices. Validate these boundaries against a running stack:
 
 - Inject STT, LLM, TTS, and refused/stalled transcript-write failures in a running session. Confirm browser feedback, persisted failure, ended attempt, and an explicit retry that creates a new attempt without repeating the greeting.
 - Measure Fish Audio idle-to-speech recovery, including closed pooled websocket retries and their latency. Keep the interruption/closed speech queue workaround narrow.
@@ -48,6 +26,7 @@ Validate these boundaries in a running environment:
 - Review a completed Rehearsal while its Student has the workspace open in a browser, and confirm the per-response feedback and the "Parecer do instrutor" card appear without a reload. Review one still in progress and confirm the Student sees nothing until it is read-only, and that the dashboard's "feedback disponível" link then lands on the card.
 - Exercise Sheet interactions on mobile browsers with screen readers, software keyboards, text zoom, reduced motion, detent gestures, and rotation.
 - Exercise durable acquisition with independent API processes against a file database before claiming multi-process concurrency validation.
+- Evaluate Stakeholder role-play against the deployment provider with human review; the [prompting research](research/role-play-agent-prompting.md) is a design input, not evidence of effectiveness.
 
 ## Verification
 

@@ -1,6 +1,6 @@
 # Rehearsal lifecycle
 
-How Rooms and Rehearsals move through their states, who decides each transition, and how the browser reflects it. Terms are defined in [CONTEXT.md](../CONTEXT.md); remaining architecture work is in [the plan](architecture-plan.md).
+How Rooms and Rehearsals move through their states, who decides each transition, and how the browser reflects it. Terms are defined in [CONTEXT.md](../CONTEXT.md); the system design is in [the architecture guide](architecture.md).
 
 ## Room
 

@@ -1,6 +1,6 @@
 # Rehearsal
 
-Start with [docs/README.md](docs/README.md). See the [architecture plan](docs/architecture-plan.md) for ownership and open work and [CONTEXT.md](CONTEXT.md) for domain names.
+Start with [docs/README.md](docs/README.md). See the [architecture guide](docs/architecture.md) for ownership, [remaining work](docs/remaining-work.md) for open work, and [CONTEXT.md](CONTEXT.md) for domain names.
 
 ## Working agreements
 

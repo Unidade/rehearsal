@@ -1,6 +1,6 @@
 # Rehearsal frontend sitemap
 
-Implemented screens and the API operations behind them. Lifecycle rules are in [the lifecycle](rehearsal-lifecycle.md); planned changes are in [the plan](architecture-plan.md).
+Implemented screens and the API operations behind them. Lifecycle rules are in [the lifecycle](rehearsal-lifecycle.md); open work is in [remaining work](remaining-work.md).
 
 ## Access and transport
 
