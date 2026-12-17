@@ -1,12 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowUpRight, Search } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
-import { listRehearsalRooms } from "@/api/rooms";
 import { getRoomEvidence } from "@/api/reviews";
+import { listRehearsalRooms } from "@/api/rooms";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+	NativeSelect,
+	NativeSelectOption,
+} from "@/components/ui/native-select";
 import { requireRouteRehearsalApiData } from "@/lib/route-api-data";
+import { cn } from "@/lib/utils";
 import {
 	instructorStudentsPageDictionary,
 	usePageTranslations,
@@ -124,24 +129,25 @@ function StudentsPage() {
 						className="pl-9"
 					/>
 				</label>
-				<label htmlFor="student-room-filter">
-					<span className="sr-only">{t.instructorStudentsRoomFilterLabel}</span>
-					<select
-						id="student-room-filter"
+				<Field>
+					<FieldLabel className="sr-only">
+						{t.instructorStudentsRoomFilterLabel}
+					</FieldLabel>
+					<NativeSelect
 						value={roomId}
 						onChange={(event) => setRoomId(event.target.value)}
-						className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+						className="w-full"
 					>
-						<option value="all">
+						<NativeSelectOption value="all">
 							{t.instructorStudentsAllRoomsOptionLabel}
-						</option>
+						</NativeSelectOption>
 						{rooms.map((room) => (
-							<option key={room.id} value={room.id}>
+							<NativeSelectOption key={room.id} value={room.id}>
 								{room.name}
-							</option>
+							</NativeSelectOption>
 						))}
-					</select>
-				</label>
+					</NativeSelect>
+				</Field>
 			</section>
 
 			{visible.length ? (

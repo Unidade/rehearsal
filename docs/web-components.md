@@ -34,13 +34,21 @@ For custom layouts, compose the parts in `ui/field.tsx`: `Field`, `FieldLabel`, 
 
 ## Delivery sequence
 
-Start with fields as a vertical slice. Navigation and selection can proceed independently once ownership is agreed. Finish with feedback and documentation using the migrated screens as examples. Ship each issue in a focused PR so each change can be reviewed and reverted independently.
+Fields came first, as a vertical slice. Navigation and selection can proceed independently once ownership is agreed. Finish with feedback and documentation using the migrated screens as examples. Ship each issue in a focused PR so each change can be reviewed and reverted independently.
 
 ### [Unify form fields and native selects across instructor and student screens](https://github.com/Unidade/rehearsal/issues/49)
 
-Compose Base UI Field and Input with shared label, description and error parts. Expose a Mantine-inspired TextField with label, description, error and required props. Forward refs, names, IDs and native events. Merge caller-provided description IDs. Migrate draft fields and evidence grading. Use NativeSelect for grading, student room filters, settings and microphone selection. Preserve compact sizing, form payloads, default device and disabled states.
+These consumers use the field API:
 
-Test accessible names, unique IDs across repeated forms, hint and error associations, clearing errors and submitted values.
+- Instructor draft fields. Plain fields use `TextField` or `TextareaField`. `InstructorRoomDraftField` covers fields with a help popover beside the label, or with an adornment such as the deadline icon or the "minutos" suffix. In both cases visible hints describe their control.
+- Evidence grading. `InstructorActivityResponseGradeForm` names its judgment `NativeSelect` and its comment input, and keeps its `judgment` and `message` form values. The review textareas have visible labels.
+- The student room filter, the interface language setting and the microphone choice use `NativeSelect` inside a `Field`. The microphone choice lists the browser default first and keeps its "Usando" description.
+
+Intentional exceptions:
+
+- The grading row and the three standalone selects keep visually hidden labels, because a visible label would break their compact layout or repeat a nearby heading.
+- The selects use `NativeSelect`'s `Input`-matched heights instead of their former custom heights.
+- In the draft editor, the Activity "required" checkbox and the radios that mark the correct option stay native controls. ChoiceCard is for card-sized choices.
 
 ### [Replace manual rehearsal tabs and clarify room wizard navigation](https://github.com/Unidade/rehearsal/issues/50)
 
