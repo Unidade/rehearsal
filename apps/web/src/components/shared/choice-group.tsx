@@ -1,40 +1,44 @@
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export function ChoiceGroup({
+/**
+ * One choice among cards, with radio semantics and arrow-key movement. An
+ * unset `value` selects no card.
+ */
+export function ChoiceGroup<Value extends string>({
 	value,
-	onValueChange,
 	...props
-}: {
-	value: string | null | undefined;
-	onValueChange: (value: string) => void;
+}: Omit<RadioGroup.Props<Value>, "value" | "className"> & {
+	value: Value | null | undefined;
 	"aria-label": string;
-	className: string;
-	children: React.ReactNode;
-	disabled?: boolean;
+	className?: string;
 }) {
-	return (
-		<RadioGroup {...props} value={value ?? ""} onValueChange={onValueChange} />
-	);
+	return <RadioGroup<Value> {...props} value={value ?? ("" as Value)} />;
 }
 
+/** A card in a `ChoiceGroup`. Style its selected state with `data-checked:`. */
 export function ChoiceCard({
 	className,
 	...props
-}: {
-	value: string;
-	className: string;
-	children: React.ReactNode;
-	disabled?: boolean;
-}) {
+}: Omit<Radio.Root.Props, "className"> & { className?: string }) {
 	return (
 		<Radio.Root
 			{...props}
 			className={cn(
-				"cursor-pointer min-w-0 data-disabled:cursor-not-allowed data-disabled:opacity-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+				"min-w-0 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40 data-disabled:cursor-not-allowed data-disabled:opacity-50",
 				className,
 			)}
 		/>
+	);
+}
+
+/** A check mark shown only on the selected card. */
+export function ChoiceCheck() {
+	return (
+		<Radio.Indicator className="flex shrink-0">
+			<Check className="size-3.5" />
+		</Radio.Indicator>
 	);
 }

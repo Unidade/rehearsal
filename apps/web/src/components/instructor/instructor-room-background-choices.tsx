@@ -1,7 +1,10 @@
-import { Check, ImageIcon } from "lucide-react";
-import { ChoiceCard, ChoiceGroup } from "@/components/shared/choice-group";
+import { ImageIcon } from "lucide-react";
+import {
+	ChoiceCard,
+	ChoiceCheck,
+	ChoiceGroup,
+} from "@/components/shared/choice-group";
 import { INSTRUCTOR_ROOM_DRAFT_COMMAND } from "@/lib/instructor-room-draft";
-import { cn } from "@/lib/utils";
 import {
 	useInstructorRoomAssets,
 	useInstructorRoomAuthoring,
@@ -33,30 +36,24 @@ export function InstructorRoomBackgroundChoices() {
 				}
 				className="grid grid-cols-2 gap-2 sm:grid-cols-3"
 			>
-				{backgrounds.map((background) => {
-					const selected = background.id === selectedBackgroundId;
-					return (
-						<ChoiceCard
-							key={background.id}
-							value={background.id}
-							className={cn(
-								"overflow-hidden rounded-xl border text-left transition-colors focus-visible:ring-3 focus-visible:ring-ring/40",
-								selected ? "border-foreground" : "border-border",
-							)}
-						>
-							<img
-								src={background.path}
-								alt=""
-								loading="lazy"
-								className="aspect-[16/8] w-full object-cover"
-							/>
-							<span className="flex items-center justify-between px-3 py-2 text-xs font-medium">
-								{background.label}
-								{selected ? <Check className="size-3.5" /> : null}
-							</span>
-						</ChoiceCard>
-					);
-				})}
+				{backgrounds.map((background) => (
+					<ChoiceCard
+						key={background.id}
+						value={background.id}
+						className="overflow-hidden rounded-xl border border-border transition-colors data-checked:border-foreground"
+					>
+						<img
+							src={background.path}
+							alt=""
+							loading="lazy"
+							className="aspect-[16/8] w-full object-cover"
+						/>
+						<span className="flex items-center justify-between px-3 py-2 text-xs font-medium">
+							{background.label}
+							<ChoiceCheck />
+						</span>
+					</ChoiceCard>
+				))}
 			</ChoiceGroup>
 		</fieldset>
 	);

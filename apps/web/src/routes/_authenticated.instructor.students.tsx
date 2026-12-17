@@ -5,12 +5,9 @@ import { getRoomEvidence } from "@/api/reviews";
 import { listRehearsalRooms } from "@/api/rooms";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-	NativeSelect,
-	NativeSelectOption,
-} from "@/components/ui/native-select";
+import { NativeSelect } from "@/components/ui/native-select";
 import { requireRouteRehearsalApiData } from "@/lib/route-api-data";
 import { cn } from "@/lib/utils";
 import {
@@ -130,22 +127,19 @@ function StudentsPage() {
 						className="pl-9"
 					/>
 				</label>
-				<Field>
-					<FieldLabel className="sr-only">
-						{t.instructorStudentsRoomFilterLabel}
-					</FieldLabel>
+				<Field label={t.instructorStudentsRoomFilterLabel} hideLabel>
 					<NativeSelect
 						value={roomId}
-						onChange={(event) => setRoomId(event.target.value)}
+						onValueChange={setRoomId}
 						className="w-full"
 					>
-						<NativeSelectOption value="all">
+						<option value="all">
 							{t.instructorStudentsAllRoomsOptionLabel}
-						</NativeSelectOption>
+						</option>
 						{rooms.map((room) => (
-							<NativeSelectOption key={room.id} value={room.id}>
+							<option key={room.id} value={room.id}>
 								{room.name}
-							</NativeSelectOption>
+							</option>
 						))}
 					</NativeSelect>
 				</Field>

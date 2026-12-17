@@ -1,11 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
-import {
-	NativeSelect,
-	NativeSelectOption,
-} from "@/components/ui/native-select";
+import { Field } from "@/components/ui/field";
+import { NativeSelect } from "@/components/ui/native-select";
 
 /** Submits its fields' values to `onValues`. */
 function ValuesForm({
@@ -33,14 +30,12 @@ describe("NativeSelect", () => {
 		const onValues = vi.fn();
 		const screen = await render(
 			<ValuesForm onValues={onValues}>
-				<Field>
-					<FieldLabel>Avaliação</FieldLabel>
+				<Field label="Avaliação" description="Visível para o estudante.">
 					<NativeSelect name="judgment" defaultValue="partial" size="sm">
-						<NativeSelectOption value="met">Atendeu</NativeSelectOption>
-						<NativeSelectOption value="partial">Parcial</NativeSelectOption>
-						<NativeSelectOption value="missed">Não atendeu</NativeSelectOption>
+						<option value="met">Atendeu</option>
+						<option value="partial">Parcial</option>
+						<option value="missed">Não atendeu</option>
 					</NativeSelect>
-					<FieldDescription>Visível para o estudante.</FieldDescription>
 				</Field>
 			</ValuesForm>,
 		);
@@ -63,7 +58,7 @@ describe("NativeSelect", () => {
 			<ValuesForm onValues={onValues}>
 				<label htmlFor="microphone">Microfone</label>
 				<NativeSelect id="microphone" name="deviceId" disabled>
-					<NativeSelectOption value="default">Padrão</NativeSelectOption>
+					<option value="default">Padrão</option>
 				</NativeSelect>
 			</ValuesForm>,
 		);

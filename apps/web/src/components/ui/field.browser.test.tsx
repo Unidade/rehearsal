@@ -2,7 +2,10 @@ import { createRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
-import { TextareaField, TextField } from "@/components/shared/text-field";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 
 /** A caller that validates on submit and clears its error on change. */
 function RoomNameForm() {
@@ -15,17 +18,20 @@ function RoomNameForm() {
 				setError(name ? undefined : "Informe o nome da sala.");
 			}}
 		>
-			<TextField
-				name="roomName"
+			<Field
 				label="Nome da sala"
 				description="Visível para os estudantes."
 				error={error}
-				value={name}
-				onChange={(event) => {
-					setName(event.currentTarget.value);
-					setError(undefined);
-				}}
-			/>
+			>
+				<Input
+					name="roomName"
+					value={name}
+					onValueChange={(next) => {
+						setName(next);
+						setError(undefined);
+					}}
+				/>
+			</Field>
 			<button type="submit">Salvar</button>
 		</form>
 	);
@@ -52,14 +58,12 @@ function ValuesForm({
 	);
 }
 
-describe("TextField", () => {
-	it("names the input by its label and describes it with the visible hint", async () => {
+describe("Field", () => {
+	it("names the control by its label and describes it with the visible hint", async () => {
 		const screen = await render(
-			<TextField
-				name="roomName"
-				label="Nome da sala"
-				description="Visível para os estudantes."
-			/>,
+			<Field label="Nome da sala" description="Visível para os estudantes.">
+				<Input name="roomName" />
+			</Field>,
 		);
 
 		const input = screen.getByRole("textbox", { name: "Nome da sala" });
@@ -72,7 +76,9 @@ describe("TextField", () => {
 	it("generates distinct ids when the same form renders twice", async () => {
 		const form = (
 			<form>
-				<TextField name="title" label="Título" description="Curto." />
+				<Field label="Título" description="Curto.">
+					<Input name="title" />
+				</Field>
 			</form>
 		);
 		const screen = await render(
@@ -96,12 +102,9 @@ describe("TextField", () => {
 		const screen = await render(
 			<>
 				<p id="room-rules">Use até 80 caracteres.</p>
-				<TextField
-					id="room-name"
-					label="Nome da sala"
-					description="Visível para os estudantes."
-					aria-describedby="room-rules"
-				/>
+				<Field label="Nome da sala" description="Visível para os estudantes.">
+					<Input id="room-name" aria-describedby="room-rules" />
+				</Field>
 			</>,
 		);
 
@@ -138,22 +141,23 @@ describe("TextField", () => {
 			.not.toBeInTheDocument();
 	});
 
-	it("forwards refs, native attributes and events, and submits its value", async () => {
+	it("leaves refs, native attributes and events to the control", async () => {
 		const ref = createRef<HTMLInputElement>();
 		const onBlur = vi.fn();
 		const onValues = vi.fn();
 		const screen = await render(
 			<ValuesForm onValues={onValues}>
-				<TextField
-					ref={ref}
-					name="minutes"
-					label="Duração"
-					type="number"
-					min={1}
-					required
-					defaultValue="15"
-					onBlur={onBlur}
-				/>
+				<Field label="Duração">
+					<Input
+						ref={ref}
+						name="minutes"
+						type="number"
+						min={1}
+						required
+						defaultValue="15"
+						onBlur={onBlur}
+					/>
+				</Field>
 			</ValuesForm>,
 		);
 
@@ -168,26 +172,117 @@ describe("TextField", () => {
 		expect(onValues).toHaveBeenCalledWith({ minutes: "20" });
 	});
 
-	it("disables the input with the field", async () => {
-		const screen = await render(<TextField label="Nome da sala" disabled />);
+	it("disables its control", async () => {
+		const screen = await render(
+			<Field label="Nome da sala" disabled>
+				<Input />
+			</Field>,
+		);
 
 		await expect
 			.element(screen.getByRole("textbox", { name: "Nome da sala" }))
 			.toBeDisabled();
 	});
-});
 
-describe("TextareaField", () => {
+	it("labels a control nested in an adornment wrapper", async () => {
+		const screen = await render(
+			<Field label="Prazo final" description="Fuso horário: America/Sao_Paulo.">
+				<div className="relative">
+					<Input name="dueAt" type="datetime-local" />
+				</div>
+			</Field>,
+		);
+
+		const input = screen.getByLabelText("Prazo final");
+		await expect.element(input).toHaveAttribute("name", "dueAt");
+		await expect
+			.element(input)
+			.toHaveAccessibleDescription("Fuso horário: America/Sao_Paulo.");
+	});
+
+	it("keeps help beside the label without renaming the control", async () => {
+		const screen = await render(
+			<Field
+				label="Contexto, objetivos e limites"
+				help="É o roteiro que a IA segue a cada resposta."
+			>
+				<Textarea name="systemPrompt" />
+			</Field>,
+		);
+
+		await expect
+			.element(
+				screen.getByRole("textbox", { name: "Contexto, objetivos e limites" }),
+			)
+			.toHaveAttribute("name", "systemPrompt");
+		await expect
+			.element(
+				screen.getByRole("button", {
+					name: "Ajuda: Contexto, objetivos e limites",
+				}),
+			)
+			.toBeVisible();
+	});
+
+	it("keeps a hidden label as the accessible name", async () => {
+		const screen = await render(
+			<Field label="Comentário para o estudante" hideLabel>
+				<Input />
+			</Field>,
+		);
+
+		await expect
+			.element(
+				screen.getByRole("textbox", { name: "Comentário para o estudante" }),
+			)
+			.toBeVisible();
+		expect(
+			screen
+				.getByText("Comentário para o estudante")
+				.element()
+				.closest(".sr-only"),
+		).not.toBeNull();
+	});
+
+	it("reports each control's new value through onValueChange", async () => {
+		const onTitle = vi.fn();
+		const onPrompt = vi.fn();
+		const onJudgment = vi.fn();
+		const screen = await render(
+			<>
+				<Field label="Título">
+					<Input onValueChange={onTitle} />
+				</Field>
+				<Field label="Enunciado">
+					<Textarea onValueChange={onPrompt} />
+				</Field>
+				<Field label="Avaliação">
+					<NativeSelect defaultValue="met" onValueChange={onJudgment}>
+						<option value="met">Atendeu</option>
+						<option value="missed">Não atendeu</option>
+					</NativeSelect>
+				</Field>
+			</>,
+		);
+
+		await screen.getByRole("textbox", { name: "Título" }).fill("Prioridades");
+		await screen.getByRole("textbox", { name: "Enunciado" }).fill("Qual?");
+		await screen
+			.getByRole("combobox", { name: "Avaliação" })
+			.selectOptions("missed");
+
+		expect(onTitle).toHaveBeenLastCalledWith("Prioridades", expect.anything());
+		expect(onPrompt).toHaveBeenLastCalledWith("Qual?", expect.anything());
+		expect(onJudgment).toHaveBeenLastCalledWith("missed", expect.anything());
+	});
+
 	it("labels, describes and submits a textarea", async () => {
 		const onValues = vi.fn();
 		const screen = await render(
 			<ValuesForm onValues={onValues}>
-				<TextareaField
-					name="message"
-					label="Comentário"
-					description="O estudante vê este texto."
-					rows={3}
-				/>
+				<Field label="Comentário" description="O estudante vê este texto.">
+					<Textarea name="message" rows={3} />
+				</Field>
 			</ValuesForm>,
 		);
 

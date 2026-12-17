@@ -272,7 +272,6 @@ export function RoomLifecycleControls({
 				}
 			/>
 			<ConfirmDialog
-				asForm
 				open={deadlineAction !== null}
 				onOpenChange={(open) => {
 					if (!open) setDeadlineAction(null);

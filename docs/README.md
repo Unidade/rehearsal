@@ -7,7 +7,7 @@ Read the [project README](../README.md), the [architecture guide](architecture.m
 - [Frontend sitemap](frontend-sitemap.md): screens and their API operations.
 - [Domain vocabulary](../CONTEXT.md) and [decisions](adr/).
 - [Deployment and recovery](deployment.md) and [live diagnostics](live-diagnostics.md).
-- [Remaining work](remaining-work.md) and the [web component plan](web-components.md).
+- [Remaining work](remaining-work.md).
 
 ## Research
 
