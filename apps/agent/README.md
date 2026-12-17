@@ -44,7 +44,7 @@ untouched, and the Student's retry starts a new attempt.
 
 Transcript writes go one at a time and are not retried by the worker. After the
 first rejected write, later turns are skipped rather than stored after a gap.
-Waiting for queued writes, on failure or at close, is bounded to twelve seconds to allow one ten-second API timeout. The queue accepts up to 64 unsettled writes. Overflow ends the attempt and drains the accepted prefix. Any turns still unwritten when it ends are logged and counted.
+Waiting for queued writes, on failure or at close, is bounded to twelve seconds to allow one ten-second API timeout. Closing releases held turns in timestamp order. Final SDK items arriving during an active drain join the queue directly and share its original deadline. The queue accepts up to 64 unsettled writes. Overflow ends the attempt and drains the accepted prefix. Any turns still unwritten when it ends are logged and counted.
 
 Each Rehearsal closes with one `live agent session metrics` log line. It holds
 latency for provider stages and transcript appends, appends by outcome (stored,

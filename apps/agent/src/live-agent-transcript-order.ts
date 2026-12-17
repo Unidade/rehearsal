@@ -13,6 +13,7 @@ export function createLiveAgentTranscriptTurnOrder<Turn extends { createdAt: num
   persistConversationTurn: (turn: Turn) => void,
 ) {
   let stakeholderSpeaking = false;
+  let draining = false;
   const heldConversationTurns: Turn[] = [];
 
   const releaseHeldConversationTurns = () => {
@@ -25,13 +26,17 @@ export function createLiveAgentTranscriptTurnOrder<Turn extends { createdAt: num
 
   return {
     recordConversationTurn(turn: Turn) {
-      if (stakeholderSpeaking) heldConversationTurns.push(turn);
+      if (!draining && stakeholderSpeaking) heldConversationTurns.push(turn);
       else persistConversationTurn(turn);
     },
     recordStakeholderSpeakingState(speaking: boolean) {
       stakeholderSpeaking = speaking;
       if (!speaking) releaseHeldConversationTurns();
     },
-    releaseHeldConversationTurns,
+    // Shutdown may still deliver a final item without a matching speaking-state change.
+    beginDrain() {
+      draining = true;
+      releaseHeldConversationTurns();
+    },
   };
 }

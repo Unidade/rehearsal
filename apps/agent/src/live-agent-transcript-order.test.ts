@@ -42,9 +42,10 @@ describe('LiveAgent transcript turn order', () => {
     const { order, persisted } = createRecordedOrder();
     order.recordStakeholderSpeakingState(true);
     order.recordConversationTurn({ id: 'held', createdAt: 10 });
-    order.releaseHeldConversationTurns();
+    order.beginDrain();
     expect(persisted).toEqual(['held']);
-    order.releaseHeldConversationTurns();
-    expect(persisted).toEqual(['held']);
+    order.beginDrain();
+    order.recordConversationTurn({ id: 'late', createdAt: 20 });
+    expect(persisted).toEqual(['held', 'late']);
   });
 });
