@@ -14,7 +14,7 @@ Under `apps/web/src/components/`, dependencies flow from features to shared patt
 
 Move existing components as their consumers migrate. Keep specialized controls local. Avoid reimplementing keyboard handling, positioning or focus management when Base UI provides it. Use native selects for simple options, Base UI Select for rich options and Combobox for searchable choices. Use Popover for interactive help and Tooltip for brief noninteractive hints.
 
-## Proposed field API
+## Field API
 
 ```tsx
 <TextField
@@ -28,7 +28,9 @@ Move existing components as their consumers migrate. Keep specialized controls l
 />
 ```
 
-Compose the same Field, Label, Description, Error and control parts for custom layouts. Generate stable IDs unless supplied, associate visible hints and errors, and preserve caller descriptions. Support controlled and uncontrolled inputs. Keep validation decisions with the caller.
+`shared/text-field.tsx` provides `TextField` and `TextareaField`. Every prop other than `label`, `description`, `error` and `fieldClassName` goes to the control, including refs, names, ids and native events. `required` stays a native attribute. The caller decides validity: a non-empty `error` marks the control invalid and describes it until the caller clears it. Both controlled and uncontrolled values work.
+
+For custom layouts, compose the parts in `ui/field.tsx`: `Field`, `FieldLabel`, `FieldDescription` and `FieldError` over [Base UI Field](https://base-ui.com/react/components/field). `Input`, `Textarea` and `NativeSelect` render through Base UI's field control. Inside a `Field`, each gets a generated id unless one is supplied, a label, and an `aria-describedby` that lists caller ids first, then the visible description and error. `FieldError` shows only the caller's message, never the browser's unlocalized validation text. `NativeSelect` is shadcn's base-nova component, with `sm` and default sizes that match `Input`.
 
 ## Delivery sequence
 
