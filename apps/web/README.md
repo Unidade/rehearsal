@@ -1,6 +1,6 @@
 # Rehearsal Web
 
-The web application is the browser client for Rehearsal: a client-only single-page app built with Vite and TanStack Router. Fastify owns authentication, authorization, domain behavior, AI orchestration, and persistence; this app renders what it decides. There is no server code here.
+The web application is the browser client for Rehearsal: a client-only single-page app built with Vite and TanStack Router. Fastify owns authentication, authorization, domain behavior, AI orchestration, and SQLite persistence. The development database lives under `apps/api/data/` by default.
 
 The browser always calls its own origin. In a deployment Fastify serves the built SPA alongside `/api`; under `pnpm dev`, Vite serves it and proxies `/api` and `/assets` to the API at `http://localhost:3001`.
 
