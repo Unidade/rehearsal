@@ -16,6 +16,7 @@ import {
 import {
 	LIVE_AGENT_FAILURE_ATTRIBUTE,
 	LIVE_AGENT_SPEECH_ATTRIBUTE,
+	LIVE_AGENT_STUDENT_PLAYBACK_TOPIC,
 	LIVE_AGENT_FAILURE_CODE,
 	parseLiveAgentFailure,
 	REHEARSAL_TYPED_MESSAGE_CLIENT_ID_ATTRIBUTE,
@@ -272,6 +273,8 @@ export class LiveAgentConversationRuntime {
 	/** The current absence has already outlasted its deadline. */
 	#agentReadyDeadlineExpired = false;
 	#playback: LiveAgentConversationPlayback | null = null;
+	/** The Agent whose attached audio has not yet been reported as playing. */
+	#unreportedPlaybackAgentIdentity: string | null = null;
 	#playbackGestureCleanup: (() => void) | null = null;
 	#greetingSeen = false;
 	#releaseMicrophone: (() => void) | null = null;
@@ -488,6 +491,24 @@ export class LiveAgentConversationRuntime {
 	#detachAgentAudioPlayback() {
 		this.#playback?.close();
 		this.#playback = null;
+		this.#unreportedPlaybackAgentIdentity = null;
+	}
+
+	/**
+	 * Tells the Agent, once per subscribed track, that its audio plays here.
+	 * The Agent holds its opening line for this report: audio it sends before
+	 * the browser attaches the track never reaches the Student.
+	 */
+	#reportAgentAudioPlayback(room: LiveAgentConversationRoom) {
+		const agentIdentity = this.#unreportedPlaybackAgentIdentity;
+		if (!agentIdentity || !room.canPlaybackAudio) return;
+		this.#unreportedPlaybackAgentIdentity = null;
+		void room.localParticipant
+			.sendText("playing", {
+				topic: LIVE_AGENT_STUDENT_PLAYBACK_TOPIC,
+				destinationIdentities: [agentIdentity],
+			})
+			.catch(() => {});
 	}
 
 	#clearAudioPlaybackGesture() {
@@ -819,9 +840,15 @@ export class LiveAgentConversationRuntime {
 					useAudioStore.getState().outputVolume,
 					diagnostics,
 				);
-				void room.startAudio().catch(() => {
-					if (isCurrent()) this.#recoverBlockedRoomAudioPlayback(room);
-				});
+				this.#unreportedPlaybackAgentIdentity = participant.identity;
+				void room.startAudio().then(
+					() => {
+						if (isCurrent()) this.#reportAgentAudioPlayback(room);
+					},
+					() => {
+						if (isCurrent()) this.#recoverBlockedRoomAudioPlayback(room);
+					},
+				);
 			})
 			.on(RoomEvent.TrackUnsubscribed, (track) => {
 				if (!isCurrent()) return;
@@ -879,6 +906,7 @@ export class LiveAgentConversationRuntime {
 			.on(RoomEvent.AudioPlaybackStatusChanged, () => {
 				if (!isCurrent()) return;
 				this.#recoverBlockedRoomAudioPlayback(room);
+				this.#reportAgentAudioPlayback(room);
 			})
 			// The same Room is back. The Agent may have left, or published a
 			// failure, while it was away without an event reaching this browser.

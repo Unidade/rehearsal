@@ -41,7 +41,11 @@ import {
   classifyLiveAgentPipelineFailure,
   resolveLiveAgentFailureStage,
 } from './live-agent-failure.ts';
-import { speakLiveAgentGreetingOnceStudentJoins } from './live-agent-greeting.ts';
+import {
+  LIVE_AGENT_GREETING_PLAYBACK_WAIT_MS,
+  listenForLiveAgentStudentPlayback,
+  speakLiveAgentGreetingOnceStudentCanHear,
+} from './live-agent-greeting.ts';
 import {
   answerLiveAgentTypedInput,
   readLiveAgentTypedMessageClientId,
@@ -437,6 +441,12 @@ export default defineAgent({
      * Stakeholder's first word, and the two halves fail for different reasons.
      * `connect` is LiveKit; `start` is the speech pipeline coming up.
      */
+    // Registered before the Agent publishes audio: the browser reports playing
+    // each subscribed Agent track once.
+    const studentPlayback = listenForLiveAgentStudentPlayback(
+      ctx.room,
+      jobMetadata.participantIdentity,
+    );
     const connectStartedAt = performance.now();
     let connectedAt: number;
 
@@ -477,22 +487,30 @@ export default defineAgent({
     // conversation it already started instead of greeting the Student twice.
     if (!context.openingRecorded && context.transcript.length === 0) {
       const greetingRequestedAt = Date.now();
+      let studentJoinedAt = greetingRequestedAt;
       let greetingSpokenAt = greetingRequestedAt;
-      const greetingSpoken = await speakLiveAgentGreetingOnceStudentJoins({
-        waitForStudentParticipant: () => ctx.waitForParticipant(jobMetadata.participantIdentity),
+      const greeting = await speakLiveAgentGreetingOnceStudentCanHear({
+        waitForStudentParticipant: async () => {
+          await ctx.waitForParticipant(jobMetadata.participantIdentity);
+          studentJoinedAt = Date.now();
+        },
+        waitForStudentPlayback: () => studentPlayback,
+        playbackWaitMs: LIVE_AGENT_GREETING_PLAYBACK_WAIT_MS,
         speakGreeting: () => {
           greetingSpokenAt = Date.now();
           authoredOpeningRequested = true;
           session.say(context.stakeholder.firstMessage);
         },
       });
-      if (greetingSpoken) {
+      if (greeting.spoken) {
         console.log(
           JSON.stringify({
             msg: 'live agent greeting dispatched',
             rehearsalId: context.rehearsalId,
             liveSessionId: context.liveSessionId,
-            studentJoinWaitMs: greetingSpokenAt - greetingRequestedAt,
+            studentJoinWaitMs: studentJoinedAt - greetingRequestedAt,
+            studentPlaybackWaitMs: greetingSpokenAt - studentJoinedAt,
+            studentPlaybackConfirmed: greeting.studentPlaybackConfirmed,
           }),
         );
       }

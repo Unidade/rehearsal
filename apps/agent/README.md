@@ -84,7 +84,7 @@ it — naming the variable and what it is for, rather than surfacing whatever
 | `src/api-client.ts`    | Reads session context, writes transcript turns, reports runtime and failure. |
 | `src/environment.ts`   | Which variables are needed, when, and what each one is for.          |
 | `src/job-metadata.ts`  | Parses the dispatch metadata carrying the session token.             |
-| `src/live-agent-greeting.ts` | Speaks the opening line once the Student has joined the room. |
+| `src/live-agent-greeting.ts` | Speaks the opening line once the Student has joined and the browser plays Agent audio. |
 | `src/live-agent-log-redaction.ts` | Replaces SDK `lk.pii.*` log values before they reach stdout. |
 | `src/live-agent-transcript-order.ts` | Holds turns reported while the Stakeholder speaks and releases them in conversation order. |
 | `src/live-agent-transcript-writer.ts` | Writes released turns one at a time, latches the first failed append, and bounds the wait for queued writes. |
@@ -94,8 +94,11 @@ The Agent is dispatched before the Student's browser joins, so it waits for
 that participant before speaking the Instructor's opening line. LiveKit
 delivers a transcription text stream only to participants present when it
 opens; a greeting spoken earlier would play but never reach the Student's live
-transcript. A reconnecting Agent whose transcript already has turns does not
-greet again.
+transcript. Joining is not hearing: a browser still loading the scene can attach
+the Agent's track seconds later, and audio sent before then is lost. The browser
+reports on `rehearsal.live_agent.student_playback` once it plays the Agent's
+audio, and the greeting waits up to ten seconds for that report. A reconnecting
+Agent whose transcript already has turns does not greet again.
 
 The SDK reports a reply only when it stops speaking, stamped with the moment it
 started, while a Student turn is reported on arrival. Because stored messages
