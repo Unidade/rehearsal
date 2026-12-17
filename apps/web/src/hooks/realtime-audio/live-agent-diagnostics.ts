@@ -1,5 +1,36 @@
 import type { RemoteAudioTrack } from "livekit-client";
 
+import { z } from "zod";
+
+const inboundAudio = z.object({
+	type: z.literal("inbound-rtp"),
+	kind: z.literal("audio").optional(),
+	playoutId: z.string().optional(),
+	jitter: z.number().optional(),
+	packetsLost: z.number().optional(),
+	concealedSamples: z.number().optional(),
+	jitterBufferDelay: z.number().optional(),
+	jitterBufferEmittedCount: z.number().optional(),
+	totalDecodeTime: z.number().optional(),
+	framesDecoded: z.number().optional(),
+});
+const audioPlayout = z.object({
+	type: z.literal("media-playout"),
+	totalPlayoutDelay: z.number(),
+	totalSamplesCount: z.number(),
+});
+
+type Receiver = Pick<RemoteAudioTrack, "getRTCStatsReport">;
+
+function meanMilliseconds(
+	seconds: number | undefined,
+	count: number | undefined,
+) {
+	if (seconds === undefined || seconds < 0 || !count || count < 0)
+		return undefined;
+	return (1000 * seconds) / count;
+}
+
 /** One browser clock per attachment. No PCM, text, device labels or provider payloads. */
 export class LiveAgentDiagnostics {
 	#observer?: PerformanceObserver;
@@ -79,7 +110,7 @@ export class LiveAgentDiagnostics {
 		});
 	}
 	/** Piggyback on avatar frames and the existing pre-gain analyser. */
-	playbackFrame(rms: number, track: RemoteAudioTrack) {
+	playbackFrame(rms: number, track: Receiver) {
 		const now = performance.now();
 		if (
 			this.#lastFrame &&
@@ -101,16 +132,30 @@ export class LiveAgentDiagnostics {
 		this.#lastInputEnd = undefined;
 		void this.#sampleReceiver(track).catch(() => {});
 	}
-	async #sampleReceiver(track: RemoteAudioTrack) {
+	async #sampleReceiver(track: Receiver) {
+		// Speech attributes can change before the browser resolves getStats.
+		const turnId = this.#turnId;
 		const stats = await track.getRTCStatsReport();
-		stats?.forEach((row) => {
-			if (row.type !== "inbound-rtp") return;
+		stats?.forEach((entry) => {
+			if (entry.type !== "inbound-rtp") return;
+			const row = inboundAudio.safeParse(entry).data;
+			if (!row) return;
+			const output = row.playoutId
+				? audioPlayout.safeParse(stats.get(row.playoutId)).data
+				: undefined;
 			this.record("receiver", {
-				jitterMs: row.jitter * 1000,
+				turnId,
+				jitterMs: row.jitter === undefined ? undefined : row.jitter * 1000,
 				packetsLost: row.packetsLost,
 				concealedSamples: row.concealedSamples,
-				meanJitterBufferMs: row.jitterBufferEmittedCount
-					? (1000 * row.jitterBufferDelay) / row.jitterBufferEmittedCount
+				meanJitterBufferMs: meanMilliseconds(
+					row.jitterBufferDelay,
+					row.jitterBufferEmittedCount,
+				),
+				// Audio decode counters are optional. Never infer them from packet timings.
+				meanDecodeMs: meanMilliseconds(row.totalDecodeTime, row.framesDecoded),
+				meanPlayoutMs: output
+					? meanMilliseconds(output.totalPlayoutDelay, output.totalSamplesCount)
 					: undefined,
 			});
 		});

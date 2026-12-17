@@ -1,8 +1,9 @@
 // Isolated Chromium run with real service calls. See docs/deployment.md.
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+
 const { chromium } = createRequire(import.meta.url)(
 	process.env.PLAYWRIGHT_PATH ?? "playwright",
 );
@@ -138,6 +139,8 @@ const listLiveTurnTranscriptRoles = (snapshot) =>
 				slowFrames,
 				avatarFrames,
 				meanJitterBufferMs,
+				meanDecodeMs,
+				meanPlayoutMs,
 			} = JSON.parse(msg.text());
 			console.log(
 				JSON.stringify({
@@ -147,6 +150,8 @@ const listLiveTurnTranscriptRoles = (snapshot) =>
 					slowFrames,
 					avatarFrames,
 					meanJitterBufferMs,
+					meanDecodeMs,
+					meanPlayoutMs,
 				}),
 			);
 		});
