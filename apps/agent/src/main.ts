@@ -50,6 +50,7 @@ import { readLiveAgentRuntimePackages } from './live-agent-runtime.ts';
 import { LIVE_AGENT_ROOM_OUTPUT_OPTIONS } from './live-agent-session-options.ts';
 import { createLiveAgentSpeechPipeline } from './live-agent-speech-pipeline.ts';
 import { createSessionMetrics } from './session-metrics.ts';
+import { installLiveAgentLogRedaction } from './live-agent-log-redaction.ts';
 import { installUncaughtExceptionGuard } from './tts-queue-race.ts';
 
 // No env file is read here. The `dev` and `start` scripts wrap this process in
@@ -60,6 +61,8 @@ import { installUncaughtExceptionGuard } from './tts-queue-race.ts';
 //
 // Doing it that way rather than in code keeps one loader per plane and makes
 // the layering visible in package.json, where the API's is too.
+// Each job process loads this module too, so its SDK log lines are covered.
+installLiveAgentLogRedaction(process.stdout);
 assertLiveAgentStartupEnvironment();
 installUncaughtExceptionGuard();
 

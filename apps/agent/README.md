@@ -46,6 +46,11 @@ Transcript writes go one at a time and are not retried by the worker. After the
 first rejected write, later turns are skipped rather than stored after a gap.
 Waiting for queued writes, on failure or at close, is bounded to twelve seconds to allow one ten-second API timeout. Closing releases held turns in timestamp order. Final SDK items arriving during an active drain join the queue directly and share its original deadline. The queue accepts up to 64 unsettled writes. Overflow ends the attempt and drains the accepted prefix. Any turns still unwritten when it ends are logged and counted.
 
+LiveKit Agents logs conversation content, such as a spoken reply, in `lk.pii.*`
+fields. The worker replaces those values with `[redacted]` before its JSON log
+reaches stdout, and withholds a line it cannot parse. Pretty `dev` output is not
+redacted.
+
 Each Rehearsal closes with one `live agent session metrics` log line. It holds
 latency for provider stages and transcript appends, appends by outcome (stored,
 revoked, failed, skipped), recoverable provider errors by stage and code, turns
@@ -80,6 +85,7 @@ it — naming the variable and what it is for, rather than surfacing whatever
 | `src/environment.ts`   | Which variables are needed, when, and what each one is for.          |
 | `src/job-metadata.ts`  | Parses the dispatch metadata carrying the session token.             |
 | `src/live-agent-greeting.ts` | Speaks the opening line once the Student has joined the room. |
+| `src/live-agent-log-redaction.ts` | Replaces SDK `lk.pii.*` log values before they reach stdout. |
 | `src/live-agent-transcript-order.ts` | Holds turns reported while the Stakeholder speaks and releases them in conversation order. |
 | `src/live-agent-transcript-writer.ts` | Writes released turns one at a time, latches the first failed append, and bounds the wait for queued writes. |
 | `src/live-agent-language-model.ts` | The DeepSeek language model, with thinking disabled. |
