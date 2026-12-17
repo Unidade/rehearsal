@@ -14,8 +14,6 @@ LIVEKIT_API_SECRET = { storage = "encrypted", redacted = true }
 # Provider keys may stay empty: the stack still boots and the API and voice
 # worker refuse each job that needs a missing key, naming it.
 DEEPSEEK_API_KEY = { optional = true, storage = "encrypted", redacted = true }
-# Not read by any process; Gemini is not part of the provider set.
-GEMINI_API_KEY = { optional = true, storage = "encrypted", redacted = true }
 DEEPGRAM_API_KEY = { optional = true, storage = "encrypted", redacted = true }
 FISH_API_KEY = { optional = true, storage = "encrypted", redacted = true }
 
@@ -42,7 +40,7 @@ REHEARSAL_TLS = { optional = true, storage = "plaintext" }
 REHEARSAL_AGENT_MEMORY_LIMIT = { optional = true, storage = "plaintext" }
 LOG_LEVEL = { enum = ["fatal", "error", "warn", "info", "debug", "trace", "silent"], storage = "plaintext" }
 
-# Only required by compose.backup.yaml.
+# Only required by deploy/compose.backup.yaml.
 CF_ACCOUNT_ID = { optional = true, storage = "plaintext" }
 R2_ACCESS_KEY = { optional = true, storage = "encrypted", redacted = true }
 R2_SECRET_KEY = { optional = true, storage = "encrypted", redacted = true }
