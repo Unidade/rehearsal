@@ -58,6 +58,13 @@ export type LiveAgentFailure = z.infer<typeof LiveAgentFailureSchema>;
 /** Agent participant attribute used for terminal pipeline failures. */
 export const LIVE_AGENT_SPEECH_ATTRIBUTE = "rehearsal.live_agent.speech";
 export const LIVE_AGENT_FAILURE_ATTRIBUTE = "rehearsal.live_agent.failure";
+/**
+ * The Student's browser sends one text stream on this topic to the Agent once
+ * it plays the Agent's audio, so the opening line is not spoken into a track
+ * the browser has not attached yet.
+ */
+export const LIVE_AGENT_STUDENT_PLAYBACK_TOPIC =
+	"rehearsal.live_agent.student_playback";
 
 export const LiveAgentJobMetadataSchema = z.object({
 	liveSessionId: z.string().min(1),

@@ -10,6 +10,7 @@ import {
 import {
 	LIVE_AGENT_FAILURE_ATTRIBUTE,
 	LIVE_AGENT_FAILURE_CODE,
+	LIVE_AGENT_STUDENT_PLAYBACK_TOPIC,
 } from "@rehearsal/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAudioStore } from "@/stores/audio-store";
@@ -46,7 +47,9 @@ class FakeLiveKitRoom extends EventEmitter {
 			["microphone", { track: this.microphoneTrack }],
 		]),
 		setMicrophoneEnabled: vi.fn(async () => undefined),
-		sendText: vi.fn(async () => undefined),
+		sendText: vi.fn(
+			async (_text: string, _options?: { topic?: string }) => undefined,
+		),
 	};
 	readonly connect = vi.fn(async () => {
 		this.state = ConnectionState.Connected;
@@ -843,5 +846,65 @@ describe("LiveAgentConversationRuntime", () => {
 			false,
 		);
 		runtime.release();
+	});
+
+	describe("reporting Agent playback for the greeting", () => {
+		const subscribeAgentAudio = (room: FakeLiveKitRoom, sid: string) => {
+			const agent = room.joinAgent();
+			room.emit(
+				RoomEvent.TrackSubscribed,
+				{ kind: Track.Kind.Audio, sid },
+				{},
+				agent,
+			);
+		};
+		const playbackReports = (room: FakeLiveKitRoom) =>
+			room.localParticipant.sendText.mock.calls.filter(
+				([, options]) => options?.topic === LIVE_AGENT_STUDENT_PLAYBACK_TOPIC,
+			);
+
+		it("tells the Agent once its audio plays, and only once per track", async () => {
+			const { runtime, rooms } = createLiveAgentConversationHarness();
+			await runtime.connect();
+
+			subscribeAgentAudio(rooms[0], "TR_agent");
+			await vi.waitFor(() => expect(playbackReports(rooms[0])).toHaveLength(1));
+			expect(playbackReports(rooms[0])[0]?.[1]).toEqual({
+				topic: LIVE_AGENT_STUDENT_PLAYBACK_TOPIC,
+				destinationIdentities: ["agent"],
+			});
+
+			rooms[0].emit(RoomEvent.AudioPlaybackStatusChanged);
+			await Promise.resolve();
+			expect(playbackReports(rooms[0])).toHaveLength(1);
+			runtime.release();
+		});
+
+		it("waits for autoplay to be unblocked before reporting", async () => {
+			const { runtime, rooms } = createLiveAgentConversationHarness();
+			await runtime.connect();
+			rooms[0].canPlaybackAudio = false;
+			rooms[0].startAudio.mockRejectedValueOnce(new Error("blocked"));
+
+			subscribeAgentAudio(rooms[0], "TR_agent");
+			await vi.advanceTimersByTimeAsync(0);
+			expect(playbackReports(rooms[0])).toHaveLength(0);
+
+			rooms[0].canPlaybackAudio = true;
+			rooms[0].emit(RoomEvent.AudioPlaybackStatusChanged);
+			await vi.waitFor(() => expect(playbackReports(rooms[0])).toHaveLength(1));
+			runtime.release();
+		});
+
+		it("reports again for a replacement Agent track", async () => {
+			const { runtime, rooms } = createLiveAgentConversationHarness();
+			await runtime.connect();
+
+			subscribeAgentAudio(rooms[0], "TR_first");
+			await vi.waitFor(() => expect(playbackReports(rooms[0])).toHaveLength(1));
+			subscribeAgentAudio(rooms[0], "TR_second");
+			await vi.waitFor(() => expect(playbackReports(rooms[0])).toHaveLength(2));
+			runtime.release();
+		});
 	});
 });
