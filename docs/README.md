@@ -1,6 +1,7 @@
 # Rehearsal documentation
 
 - [Architecture and remaining work](architecture-plan.md): architecture, ownership boundaries, and verification.
+- [Dependency review and upgrade priorities](dependency-review.md)
 - [Live diagnostics](live-diagnostics.md) and [deployment and recovery](deployment.md).
 - [Rehearsal lifecycle](rehearsal-lifecycle.md): Room and Rehearsal rules, server authority, time, live updates, and the workspace.
 - [Frontend sitemap](frontend-sitemap.md): screens and the API operations behind them.
