@@ -1,6 +1,11 @@
 import { AlertTriangle, Loader2, Mic, MicOff, RotateCcw } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import {
+	NativeSelect,
+	NativeSelectOption,
+} from "@/components/ui/native-select";
 import type { MicrophoneCheck } from "@/hooks/useMicrophoneCheck";
 import { observeMicrophoneLevel } from "@/lib/microphone-level";
 import {
@@ -137,21 +142,21 @@ export function MicrophoneCheckPanel({
 				Microfone
 			</h2>
 
-			<label className="mt-3 block">
-				<span className="sr-only">Escolher microfone</span>
-				<select
+			<Field className="mt-3">
+				<FieldLabel className="sr-only">Escolher microfone</FieldLabel>
+				<NativeSelect
 					value={selection.requestedValue}
 					onChange={(event) => check.select(event.target.value || null)}
 					aria-describedby={capturedInputLabel ? capturedInputId : undefined}
-					className="w-full rounded-lg border border-border bg-background px-2.5 py-2 text-sm"
+					className="w-full"
 				>
 					{selection.choices.map((choice, position) => (
-						<option key={choice.value} value={choice.value}>
+						<NativeSelectOption key={choice.value} value={choice.value}>
 							{labelMicrophonePreviewChoice(choice, position)}
-						</option>
+						</NativeSelectOption>
 					))}
-				</select>
-			</label>
+				</NativeSelect>
+			</Field>
 			{capturedInputLabel ? (
 				<p
 					id={capturedInputId}

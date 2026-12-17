@@ -5,7 +5,7 @@
 - [Live diagnostics](live-diagnostics.md) and [deployment and recovery](deployment.md).
 - [Rehearsal lifecycle](rehearsal-lifecycle.md): Room and Rehearsal rules, server authority, time, live updates, and the workspace.
 - [Frontend sitemap](frontend-sitemap.md): screens and the API operations behind them.
-- [Web component consolidation](web-components.md)
+- [Web component consolidation](web-components.md): component ownership, the field API, and the remaining migrations.
 - [Domain vocabulary](../CONTEXT.md): the terms used in code, UI, and docs.
 - [Data model](data-model.md): pt-BR tables, relationships, integrity rules, versioned assets, and persistence boundaries.
 - [Decisions](adr/): architecture decision records.

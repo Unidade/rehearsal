@@ -46,6 +46,7 @@ Validate these boundaries in a running environment:
 - Author, edit, and publish a Room in a browser through the draft editor, including Activity reordering, a validation failure that keeps the draft, and AI generation while fields are being edited or the voice changes.
 - Mount the authoring preview beside a practice scene in a real browser: change and break preview assets, unmount either scene, and confirm the other keeps its configuration, readiness, and speech.
 - Review a completed Rehearsal while its Student has the workspace open in a browser, and confirm the per-response feedback and the "Parecer do instrutor" card appear without a reload. Review one still in progress and confirm the Student sees nothing until it is read-only, and that the dashboard's "feedback disponível" link then lands on the card.
+- Check the migrated form fields and selects in running Instructor and Student screens with a screen reader and text zoom: draft editing, Evidence grading, the student filter, settings and the microphone choice. Browser tests cover them in isolation, not inside their pages.
 - Exercise Sheet interactions on mobile browsers with screen readers, software keyboards, text zoom, reduced motion, detent gestures, and rotation.
 - Exercise durable acquisition with independent API processes against a file database before claiming multi-process concurrency validation.
 

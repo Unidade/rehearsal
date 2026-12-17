@@ -2,6 +2,11 @@ import { UI_LOCALE, type UiLocale } from "@rehearsal/shared";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field, FieldLabel } from "@/components/ui/field";
+import {
+	NativeSelect,
+	NativeSelectOption,
+} from "@/components/ui/native-select";
 import { authClient } from "@/lib/auth-client";
 import { useUiLocale } from "@/localization";
 
@@ -59,25 +64,26 @@ export function SettingsPage({ content }: { content: SettingsPageContent }) {
 					</p>
 				</CardHeader>
 				<CardContent className="space-y-3">
-					<label htmlFor="rehearsal-locale" className="sr-only">
-						{content.settingsPageLanguageFieldLabel}
-					</label>
-					<select
-						id="rehearsal-locale"
-						value={locale}
-						disabled={isSaving}
-						onChange={(event) =>
-							void updateLocale(event.target.value as UiLocale)
-						}
-						className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-					>
-						<option value={UI_LOCALE.BRAZILIAN_PORTUGUESE}>
-							{content.settingsPageBrazilianPortugueseOptionLabel}
-						</option>
-						<option value={UI_LOCALE.ENGLISH}>
-							{content.settingsPageEnglishOptionLabel}
-						</option>
-					</select>
+					<Field>
+						<FieldLabel className="sr-only">
+							{content.settingsPageLanguageFieldLabel}
+						</FieldLabel>
+						<NativeSelect
+							value={locale}
+							disabled={isSaving}
+							onChange={(event) =>
+								void updateLocale(event.target.value as UiLocale)
+							}
+							className="w-full"
+						>
+							<NativeSelectOption value={UI_LOCALE.BRAZILIAN_PORTUGUESE}>
+								{content.settingsPageBrazilianPortugueseOptionLabel}
+							</NativeSelectOption>
+							<NativeSelectOption value={UI_LOCALE.ENGLISH}>
+								{content.settingsPageEnglishOptionLabel}
+							</NativeSelectOption>
+						</NativeSelect>
+					</Field>
 					{isSaving ? (
 						<p className="text-sm text-muted-foreground">
 							{content.settingsPageSavingStatusLabel}
