@@ -501,7 +501,7 @@ type InstructorRoomStakeholderGenerationRequest = {
 
 export type InstructorRoomDraftEditorState = {
 	draft: InstructorRoomDraft;
-	/** Bumped by every change to what generation reads, the speech profile included. */
+	/** Bumped by every change to what generation reads, the speech profile and typed name included. */
 	generationInputRevision: number;
 	/** Bumped by every hand edit of a generated field. */
 	generatedFieldRevisions: Record<
@@ -618,7 +618,13 @@ export type InstructorRoomDraftCommand =
 	| {
 			type: InstructorRoomDraftCommandName["APPLY_CASE_TEMPLATE"];
 			roomName: string;
+			stakeholderName: string;
 			promptAuthoring: InstructorRoomPromptAuthoringDraft;
+			/** Names an earlier template may have filled in; they give way to this one's. */
+			replaceableNames: readonly string[];
+			/** Undefined keeps the draft's voice or avatar. */
+			speechProfileId?: string;
+			avatarAssetVersionId?: string;
 	  }
 	| {
 			type: InstructorRoomDraftCommandName["ADD_ACTIVITY"];
@@ -731,10 +737,14 @@ export function applyInstructorRoomDraftCommand(
 					generatedFieldRevisions[fieldName] += 1;
 				}
 			}
-			const speechProfileChanged =
-				command.change.speechProfileId !== undefined &&
-				command.change.speechProfileId !==
-					state.draft.stakeholder.speechProfileId;
+			// The voice and the typed name are generation inputs as well.
+			const generationInputChanged = (
+				["speechProfileId", "stakeholderName"] as const
+			).some(
+				(fieldName) =>
+					command.change[fieldName] !== undefined &&
+					command.change[fieldName] !== state.draft.stakeholder[fieldName],
+			);
 			return {
 				...state,
 				draft: {
@@ -747,7 +757,7 @@ export function applyInstructorRoomDraftCommand(
 				},
 				generatedFieldRevisions,
 				generationInputRevision:
-					state.generationInputRevision + (speechProfileChanged ? 1 : 0),
+					state.generationInputRevision + (generationInputChanged ? 1 : 0),
 			};
 		}
 
@@ -764,17 +774,34 @@ export function applyInstructorRoomDraftCommand(
 				generationInputRevision: state.generationInputRevision + 1,
 			};
 
-		case INSTRUCTOR_ROOM_DRAFT_COMMAND.APPLY_CASE_TEMPLATE:
+		case INSTRUCTOR_ROOM_DRAFT_COMMAND.APPLY_CASE_TEMPLATE: {
+			// A template suggests names; it never replaces one the Instructor typed.
+			const suggestName = (current: string, suggested: string) =>
+				!current.trim() || command.replaceableNames.includes(current)
+					? suggested
+					: current;
+			const stakeholder = state.draft.stakeholder;
 			return {
 				...state,
 				draft: {
 					...state.draft,
-					// A template suggests a name; it never replaces one already typed.
-					name: state.draft.name.trim() ? state.draft.name : command.roomName,
+					name: suggestName(state.draft.name, command.roomName),
+					stakeholder: {
+						...stakeholder,
+						stakeholderName: suggestName(
+							stakeholder.stakeholderName,
+							command.stakeholderName,
+						),
+						speechProfileId:
+							command.speechProfileId ?? stakeholder.speechProfileId,
+						avatarAssetVersionId:
+							command.avatarAssetVersionId ?? stakeholder.avatarAssetVersionId,
+					},
 					promptAuthoring: { ...command.promptAuthoring },
 				},
 				generationInputRevision: state.generationInputRevision + 1,
 			};
+		}
 
 		case INSTRUCTOR_ROOM_DRAFT_COMMAND.ADD_ACTIVITY:
 			return {

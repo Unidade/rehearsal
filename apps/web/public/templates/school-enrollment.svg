@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="Escola: prédio escolar, pilha de fichas de matrícula com uma pendência e lápis">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF3CF"/><stop offset="1" stop-color="#FFDDB0"/></linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9BCB7A"/><stop offset="1" stop-color="#7DB35E"/></linearGradient>
+    <linearGradient id="school" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8B7CF6"/><stop offset="1" stop-color="#6A6FE0"/></linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <circle cx="560" cy="70" r="34" fill="#FFC857"/>
+  <circle cx="560" cy="70" r="48" fill="#FFC857" opacity=".25"/>
+  <ellipse cx="120" cy="64" rx="48" ry="16" fill="#fff" opacity=".7"/><ellipse cx="150" cy="54" rx="30" ry="16" fill="#fff" opacity=".7"/>
+  <rect x="0" y="286" width="640" height="74" fill="url(#ground)"/>
+  <!-- school building -->
+  <rect x="78" y="150" width="240" height="140" rx="6" fill="url(#school)"/>
+  <path d="M60 156l138-62 138 62z" fill="#5B5FC7"/>
+  <rect x="168" y="122" width="60" height="168" rx="4" fill="#7C82F0"/>
+  <path d="M158 126l40-26 40 26z" fill="#4C50B0"/>
+  <circle cx="198" cy="152" r="14" fill="#fff"/><path d="M198 144v8l6 4" stroke="#4C50B0" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <rect x="182" y="236" width="32" height="54" rx="4" fill="#FFC857"/>
+  <path d="M198 60v40" stroke="#4C50B0" stroke-width="3"/><path d="M199 60h26l-6 8 6 8h-26z" fill="#E0365B"/>
+  <g fill="#DCE3FF"><rect x="96" y="176" width="28" height="26" rx="4"/><rect x="134" y="176" width="28" height="26" rx="4"/><rect x="96" y="220" width="28" height="26" rx="4"/><rect x="134" y="220" width="28" height="26" rx="4"/><rect x="234" y="176" width="28" height="26" rx="4"/><rect x="272" y="176" width="28" height="26" rx="4"/><rect x="234" y="220" width="28" height="26" rx="4"/><rect x="272" y="220" width="28" height="26" rx="4"/></g>
+  <!-- forms stack -->
+  <ellipse cx="470" cy="300" rx="110" ry="9" fill="#000" opacity=".1"/>
+  <rect x="380" y="128" width="168" height="168" rx="12" fill="#fff" transform="rotate(-8 464 212)" opacity=".75"/>
+  <rect x="384" y="124" width="168" height="168" rx="12" fill="#fff" transform="rotate(4 468 208)" opacity=".9"/>
+  <g transform="rotate(-2 470 210)">
+    <rect x="386" y="118" width="168" height="176" rx="12" fill="#fff"/>
+    <rect x="386" y="118" width="168" height="30" rx="12" fill="#FFC857"/>
+    <rect x="386" y="136" width="168" height="12" fill="#FFC857"/>
+    <rect x="404" y="128" width="70" height="10" rx="5" fill="#fff" opacity=".85"/>
+    <rect x="404" y="166" width="16" height="16" rx="4" fill="#CDEFE4"/><path d="M407 174l4 4 7-8" stroke="#2FB59A" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M430 174h96" stroke="#E3E7F0" stroke-width="5" stroke-linecap="round"/>
+    <rect x="404" y="196" width="16" height="16" rx="4" fill="#CDEFE4"/><path d="M407 204l4 4 7-8" stroke="#2FB59A" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M430 204h80" stroke="#E3E7F0" stroke-width="5" stroke-linecap="round"/>
+    <rect x="404" y="226" width="16" height="16" rx="4" fill="#FFE0E6" stroke="#E0365B" stroke-width="2" stroke-dasharray="3 3"/>
+    <path d="M430 234h88" stroke="#E3E7F0" stroke-width="5" stroke-linecap="round"/>
+    <path d="M404 266h60" stroke="#C9CDE0" stroke-width="3" stroke-linecap="round"/>
+    <path d="M470 262q8-10 14 0t14 0" stroke="#6A6FE0" stroke-width="3" fill="none" stroke-linecap="round"/>
+  </g>
+  <rect x="540" y="110" width="12" height="36" rx="6" fill="none" stroke="#9AA3B5" stroke-width="4" transform="rotate(-2 470 210)"/>
+  <circle cx="548" cy="236" r="14" fill="#E0365B"/>
+  <path d="M548 228v9" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><circle cx="548" cy="242" r="2" fill="#fff"/>
+  <!-- pencil -->
+  <g transform="rotate(-24 560 286)"><rect x="500" y="282" width="92" height="12" rx="4" fill="#F6B860"/><path d="M592 282l16 6-16 6z" fill="#F3D9B1"/><path d="M604 286.5l4 1.5-4 1.5z" fill="#24415C"/><rect x="494" y="282" width="10" height="12" rx="3" fill="#F49AB8"/></g>
+</svg>

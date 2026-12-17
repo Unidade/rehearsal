@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="Food truck com toldo listrado, fila de pedidos, marcador de localização e lanche">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EAF8D2"/><stop offset="1" stop-color="#F8DDF0"/></linearGradient>
+    <linearGradient id="truck" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8B7CF6"/><stop offset="1" stop-color="#5B8DEF"/></linearGradient>
+    <linearGradient id="street" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B9BED3"/><stop offset="1" stop-color="#9DA3BC"/></linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <circle cx="96" cy="72" r="30" fill="#FFC857"/>
+  <circle cx="96" cy="72" r="44" fill="#FFC857" opacity=".25"/>
+  <g fill="#C9E7A6"><circle cx="560" cy="250" r="40"/><circle cx="600" cy="236" r="32"/><rect x="574" y="250" width="10" height="50" fill="#8C6F55"/></g>
+  <rect x="0" y="296" width="640" height="64" fill="url(#street)"/>
+  <g stroke="#fff" stroke-width="6" opacity=".8"><path d="M20 330h50M120 330h50M220 330h50M320 330h50M420 330h50M520 330h50"/></g>
+  <!-- truck -->
+  <ellipse cx="300" cy="300" rx="200" ry="8" fill="#000" opacity=".15"/>
+  <path d="M120 132q0-20 20-20h250q20 0 20 20v156H120z" fill="url(#truck)"/>
+  <path d="M410 168h54q14 0 22 12l30 44q6 8 6 18v38q0 8-8 8H410z" fill="#7C82F0"/>
+  <path d="M424 180h40q8 0 12 6l24 36h-76z" fill="#DCEBFF"/>
+  <rect x="150" y="148" width="210" height="80" rx="10" fill="#2E2A5A"/>
+  <rect x="160" y="196" width="190" height="32" fill="#3B3670"/>
+  <rect x="140" y="228" width="230" height="12" rx="4" fill="#FFC857"/>
+  <!-- awning -->
+  <path d="M140 128h230v18H140z" fill="#fff"/>
+  <g fill="#F49AB8"><path d="M140 128h23v18h-23zM186 128h23v18h-23zM232 128h23v18h-23zM278 128h23v18h-23zM324 128h23v18h-23z"/></g>
+  <path d="M140 146q11.5 14 23 0 11.5 14 23 0 11.5 14 23 0 11.5 14 23 0 11.5 14 23 0 11.5 14 23 0 11.5 14 23 0 11.5 14 23 0 11.5 14 23 0 11.5 14 23 0z" fill="#F49AB8"/>
+  <!-- sign -->
+  <rect x="196" y="88" width="118" height="30" rx="15" fill="#FFC857"/>
+  <g fill="#E07B3A"><rect x="214" y="98" width="38" height="10" rx="5"/><rect x="258" y="98" width="38" height="10" rx="5" opacity=".6"/></g>
+  <!-- food in window -->
+  <g transform="translate(206 186)"><path d="M-22 0a22 14 0 0 1 44 0z" fill="#E9A55A"/><rect x="-24" y="0" width="48" height="5" rx="2.5" fill="#7DD3B0"/><rect x="-22" y="5" width="44" height="5" rx="2.5" fill="#E0365B"/><path d="M-22 10h44a4 4 0 0 1-4 6h-36a4 4 0 0 1-4-6z" fill="#E9A55A"/></g>
+  <g transform="translate(300 192)"><rect x="-12" y="-22" width="24" height="34" rx="4" fill="#fff"/><rect x="-12" y="-10" width="24" height="8" fill="#7DD3B0"/><path d="M2 -22l6 -14" stroke="#E0365B" stroke-width="3" stroke-linecap="round"/></g>
+  <!-- wheels -->
+  <circle cx="190" cy="288" r="26" fill="#2B2F3D"/><circle cx="190" cy="288" r="11" fill="#C9CEDC"/>
+  <circle cx="458" cy="288" r="26" fill="#2B2F3D"/><circle cx="458" cy="288" r="11" fill="#C9CEDC"/>
+  <!-- location pin -->
+  <g transform="translate(520 92)">
+    <ellipse cx="0" cy="78" rx="14" ry="4" fill="#000" opacity=".12"/>
+    <path d="M0 64C-22 36-30 22-30 6a30 30 0 0 1 60 0c0 16-8 30-30 58z" fill="#E0365B"/>
+    <circle cx="0" cy="6" r="11" fill="#fff"/>
+  </g>
+  <!-- order bubbles -->
+  <g transform="translate(76 186)">
+    <rect x="-40" y="-26" width="80" height="44" rx="14" fill="#fff"/>
+    <path d="M14 18l14 12-2-12z" fill="#fff"/>
+    <path d="M-24 -8h48M-24 4h30" stroke="#D5DBEA" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="34" cy="-22" r="11" fill="#8B7CF6"/><path d="M29 -22h10M34 -27v10" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

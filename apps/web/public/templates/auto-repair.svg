@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="Oficina mecânica: carro no elevador, chave inglesa, engrenagem e caderno de ordens de serviço">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE6CF"/><stop offset="1" stop-color="#F7CBB5"/></linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7B8196"/><stop offset="1" stop-color="#5F6479"/></linearGradient>
+    <linearGradient id="car" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5B8DEF"/><stop offset="1" stop-color="#8B7CF6"/></linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <rect x="0" y="0" width="640" height="38" fill="#F39C5A" opacity=".35"/>
+  <path d="M0 38h640" stroke="#E07B3A" stroke-width="4" opacity=".5"/>
+  <circle cx="584" cy="110" r="40" fill="#fff" opacity=".3"/>
+  <rect x="0" y="300" width="640" height="60" fill="url(#floor)"/>
+  <g stroke="#FFC857" stroke-width="8" opacity=".9"><path d="M36 330h40M116 330h40M196 330h40M276 330h40M356 330h40"/></g>
+  <!-- lift -->
+  <rect x="88" y="236" width="300" height="14" rx="6" fill="#4A4F63"/>
+  <rect x="120" y="250" width="16" height="52" fill="#6C7288"/><rect x="340" y="250" width="16" height="52" fill="#6C7288"/>
+  <rect x="104" y="296" width="48" height="8" rx="3" fill="#4A4F63"/><rect x="324" y="296" width="48" height="8" rx="3" fill="#4A4F63"/>
+  <!-- car -->
+  <ellipse cx="238" cy="236" rx="150" ry="6" fill="#000" opacity=".15"/>
+  <path d="M96 204q0-26 26-28l46-6 40-38q10-10 26-10h80q16 0 28 12l34 36 36 6q24 4 24 28v20q0 8-8 8H104q-8 0-8-8z" fill="url(#car)"/>
+  <path d="M190 166l30-28q6-6 16-6h34v34z" fill="#DCEBFF"/>
+  <path d="M282 132h18q10 0 18 8l26 26h-62z" fill="#DCEBFF"/>
+  <rect x="270" y="132" width="10" height="34" fill="url(#car)"/>
+  <rect x="210" y="188" width="18" height="5" rx="2.5" fill="#fff" opacity=".7"/><rect x="300" y="188" width="18" height="5" rx="2.5" fill="#fff" opacity=".7"/>
+  <rect x="368" y="192" width="22" height="12" rx="5" fill="#FFE29A"/>
+  <rect x="96" y="196" width="14" height="12" rx="4" fill="#F49AB8"/>
+  <circle cx="150" cy="232" r="24" fill="#2B2F3D"/><circle cx="150" cy="232" r="11" fill="#C9CEDC"/>
+  <circle cx="330" cy="232" r="24" fill="#2B2F3D"/><circle cx="330" cy="232" r="11" fill="#C9CEDC"/>
+  <!-- gear -->
+  <g transform="translate(470 106)">
+    <circle r="40" fill="#F39C5A"/>
+    <g fill="#F39C5A"><rect x="-9" y="-54" width="18" height="20" rx="4"/><rect x="-9" y="34" width="18" height="20" rx="4"/><rect x="-54" y="-9" width="20" height="18" rx="4"/><rect x="34" y="-9" width="20" height="18" rx="4"/>
+      <rect x="-9" y="-54" width="18" height="20" rx="4" transform="rotate(45)"/><rect x="-9" y="34" width="18" height="20" rx="4" transform="rotate(45)"/><rect x="-54" y="-9" width="20" height="18" rx="4" transform="rotate(45)"/><rect x="34" y="-9" width="20" height="18" rx="4" transform="rotate(45)"/></g>
+    <circle r="16" fill="#FFE6CF"/>
+  </g>
+  <!-- wrench -->
+  <mask id="jaw"><rect x="440" y="120" width="200" height="120" fill="#fff"/><rect x="584" y="172" width="40" height="16" rx="3" fill="#000"/></mask>
+  <g transform="rotate(-40 540 180)" mask="url(#jaw)">
+    <rect x="476" y="172" width="110" height="16" rx="8" fill="#9AA3B5"/>
+    <circle cx="592" cy="180" r="22" fill="#9AA3B5"/>
+    <circle cx="486" cy="180" r="5" fill="#6C7288"/>
+  </g>
+  <!-- work order notebook -->
+  <ellipse cx="520" cy="302" rx="70" ry="6" fill="#000" opacity=".12"/>
+  <g transform="rotate(-6 520 262)">
+    <rect x="456" y="222" width="128" height="78" rx="8" fill="#fff"/>
+    <rect x="456" y="222" width="18" height="78" rx="6" fill="#E07B3A"/>
+    <path d="M486 242h80M486 256h66M486 270h74M486 284h50" stroke="#D5DBEA" stroke-width="4" stroke-linecap="round"/>
+    <path d="M486 242h30" stroke="#5B8DEF" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <!-- phone ringing bubble -->
+  <g transform="translate(408 70)">
+    <rect x="-34" y="-24" width="68" height="44" rx="14" fill="#fff"/>
+    <path d="M-10 20l-6 14 18-14z" fill="#fff"/>
+    <circle cx="-14" cy="-2" r="5" fill="#8B7CF6"/><circle cx="0" cy="-2" r="5" fill="#8B7CF6"/><circle cx="14" cy="-2" r="5" fill="#8B7CF6"/>
+  </g>
+</svg>

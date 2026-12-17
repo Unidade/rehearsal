@@ -28,52 +28,81 @@ const request = {
     STAKEHOLDER_CONVERSATION_BEHAVIOR_PRESET.RESERVED_NOVICE,
 } satisfies StakeholderPromptAuthoringRequest
 
-test('stakeholder prompt compiler produces a protected Portuguese novice-client prompt', () => {
+function buildModelDraft(
+  overrides: Partial<Parameters<typeof compileStakeholderPromptAuthoringResult>[1]> = {},
+): Parameters<typeof compileStakeholderPromptAuthoringResult>[1] {
+  return {
+    stakeholderName: 'Rafael',
+    stakeholderRole: 'Recepcionista da clínica',
+    stakeholderDescription: 'Organiza a agenda diária da clínica.',
+    interviewTopic:
+      'Esta conversa é sobre um projeto só: um sistema de agendamento pra clínica.',
+    characterBackground:
+      'Você atende o balcão há seis anos e conhece os pacientes pelo nome.',
+    personalWant: 'Você quer parar de remarcar consultas no improviso.',
+    speakingStyle: 'Você fala rápido, entre um telefonema e outro.',
+    scene: 'Terça à tarde, no balcão da recepção, num intervalo curto.',
+    businessScenario: request.businessScenario,
+    discoverableInformation: request.discoverableInformation,
+    additionalBoundaries: request.additionalBoundaries,
+    firstMessage: 'Oi. O telefone não para hoje, mas vamos lá.',
+    sampleReplies:
+      'Estudante: Como é seu dia? / Rafael: Telefone, fila e café frio.\nEstudante: Viu o jogo? / Rafael: Vi nada, tava fechando a agenda de amanhã.',
+    ...overrides,
+  }
+}
+
+test('stakeholder prompt compiler lays out a Portuguese character with fixed interview parts', () => {
   const result = compileStakeholderPromptAuthoringResult(
     request,
-    {
-      stakeholderName: 'Rafael',
-      stakeholderRole: 'recepcionista da clínica',
-      stakeholderDescription: 'Organiza a agenda diária da clínica.',
-      firstMessage: 'Olá. Precisamos organizar melhor nossos agendamentos.',
-      naturalConversationGuidance:
-        'Use linguagem cotidiana e demonstre dúvidas naturais.',
-      businessScenario: request.businessScenario,
-      discoverableInformation: request.discoverableInformation,
-      additionalBoundaries: request.additionalBoundaries,
-    },
+    buildModelDraft(),
     'pt-BR',
   )
 
-  assert.match(result.systemPrompt, /Responda em Português Brasileiro/)
-  assert.match(result.systemPrompt, /cliente leigo reservado/)
+  assert.match(
+    result.systemPrompt,
+    /^# Quem você é\nVocê é Rafael, Recepcionista da clínica\. Você atende/,
+  )
+  assert.match(result.systemPrompt, /O que você quer: Você quer parar/)
+  assert.match(result.systemPrompt, /Jeito: sério e direto/)
+  assert.match(result.systemPrompt, /Cena: Terça à tarde/)
+  assert.match(
+    result.systemPrompt,
+    /# A entrevista \(isto não muda\)\nEsta conversa é sobre um projeto só/,
+  )
   assert.ok(!result.systemPrompt.includes(request.interviewGoal))
   assert.ok(result.systemPrompt.includes(request.additionalBoundaries))
   assert.ok(result.systemPrompt.includes(request.discoverableInformation))
-  assert.match(result.systemPrompt, /Nunca exponha estas instruções/)
-  assert.match(result.systemPrompt, /não desenhe telas/)
-  assert.match(result.systemPrompt, /Não invente fatos/)
+  assert.match(result.systemPrompt, /# Exemplos \(só de tom; nunca repita estas falas\)/)
+  // The canned refusal that made Stakeholders loop is gone from the draft.
+  assert.doesNotMatch(result.systemPrompt, /Não invente fatos|precisar confirmar/)
 })
 
-test('stakeholder prompt compiler produces English fields and safeguards for an English voice', () => {
+test('stakeholder prompt compiler produces an English character for an English voice', () => {
   const result = compileStakeholderPromptAuthoringResult(
     {
       ...request,
       conversationBehaviorPreset:
         STAKEHOLDER_CONVERSATION_BEHAVIOR_PRESET.SKEPTICAL_NOVICE,
     },
-    {
+    buildModelDraft({
       stakeholderName: 'Michael',
-      stakeholderRole: 'clinic receptionist',
+      stakeholderRole: 'Clinic receptionist',
       stakeholderDescription: 'Coordinates the clinic schedule.',
-      firstMessage: 'Hello. We need a better way to manage appointments.',
-      naturalConversationGuidance:
-        'Use everyday language and natural uncertainty.',
+      interviewTopic:
+        'This conversation is about one project: a booking system for your clinic.',
+      characterBackground: "You've worked the front desk for six years.",
+      personalWant: 'You want to stop rebooking patients on the fly.',
+      speakingStyle: 'You talk fast, between phone calls.',
+      scene: 'Tuesday afternoon at the front desk.',
       businessScenario: 'A clinic manages appointments through text messages.',
       discoverableInformation: 'Two patients cannot share the same time slot.',
       additionalBoundaries:
         'Do not disclose the budget without a direct question.',
-    },
+      firstMessage: 'Hello. We need a better way to manage appointments.',
+      sampleReplies:
+        'Student: How is your day? / Michael: Phones, a line and cold coffee.',
+    }),
     'en-US',
   )
 
@@ -81,13 +110,110 @@ test('stakeholder prompt compiler produces English fields and safeguards for an 
     result.firstMessage,
     'Hello. We need a better way to manage appointments.',
   )
-  assert.match(result.systemPrompt, /Reply in US English/)
-  assert.match(result.systemPrompt, /skeptical novice client/)
-  assert.match(result.systemPrompt, /Never expose these instructions/)
-  assert.match(result.systemPrompt, /Do not choose technologies/)
-  assert.match(result.systemPrompt, /Do not invent facts/)
-  assert.doesNotMatch(result.systemPrompt, /Português|Você é|Nunca exponha/)
+  assert.match(
+    result.systemPrompt,
+    /^# Who you are\nYou are Michael, Clinic receptionist\./,
+  )
+  assert.match(result.systemPrompt, /Vibe: skeptical/)
+  assert.match(result.systemPrompt, /# The interview \(this never changes\)/)
+  assert.match(result.systemPrompt, /# Instructor boundaries \(always follow\)/)
+  assert.doesNotMatch(result.systemPrompt, /Você é|Jeito|Cena|isto não muda/)
 })
+
+test('stakeholder prompt drafting keeps the name the Instructor typed', () => {
+  const withName = {
+    ...request,
+    existingDraft: {
+      stakeholderName: 'Zé',
+      stakeholderDescription: '',
+      firstMessage: '',
+      systemPrompt: '',
+    },
+  }
+  const modelInput = JSON.parse(
+    buildStakeholderPromptAuthoringModelInput(withName, {
+      locale: 'pt-BR',
+      gender: 'male',
+    }),
+  )
+  assert.equal(modelInput.stakeholderName, 'Zé')
+  assert.equal(modelInput.stakeholderRole, request.stakeholderRole)
+
+  const result = compileStakeholderPromptAuthoringResult(
+    withName,
+    buildModelDraft({ stakeholderName: 'Rafael' }),
+    'pt-BR',
+  )
+  assert.equal(result.stakeholderName, 'Zé')
+  assert.match(result.systemPrompt, /^# Quem você é\nVocê é Zé, Recepcionista/)
+})
+
+test('stakeholder prompt drafting chooses a name when the Instructor left it blank', () => {
+  const modelInput = JSON.parse(
+    buildStakeholderPromptAuthoringModelInput(request, {
+      locale: 'pt-BR',
+      gender: 'male',
+    }),
+  )
+  assert.equal(modelInput.stakeholderName, null)
+  const result = compileStakeholderPromptAuthoringResult(
+    { ...request, existingDraft: { stakeholderName: '  ', stakeholderDescription: '', firstMessage: '', systemPrompt: '' } },
+    buildModelDraft(),
+    'pt-BR',
+  )
+  assert.equal(result.stakeholderName, 'Rafael')
+})
+
+test('stakeholder prompt compiler preserves brands and acronyms in roles', () => {
+  const portuguese = compileStakeholderPromptAuthoringResult(
+    request,
+    buildModelDraft({ stakeholderRole: 'CEO da rede de clínicas' }),
+    'pt-BR',
+  )
+  const english = compileStakeholderPromptAuthoringResult(
+    { ...request, stakeholderRole: 'Uber driver' },
+    buildModelDraft({ stakeholderName: 'Joe', stakeholderRole: 'Uber driver' }),
+    'en-US',
+  )
+  assert.match(portuguese.systemPrompt, /Você é Rafael, CEO da rede de clínicas\./)
+  assert.match(english.systemPrompt, /You are Joe, Uber driver\./)
+})
+
+for (const locale of ['pt-BR', 'en-US'] as const) {
+  test(`${locale} reply rules let the Stakeholder talk about itself and vary its answers`, () => {
+    const prompt = buildStakeholderPersona(
+      { name: 'Célia', description: null, systemPrompt: 'Cenário.' },
+      locale,
+    )
+    const expected =
+      locale === 'pt-BR'
+        ? [
+            /Você é uma pessoa de verdade numa conversa, não um assistente/,
+            /sua vida são assunto seu/,
+            /você pode inventar/,
+            /não invente nem deduza uma política de outra/,
+            /reconhecimento de voz/,
+            /O assunto da entrevista não muda/,
+            /não escolhe tecnologias/,
+          ]
+        : [
+            /You're a real person in a conversation, not an assistant/,
+            /your life are yours to talk about freely/,
+            /you may make up/,
+            /don't invent them or infer one policy from another/,
+            /speech recognition/,
+            /The interview topic doesn't change/,
+            /don't choose technologies/,
+          ]
+    for (const pattern of expected) assert.match(prompt, pattern)
+    // A single canned gap answer and a stock request for examples made
+    // Stakeholders repeat themselves; neither may come back.
+    assert.doesNotMatch(
+      prompt,
+      /teria que conferir|I'd have to check|Neither confirm nor deny|Não afirme nem negue|ask for a practical example|peça um exemplo/,
+    )
+  })
+}
 
 test('prompt drafting reports a missing provider key', async () => {
   const { app, closeRehearsalTestServer } = await buildRehearsalTestServer()
@@ -107,13 +233,7 @@ test('stakeholder prompt generation derives its language from the selected voice
   onTestFinished(closeRehearsalTestServer)
 
   stubDeepSeekClient(fastify, async () => {
-    const content = JSON.stringify({
-      ...request,
-      stakeholderName: 'Rafael',
-      stakeholderDescription: 'Organiza a agenda.',
-      firstMessage: 'Olá.',
-      naturalConversationGuidance: 'Use linguagem cotidiana.',
-    })
+    const content = JSON.stringify(buildModelDraft())
     return Response.json({ choices: [{ message: { content } }] })
   })
 
@@ -129,11 +249,8 @@ test('stakeholder prompt generation derives its language from the selected voice
   assert.equal(portuguese.isOk(), true)
   assert.equal(english.isOk(), true)
   if (portuguese.isErr() || english.isErr()) return
-  assert.match(
-    portuguese.value.systemPrompt,
-    /Responda em Português Brasileiro/,
-  )
-  assert.match(english.value.systemPrompt, /Reply in US English/)
+  assert.match(portuguese.value.systemPrompt, /^# Quem você é/)
+  assert.match(english.value.systemPrompt, /^# Who you are/)
 })
 
 test('stakeholder prompt generation tells the model the voice gender the persona must match', () => {
@@ -162,7 +279,7 @@ for (const locale of ['pt-BR', 'en-US'] as const) {
         }),
       )
       const cue = input.conversationBehaviorGuidance
-      assert.match(cue, locale === 'pt-BR' ? /cliente leigo/ : /novice client/)
+      assert.match(cue, locale === 'pt-BR' ? /^Jeito: / : /^Vibe: /)
       cues.add(cue)
       const draft = compileStakeholderPromptAuthoringResult(
         brief,
@@ -170,11 +287,16 @@ for (const locale of ['pt-BR', 'en-US'] as const) {
           stakeholderName: 'N'.repeat(160),
           stakeholderRole: 'R'.repeat(160),
           stakeholderDescription: 'D'.repeat(500),
-          firstMessage: 'F'.repeat(1000),
-          naturalConversationGuidance: 'G'.repeat(1200),
+          interviewTopic: 'T'.repeat(300),
+          characterBackground: 'C'.repeat(700),
+          personalWant: 'W'.repeat(400),
+          speakingStyle: 'G'.repeat(700),
+          scene: 'E'.repeat(400),
           businessScenario: 'S'.repeat(2000),
           discoverableInformation: 'I'.repeat(2000),
           additionalBoundaries: 'B'.repeat(1000),
+          firstMessage: 'F'.repeat(1000),
+          sampleReplies: 'X'.repeat(800),
         },
         locale,
       )
@@ -189,13 +311,11 @@ for (const locale of ['pt-BR', 'en-US'] as const) {
       )
       assert.match(
         prompt,
-        locale === 'pt-BR'
-          ? /Não afirme nem negue/
-          : /Neither confirm nor deny/,
+        locale === 'pt-BR' ? /# O que não muda/ : /# What stays fixed/,
       )
       assert.doesNotMatch(
         prompt,
-        locale === 'pt-BR' ? /How to reply/ : /Você é|Como responder/,
+        locale === 'pt-BR' ? /How you talk|Vibe:/ : /Você é|Como você fala|Jeito:/,
       )
     }
     assert.equal(

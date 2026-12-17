@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="Clínica: agenda com horário em conflito, telefone e relógio na recepção">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#DDF7F0"/><stop offset="1" stop-color="#C4E4F7"/></linearGradient>
+    <linearGradient id="desk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5FB8C9"/><stop offset="1" stop-color="#3F95AE"/></linearGradient>
+    <linearGradient id="head" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2FB59A"/><stop offset="1" stop-color="#3C9BD6"/></linearGradient>
+    <linearGradient id="phone" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8B7CF6"/><stop offset="1" stop-color="#5B8DEF"/></linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <circle cx="560" cy="300" r="70" fill="#fff" opacity=".25"/>
+  <circle cx="70" cy="60" r="36" fill="#fff" opacity=".4"/>
+  <!-- clock -->
+  <circle cx="520" cy="92" r="46" fill="#fff"/>
+  <circle cx="520" cy="92" r="46" fill="none" stroke="#3C9BD6" stroke-width="6"/>
+  <g stroke="#B5C7D6" stroke-width="4" stroke-linecap="round"><path d="M520 54v8M520 122v8M482 92h8M550 92h8"/></g>
+  <path d="M520 92V68" stroke="#24415C" stroke-width="5" stroke-linecap="round"/>
+  <path d="M520 92l18 12" stroke="#E0365B" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="520" cy="92" r="5" fill="#24415C"/>
+  <!-- desk -->
+  <rect x="0" y="282" width="640" height="78" fill="url(#desk)"/>
+  <rect x="0" y="272" width="640" height="14" rx="4" fill="#8FD3DD"/>
+  <!-- calendar board -->
+  <ellipse cx="260" cy="278" rx="170" ry="8" fill="#000" opacity=".08"/>
+  <rect x="96" y="58" width="328" height="210" rx="18" fill="#fff"/>
+  <path d="M96 76a18 18 0 0 1 18-18h292a18 18 0 0 1 18 18v26H96z" fill="url(#head)"/>
+  <circle cx="132" cy="80" r="6" fill="#fff" opacity=".9"/><circle cx="388" cy="80" r="6" fill="#fff" opacity=".9"/>
+  <rect x="236" y="72" width="48" height="16" rx="8" fill="#fff" opacity=".9"/>
+  <g fill="#EEF3F8">
+    <rect x="116" y="118" width="88" height="30" rx="8"/><rect x="216" y="118" width="88" height="30" rx="8"/><rect x="316" y="118" width="88" height="30" rx="8"/>
+    <rect x="116" y="158" width="88" height="30" rx="8"/><rect x="316" y="158" width="88" height="30" rx="8"/>
+    <rect x="116" y="198" width="88" height="30" rx="8"/><rect x="216" y="198" width="88" height="30" rx="8"/>
+  </g>
+  <rect x="116" y="118" width="88" height="30" rx="8" fill="#CDEFE4"/>
+  <rect x="316" y="198" width="88" height="30" rx="8" fill="#DCE7FF"/>
+  <rect x="216" y="158" width="88" height="30" rx="8" fill="#FFE0E6"/>
+  <rect x="226" y="166" width="32" height="14" rx="7" fill="#F48FA6"/>
+  <rect x="262" y="166" width="32" height="14" rx="7" fill="#F48FA6" opacity=".7"/>
+  <path d="M136 133l8 7 14-14" stroke="#2FB59A" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="300" cy="156" r="13" fill="#E0365B"/>
+  <path d="M300 149v8" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><circle cx="300" cy="162.5" r="2" fill="#fff"/>
+  <path d="M130 248h120M130 258h80" stroke="#E3EAF2" stroke-width="5" stroke-linecap="round"/>
+  <!-- medical badge -->
+  <circle cx="424" cy="58" r="22" fill="#fff"/>
+  <path d="M418 46h12v6h6v12h-6v6h-12v-6h-6V52h6z" fill="#2FB59A"/>
+  <!-- desk phone -->
+  <ellipse cx="530" cy="280" rx="64" ry="7" fill="#000" opacity=".1"/>
+  <path d="M476 276l10-48a14 14 0 0 1 14-11h60a14 14 0 0 1 14 11l10 48z" fill="#F7FAFD"/>
+  <rect x="502" y="232" width="56" height="34" rx="6" fill="#E3EAF2"/>
+  <g fill="#9FB3C8"><circle cx="514" cy="242" r="3.5"/><circle cx="530" cy="242" r="3.5"/><circle cx="546" cy="242" r="3.5"/><circle cx="514" cy="256" r="3.5"/><circle cx="530" cy="256" r="3.5"/><circle cx="546" cy="256" r="3.5"/></g>
+  <path d="M480 206q50-26 100 0l-6 14q-10 2-18-4l-2-8q-24-8-48 0l-2 8q-8 6-18 4z" fill="url(#phone)"/>
+  <g stroke="#3C9BD6" stroke-width="4" fill="none" stroke-linecap="round" opacity=".8"><path d="M596 186q10 10 0 22"/><path d="M606 178q18 18 0 38"/></g>
+</svg>

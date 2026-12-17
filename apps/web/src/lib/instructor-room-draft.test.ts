@@ -503,6 +503,7 @@ describe("Instructor Room case templates", () => {
 	const TEMPLATE_COMMAND = {
 		type: INSTRUCTOR_ROOM_DRAFT_COMMAND.APPLY_CASE_TEMPLATE,
 		roomName: "Modelo",
+		stakeholderName: "Zé",
 		promptAuthoring: {
 			businessScenario: "Cenário do modelo.",
 			stakeholderRole: "Gerente",
@@ -512,6 +513,7 @@ describe("Instructor Room case templates", () => {
 			conversationBehaviorPreset:
 				STAKEHOLDER_CONVERSATION_BEHAVIOR_PRESET.SKEPTICAL_NOVICE,
 		},
+		replaceableNames: ["Outro modelo", "Joe"],
 	} as const;
 
 	it("fills the case and invalidates an in-flight generation's inputs", () => {
@@ -525,15 +527,78 @@ describe("Instructor Room case templates", () => {
 		);
 	});
 
-	it("suggests a name only when none is typed", () => {
-		const blank = applyCommands(createSavedEditorState(), {
-			type: INSTRUCTOR_ROOM_DRAFT_COMMAND.UPDATE_ROOM_DETAILS,
-			change: { name: "" },
+	it("suggests names only where none is typed", () => {
+		const blank = applyCommands(
+			createSavedEditorState(),
+			{
+				type: INSTRUCTOR_ROOM_DRAFT_COMMAND.UPDATE_ROOM_DETAILS,
+				change: { name: "" },
+			},
+			{
+				type: INSTRUCTOR_ROOM_DRAFT_COMMAND.UPDATE_STAKEHOLDER,
+				change: { stakeholderName: " " },
+			},
+		);
+		const suggested = applyCommands(blank, TEMPLATE_COMMAND).draft;
+		expect(suggested.name).toBe("Modelo");
+		expect(suggested.stakeholder.stakeholderName).toBe("Zé");
+		const typed = applyCommands(
+			createSavedEditorState(),
+			TEMPLATE_COMMAND,
+		).draft;
+		expect(typed.name).toBe("Clínica");
+		expect(typed.stakeholder.stakeholderName).toBe("Ana");
+	});
+
+	it("replaces names an earlier template suggested", () => {
+		const earlier = applyCommands(
+			createSavedEditorState(),
+			{
+				type: INSTRUCTOR_ROOM_DRAFT_COMMAND.UPDATE_ROOM_DETAILS,
+				change: { name: "Outro modelo" },
+			},
+			{
+				type: INSTRUCTOR_ROOM_DRAFT_COMMAND.UPDATE_STAKEHOLDER,
+				change: { stakeholderName: "Joe" },
+			},
+		);
+		const after = applyCommands(earlier, TEMPLATE_COMMAND).draft;
+		expect(after.name).toBe("Modelo");
+		expect(after.stakeholder.stakeholderName).toBe("Zé");
+	});
+
+	it("switches voice and avatar only when the template names them", () => {
+		const before = createSavedEditorState();
+		const kept = applyCommands(before, TEMPLATE_COMMAND).draft.stakeholder;
+		expect(kept.speechProfileId).toBe("voice-pt");
+		expect(kept.avatarAssetVersionId).toBe("avatar-1");
+		const switched = applyCommands(before, {
+			...TEMPLATE_COMMAND,
+			speechProfileId: "voice-en",
+			avatarAssetVersionId: "avatar-2",
+		}).draft.stakeholder;
+		expect(switched.speechProfileId).toBe("voice-en");
+		expect(switched.avatarAssetVersionId).toBe("avatar-2");
+	});
+});
+
+describe("Instructor Room Stakeholder name", () => {
+	it("is a generation input, so typing it makes an in-flight result stale", () => {
+		const before = createSavedEditorState();
+		const renamed = applyCommands(before, {
+			type: INSTRUCTOR_ROOM_DRAFT_COMMAND.UPDATE_STAKEHOLDER,
+			change: { stakeholderName: "Zé" },
 		});
-		expect(applyCommands(blank, TEMPLATE_COMMAND).draft.name).toBe("Modelo");
-		expect(
-			applyCommands(createSavedEditorState(), TEMPLATE_COMMAND).draft.name,
-		).toBe("Clínica");
+		expect(renamed.generationInputRevision).toBe(
+			before.generationInputRevision + 1,
+		);
+		const unchanged = applyCommands(before, {
+			type: INSTRUCTOR_ROOM_DRAFT_COMMAND.UPDATE_STAKEHOLDER,
+			change: { stakeholderName: "Ana", firstMessage: "Oi." },
+		});
+		expect(unchanged.generationInputRevision).toBe(
+			before.generationInputRevision,
+		);
 	});
 });
 

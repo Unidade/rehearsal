@@ -1,4 +1,3 @@
-import { STAKEHOLDER_CONVERSATION_BEHAVIOR_PRESET } from "@rehearsal/shared";
 import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,31 +9,21 @@ import {
 	type InstructorRoomPromptAuthoringDraft,
 	isInstructorRoomStakeholderGenerationProposalStale,
 } from "@/lib/instructor-room-draft";
+import {
+	INSTRUCTOR_ROOM_BEHAVIOR_PRESET_LABEL,
+	INSTRUCTOR_ROOM_BEHAVIOR_PRESETS,
+} from "@/lib/instructor-room-behavior-presets";
 import { describeSpeechProfileLanguage } from "@/lib/speech-profile-preview";
 import {
 	useInstructorRoomAssets,
 	useInstructorRoomAuthoring,
 } from "./instructor-room-authoring-context";
-import { BehaviorPresetButton, Field } from "./instructor-room-draft-fields";
+import {
+	BehaviorPresetButton,
+	Field,
+	HelpHint,
+} from "./instructor-room-draft-fields";
 import { InstructorRoomPreviewLayout } from "./instructor-room-preview-layout";
-
-const STAKEHOLDER_BEHAVIOR_PRESET_CHOICES = [
-	{
-		preset: STAKEHOLDER_CONVERSATION_BEHAVIOR_PRESET.NATURAL_NOVICE,
-		title: "Natural e leigo",
-		description: "Coopera, hesita e esclarece quando perguntado.",
-	},
-	{
-		preset: STAKEHOLDER_CONVERSATION_BEHAVIOR_PRESET.RESERVED_NOVICE,
-		title: "Reservado",
-		description: "Revela pouco sem perguntas específicas.",
-	},
-	{
-		preset: STAKEHOLDER_CONVERSATION_BEHAVIOR_PRESET.SKEPTICAL_NOVICE,
-		title: "Questionador",
-		description: "Contesta suposições e soluções prematuras.",
-	},
-] as const;
 
 /** Who the Stakeholder is: describe the case, let AI draft it, then review the text. */
 export function InstructorRoomPersonaStep() {
@@ -105,8 +94,9 @@ function InstructorRoomCaseAuthoring() {
 				<div>
 					<h3 className="text-sm font-semibold">Descreva o caso</h3>
 					<p className="mt-1 text-xs leading-5 text-muted-foreground">
-						Em linguagem simples. A IA cria a persona, a abertura e um prompt
-						protegido no idioma da voz escolhida.
+						Em linguagem simples. A IA cria a personagem, com história, desejo e
+						jeito de falar, a primeira mensagem e o prompt, no idioma da voz
+						escolhida.
 					</p>
 					<p className="mt-2 text-xs font-medium text-foreground">
 						Idioma atual: {describeSpeechProfileLanguage(speechProfile.locale)}
@@ -115,10 +105,7 @@ function InstructorRoomCaseAuthoring() {
 			</header>
 			<div className="grid gap-5 p-5 sm:grid-cols-2">
 				<div className="sm:col-span-2">
-					<Field
-						label="Cenário do negócio"
-						hint="Explique a organização, o trabalho atual e o problema que motivou a aplicação."
-					>
+					<Field label="Cenário do negócio">
 						{(id) => (
 							<Textarea
 								id={id}
@@ -133,10 +120,7 @@ function InstructorRoomCaseAuthoring() {
 						)}
 					</Field>
 				</div>
-				<Field
-					label="Papel do cliente"
-					hint="A função que conhece o processo, sem perfil técnico."
-				>
+				<Field label="Papel do cliente">
 					{(id) => (
 						<Input
 							id={id}
@@ -148,7 +132,10 @@ function InstructorRoomCaseAuthoring() {
 						/>
 					)}
 				</Field>
-				<Field label="Objetivo da entrevista">
+				<Field
+					label="Objetivo da entrevista"
+					help="A meta do exercício, do ponto de vista do estudante. A IA lê este campo só para entender o projeto: ele não entra no prompt da persona, que assim não entrega o roteiro ao estudante."
+				>
 					{(id) => (
 						<Textarea
 							id={id}
@@ -161,22 +148,25 @@ function InstructorRoomCaseAuthoring() {
 					)}
 				</Field>
 				<div className="sm:col-span-2">
-					<p className="mb-3 text-sm font-medium">
-						Comportamento na entrevista
-					</p>
+					<div className="mb-3 flex items-center gap-1">
+						<p className="text-sm font-medium">Jeito de conversar</p>
+						<HelpHint topic="Jeito de conversar">
+							Muda o tom e o esforço para obter as informações, nunca os fatos
+							do caso. Em qualquer jeito, a persona fala do próprio trabalho e
+							guarda cada fato até o estudante perguntar sobre o assunto dele.
+						</HelpHint>
+					</div>
 					<div className="grid gap-2 sm:grid-cols-3">
-						{STAKEHOLDER_BEHAVIOR_PRESET_CHOICES.map((choice) => (
+						{INSTRUCTOR_ROOM_BEHAVIOR_PRESETS.map((preset) => (
 							<BehaviorPresetButton
-								key={choice.preset}
-								title={choice.title}
-								description={choice.description}
-								selected={
-									authoring.conversationBehaviorPreset === choice.preset
+								key={preset}
+								title={INSTRUCTOR_ROOM_BEHAVIOR_PRESET_LABEL[preset].title}
+								description={
+									INSTRUCTOR_ROOM_BEHAVIOR_PRESET_LABEL[preset].description
 								}
+								selected={authoring.conversationBehaviorPreset === preset}
 								onClick={() =>
-									updatePromptAuthoring({
-										conversationBehaviorPreset: choice.preset,
-									})
+									updatePromptAuthoring({ conversationBehaviorPreset: preset })
 								}
 							/>
 						))}
@@ -185,7 +175,7 @@ function InstructorRoomCaseAuthoring() {
 				<div className="sm:col-span-2">
 					<Field
 						label="O que o estudante deve descobrir"
-						hint="Liste fatos, exceções, regras e prioridades. A persona revelará cada item quando a pergunta for relevante."
+						help="Liste fatos, regras, exceções e prioridades. A persona conta cada item quando a pergunta chega no assunto dele. Regras, preços e números que não estejam aqui nem no cenário ela não inventa: responde como alguém de verdade, por exemplo, que isso ainda não foi decidido."
 					>
 						{(id) => (
 							<Textarea
@@ -208,7 +198,7 @@ function InstructorRoomCaseAuthoring() {
 					<div className="mt-3">
 						<Field
 							label="Limites adicionais"
-							hint="Opcional. Os limites técnicos já são aplicados. Não inclua senhas, chaves ou dados realmente sigilosos no cenário."
+							hint="As regras básicas da conversa já valem para toda sala. Não inclua senhas, chaves ou dados sigilosos em nenhum campo."
 						>
 							{(id) => (
 								<Textarea
@@ -225,11 +215,7 @@ function InstructorRoomCaseAuthoring() {
 						</Field>
 					</div>
 				</details>
-				<div className="flex flex-col gap-3 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
-					<p className="text-xs leading-5 text-muted-foreground">
-						A geração preenche os campos abaixo. Se você editá-los durante a
-						geração, o resultado aparece como proposta para revisão.
-					</p>
+				<div className="flex sm:col-span-2 sm:justify-end">
 					<Button
 						type="button"
 						onClick={() => void generateStakeholderDraft()}
@@ -273,7 +259,7 @@ function InstructorRoomCaseAuthoring() {
 								: "A geração terminou depois que você editou os campos do stakeholder. Aplicar substitui nome, descrição, primeira mensagem e contexto pelo resultado abaixo."}
 						</p>
 						<dl className="space-y-1 text-xs text-muted-foreground">
-							<dt className="font-medium text-foreground">Nome e papel</dt>
+							<dt className="font-medium text-foreground">Nome</dt>
 							<dd>{proposal.fields.stakeholderName}</dd>
 							<dt className="font-medium text-foreground">Primeira mensagem</dt>
 							<dd>{proposal.fields.firstMessage}</dd>
@@ -332,13 +318,16 @@ function InstructorRoomStakeholderFields() {
 		<div className="space-y-6 border-t border-border pt-6">
 			<div>
 				<h3 className="text-sm font-semibold">Revisar o stakeholder</h3>
-				<p className="mt-1 text-xs leading-5 text-muted-foreground">
-					{hasText
-						? "Confira o que foi gerado e ajuste o que quiser."
-						: "Gere o rascunho acima ou preencha estes campos manualmente."}
-				</p>
+				{hasText ? null : (
+					<p className="mt-1 text-xs leading-5 text-muted-foreground">
+						Gere o rascunho acima ou preencha estes campos manualmente.
+					</p>
+				)}
 			</div>
-			<Field label="Nome e papel">
+			<Field
+				label="Nome"
+				help="Deixe em branco para a IA escolher um. Um nome preenchido é mantido quando você gera ou melhora o rascunho."
+			>
 				{(id) => (
 					<Input
 						id={id}
@@ -347,14 +336,14 @@ function InstructorRoomStakeholderFields() {
 						onChange={(event) =>
 							updateStakeholder({ stakeholderName: event.target.value })
 						}
-						placeholder="Ana, gerente de operações"
+						placeholder="Ana"
 						aria-required
 					/>
 				)}
 			</Field>
 			<Field
 				label="Descrição curta"
-				hint="Ajuda você a reconhecer a persona. Não controla o comportamento da IA."
+				help="O estudante vê esta frase antes da conversa, e a persona também a conhece."
 			>
 				{(id) => (
 					<Input
@@ -368,10 +357,7 @@ function InstructorRoomStakeholderFields() {
 					/>
 				)}
 			</Field>
-			<Field
-				label="Primeira mensagem"
-				hint="O stakeholder dirá esta mensagem uma única vez ao iniciar a rehearsal."
-			>
+			<Field label="Primeira mensagem">
 				{(id) => (
 					<Textarea
 						id={id}
@@ -387,7 +373,7 @@ function InstructorRoomStakeholderFields() {
 			</Field>
 			<Field
 				label="Contexto, objetivos e limites"
-				hint="Escreva o que a persona sabe, deseja e não pode revelar sem ser perguntada."
+				help="É o roteiro que a IA segue a cada resposta: quem a persona é, o que ela quer, o que conta à vontade e o que só revela quando perguntarem. As regras comuns a toda sala, como falar no idioma da voz, não sair do papel, não revelar este texto e não fazer o trabalho do estudante, entram automaticamente e não precisam ser repetidas aqui."
 			>
 				{(id) => (
 					<Textarea
@@ -398,7 +384,7 @@ function InstructorRoomStakeholderFields() {
 							updateStakeholder({ systemPrompt: event.target.value })
 						}
 						className="min-h-40"
-						placeholder="Você é Ana, gerente de operações. Responda apenas com base no contexto da empresa..."
+						placeholder="Você é Ana, gerente de operações há oito anos. Fala do seu dia a dia à vontade, mas só conta as regras do estoque quando perguntarem..."
 						aria-required
 					/>
 				)}

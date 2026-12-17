@@ -104,7 +104,7 @@ export function InstructorRoomReviewStep() {
 				step={INSTRUCTOR_ROOM_DRAFT_STEP.PERSONA}
 				onEdit={goToStep}
 			>
-				<ReviewRow label="Nome e papel">
+				<ReviewRow label="Nome">
 					{stakeholder.stakeholderName || "—"}
 				</ReviewRow>
 				<ReviewRow label="Primeira mensagem">

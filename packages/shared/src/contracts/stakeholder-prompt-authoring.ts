@@ -9,7 +9,7 @@ export const StakeholderPromptAuthoringRequestSchema =
 			stakeholderName: z.string().trim().max(160).default(""),
 			stakeholderDescription: z.string().trim().max(500).default(""),
 			firstMessage: z.string().trim().max(1_000).default(""),
-			systemPrompt: z.string().trim().max(8_000).default(""),
+			systemPrompt: z.string().trim().max(12_000).default(""),
 		})
 		.strict()
 		.optional(),
@@ -19,7 +19,7 @@ export const StakeholderPromptAuthoringResultSchema = z.object({
 	stakeholderName: z.string().trim().min(1).max(160),
 	stakeholderDescription: z.string().trim().min(1).max(500),
 	firstMessage: z.string().trim().min(1).max(1_000),
-	systemPrompt: z.string().trim().min(1).max(8_000),
+	systemPrompt: z.string().trim().min(1).max(12_000),
 });
 
 export type StakeholderPromptAuthoringRequest = z.infer<
