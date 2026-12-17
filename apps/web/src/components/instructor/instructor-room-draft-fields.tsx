@@ -20,7 +20,7 @@ export function BehaviorPresetButton({
 			aria-pressed={selected}
 			onClick={onClick}
 			className={cn(
-				"rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40",
+				"flex flex-col items-start justify-start rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40",
 				selected
 					? "border-foreground bg-background"
 					: "border-border bg-background/50 hover:bg-background",

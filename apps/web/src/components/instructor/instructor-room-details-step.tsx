@@ -1,12 +1,30 @@
 import { CalendarClock, Check, LayoutTemplate } from "lucide-react";
+import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import {
 	INSTRUCTOR_ROOM_DRAFT_COMMAND,
 	type InstructorRoomDraft,
 } from "@/lib/instructor-room-draft";
-import { INSTRUCTOR_ROOM_TEMPLATES } from "@/lib/instructor-room-templates";
+import { INSTRUCTOR_ROOM_BEHAVIOR_PRESET_LABEL } from "@/lib/instructor-room-behavior-presets";
+import {
+	chooseInstructorRoomTemplateAssets,
+	findInstructorRoomAppliedTemplate,
+	INSTRUCTOR_ROOM_TEMPLATE_LOCALES,
+	INSTRUCTOR_ROOM_TEMPLATE_SUGGESTED_NAMES,
+	INSTRUCTOR_ROOM_TEMPLATES,
+	type InstructorRoomTemplate,
+	type InstructorRoomTemplateLocale,
+} from "@/lib/instructor-room-templates";
 import { cn } from "@/lib/utils";
-import { useInstructorRoomAuthoring } from "./instructor-room-authoring-context";
+import {
+	useInstructorRoomAssets,
+	useInstructorRoomAuthoring,
+} from "./instructor-room-authoring-context";
+
+const INSTRUCTOR_ROOM_TEMPLATE_LOCALE_LABEL = {
+	"pt-BR": "Português",
+	"en-US": "English",
+} as const satisfies Record<InstructorRoomTemplateLocale, string>;
 import { Field } from "./instructor-room-draft-fields";
 
 /** Room name, due date in its authoring zone, and conversation duration. */
@@ -110,21 +128,48 @@ export function InstructorRoomDetailsStep() {
 
 /** Optional starting cases; shown until the Instructor has written a case of their own. */
 function InstructorRoomTemplatePicker() {
+	const assets = useInstructorRoomAssets();
 	const businessScenario = useInstructorRoomAuthoring(
 		(state) => state.editor.draft.promptAuthoring.businessScenario,
 	);
-	const hasStakeholderText = useInstructorRoomAuthoring(
-		(state) => state.editor.draft.stakeholder.systemPrompt.trim().length > 0,
+	const stakeholder = useInstructorRoomAuthoring(
+		(state) => state.editor.draft.stakeholder,
 	);
+	const hasStakeholderText = stakeholder.systemPrompt.trim().length > 0;
 	const applyDraftCommand = useInstructorRoomAuthoring(
 		(state) => state.applyDraftCommand,
 	);
-	const appliedTemplate = INSTRUCTOR_ROOM_TEMPLATES.find(
-		(template) =>
-			template.promptAuthoring.businessScenario === businessScenario,
-	);
-	if (!appliedTemplate && (businessScenario.trim() || hasStakeholderText))
-		return null;
+	const applied = findInstructorRoomAppliedTemplate(businessScenario);
+	const voiceLocale = assets.speechProfiles.find(
+		(profile) => profile.id === stakeholder.speechProfileId,
+	)?.locale;
+	const [chosenLocale, setChosenLocale] =
+		useState<InstructorRoomTemplateLocale | null>(null);
+	const locale: InstructorRoomTemplateLocale =
+		chosenLocale ??
+		applied?.locale ??
+		(voiceLocale === "en-US" ? "en-US" : "pt-BR");
+	if (!applied && (businessScenario.trim() || hasStakeholderText)) return null;
+
+	const applyTemplate = (template: InstructorRoomTemplate) => {
+		const templateCase = template.cases[locale];
+		applyDraftCommand({
+			type: INSTRUCTOR_ROOM_DRAFT_COMMAND.APPLY_CASE_TEMPLATE,
+			roomName: templateCase.roomName,
+			stakeholderName: templateCase.stakeholderName,
+			promptAuthoring: {
+				...templateCase.promptAuthoring,
+				conversationBehaviorPreset: template.conversationBehaviorPreset,
+			},
+			replaceableNames: INSTRUCTOR_ROOM_TEMPLATE_SUGGESTED_NAMES,
+			...chooseInstructorRoomTemplateAssets(
+				template,
+				locale,
+				stakeholder,
+				assets,
+			),
+		});
+	};
 
 	return (
 		<fieldset>
@@ -133,38 +178,72 @@ function InstructorRoomTemplatePicker() {
 				Começar de um modelo{" "}
 				<span className="font-normal text-muted-foreground">(opcional)</span>
 			</legend>
-			<p className="mb-3 text-xs leading-5 text-muted-foreground">
-				Preenche o caso da etapa Persona. Você revisa e ajusta tudo antes de
-				criar a sala.
-			</p>
-			<div className="grid gap-2 sm:grid-cols-3">
+			<div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+				<p className="max-w-prose text-xs leading-5 text-muted-foreground">
+					Preenche o caso da etapa Persona, o nome, a voz no idioma escolhido e
+					um avatar. Você revisa e ajusta tudo antes de criar a sala.
+				</p>
+				<fieldset className="inline-flex shrink-0 rounded-full border border-border bg-background/60 p-0.5 text-xs">
+					<legend className="sr-only">Idioma do modelo</legend>
+					{INSTRUCTOR_ROOM_TEMPLATE_LOCALES.map((option) => (
+						<button
+							key={option}
+							type="button"
+							aria-pressed={locale === option}
+							onClick={() => setChosenLocale(option)}
+							className={cn(
+								"rounded-full px-3 py-1 transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40",
+								locale === option
+									? "bg-foreground text-background"
+									: "text-muted-foreground hover:text-foreground",
+							)}
+						>
+							{INSTRUCTOR_ROOM_TEMPLATE_LOCALE_LABEL[option]}
+						</button>
+					))}
+				</fieldset>
+			</div>
+			<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
 				{INSTRUCTOR_ROOM_TEMPLATES.map((template) => {
-					const applied = template.id === appliedTemplate?.id;
+					const templateCase = template.cases[locale];
+					const selected = template.id === applied?.template.id;
 					return (
 						<button
 							key={template.id}
 							type="button"
-							aria-pressed={applied}
-							onClick={() =>
-								applyDraftCommand({
-									type: INSTRUCTOR_ROOM_DRAFT_COMMAND.APPLY_CASE_TEMPLATE,
-									roomName: template.roomName,
-									promptAuthoring: template.promptAuthoring,
-								})
-							}
+							aria-pressed={selected}
+							onClick={() => applyTemplate(template)}
 							className={cn(
-								"rounded-xl border p-3 text-left transition-colors focus-visible:ring-3 focus-visible:ring-ring/40",
-								applied
+								"group flex flex-col overflow-hidden rounded-xl border p-0 text-left transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40",
+								selected
 									? "border-foreground bg-background"
 									: "border-border bg-background/50 hover:bg-background",
 							)}
 						>
-							<strong className="flex items-center justify-between gap-2 text-sm font-medium">
-								{template.title}
-								{applied ? <Check className="size-3.5" /> : null}
-							</strong>
-							<span className="mt-1 block text-xs leading-5 text-muted-foreground">
-								{template.description}
+							<img
+								src={template.imagePath}
+								alt=""
+								width={320}
+								height={160}
+								loading="lazy"
+								className="aspect-[2/1] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+							/>
+							<span className="block p-3">
+								<strong className="flex items-center justify-between gap-2 text-sm font-medium">
+									{templateCase.title}
+									{selected ? <Check className="size-3.5 shrink-0" /> : null}
+								</strong>
+								<span className="mt-1 block text-xs leading-5 text-muted-foreground">
+									{templateCase.description}
+								</span>
+								<span className="mt-2 inline-flex rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+									{templateCase.stakeholderName} ·{" "}
+									{
+										INSTRUCTOR_ROOM_BEHAVIOR_PRESET_LABEL[
+											template.conversationBehaviorPreset
+										].title
+									}
+								</span>
 							</span>
 						</button>
 					);

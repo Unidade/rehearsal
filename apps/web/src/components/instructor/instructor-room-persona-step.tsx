@@ -1,4 +1,3 @@
-import { STAKEHOLDER_CONVERSATION_BEHAVIOR_PRESET } from "@rehearsal/shared";
 import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +9,10 @@ import {
 	type InstructorRoomPromptAuthoringDraft,
 	isInstructorRoomStakeholderGenerationProposalStale,
 } from "@/lib/instructor-room-draft";
+import {
+	INSTRUCTOR_ROOM_BEHAVIOR_PRESET_LABEL,
+	INSTRUCTOR_ROOM_BEHAVIOR_PRESETS,
+} from "@/lib/instructor-room-behavior-presets";
 import { describeSpeechProfileLanguage } from "@/lib/speech-profile-preview";
 import {
 	useInstructorRoomAssets,
@@ -17,24 +20,6 @@ import {
 } from "./instructor-room-authoring-context";
 import { BehaviorPresetButton, Field } from "./instructor-room-draft-fields";
 import { InstructorRoomPreviewLayout } from "./instructor-room-preview-layout";
-
-const STAKEHOLDER_BEHAVIOR_PRESET_CHOICES = [
-	{
-		preset: STAKEHOLDER_CONVERSATION_BEHAVIOR_PRESET.NATURAL_NOVICE,
-		title: "Natural e leigo",
-		description: "Coopera, hesita e esclarece quando perguntado.",
-	},
-	{
-		preset: STAKEHOLDER_CONVERSATION_BEHAVIOR_PRESET.RESERVED_NOVICE,
-		title: "Reservado",
-		description: "Revela pouco sem perguntas específicas.",
-	},
-	{
-		preset: STAKEHOLDER_CONVERSATION_BEHAVIOR_PRESET.SKEPTICAL_NOVICE,
-		title: "Questionador",
-		description: "Contesta suposições e soluções prematuras.",
-	},
-] as const;
 
 /** Who the Stakeholder is: describe the case, let AI draft it, then review the text. */
 export function InstructorRoomPersonaStep() {
@@ -105,8 +90,9 @@ function InstructorRoomCaseAuthoring() {
 				<div>
 					<h3 className="text-sm font-semibold">Descreva o caso</h3>
 					<p className="mt-1 text-xs leading-5 text-muted-foreground">
-						Em linguagem simples. A IA cria a persona, a abertura e um prompt
-						protegido no idioma da voz escolhida.
+						Em linguagem simples. A IA cria a personagem, com história, desejo e
+						jeito de falar, a abertura e o prompt no idioma da voz escolhida. O
+						papel e o nome que você preencher são mantidos.
 					</p>
 					<p className="mt-2 text-xs font-medium text-foreground">
 						Idioma atual: {describeSpeechProfileLanguage(speechProfile.locale)}
@@ -161,22 +147,22 @@ function InstructorRoomCaseAuthoring() {
 					)}
 				</Field>
 				<div className="sm:col-span-2">
-					<p className="mb-3 text-sm font-medium">
-						Comportamento na entrevista
+					<p className="text-sm font-medium">Jeito de conversar</p>
+					<p className="mb-3 mt-1 text-xs leading-5 text-muted-foreground">
+						Muda o tom e o esforço para obter as informações, nunca os fatos do
+						caso.
 					</p>
 					<div className="grid gap-2 sm:grid-cols-3">
-						{STAKEHOLDER_BEHAVIOR_PRESET_CHOICES.map((choice) => (
+						{INSTRUCTOR_ROOM_BEHAVIOR_PRESETS.map((preset) => (
 							<BehaviorPresetButton
-								key={choice.preset}
-								title={choice.title}
-								description={choice.description}
-								selected={
-									authoring.conversationBehaviorPreset === choice.preset
+								key={preset}
+								title={INSTRUCTOR_ROOM_BEHAVIOR_PRESET_LABEL[preset].title}
+								description={
+									INSTRUCTOR_ROOM_BEHAVIOR_PRESET_LABEL[preset].description
 								}
+								selected={authoring.conversationBehaviorPreset === preset}
 								onClick={() =>
-									updatePromptAuthoring({
-										conversationBehaviorPreset: choice.preset,
-									})
+									updatePromptAuthoring({ conversationBehaviorPreset: preset })
 								}
 							/>
 						))}
@@ -273,7 +259,7 @@ function InstructorRoomCaseAuthoring() {
 								: "A geração terminou depois que você editou os campos do stakeholder. Aplicar substitui nome, descrição, primeira mensagem e contexto pelo resultado abaixo."}
 						</p>
 						<dl className="space-y-1 text-xs text-muted-foreground">
-							<dt className="font-medium text-foreground">Nome e papel</dt>
+							<dt className="font-medium text-foreground">Nome</dt>
 							<dd>{proposal.fields.stakeholderName}</dd>
 							<dt className="font-medium text-foreground">Primeira mensagem</dt>
 							<dd>{proposal.fields.firstMessage}</dd>
@@ -338,7 +324,10 @@ function InstructorRoomStakeholderFields() {
 						: "Gere o rascunho acima ou preencha estes campos manualmente."}
 				</p>
 			</div>
-			<Field label="Nome e papel">
+			<Field
+				label="Nome"
+				hint="A geração mantém o nome preenchido. Deixe em branco para a IA sugerir um."
+			>
 				{(id) => (
 					<Input
 						id={id}
@@ -347,14 +336,14 @@ function InstructorRoomStakeholderFields() {
 						onChange={(event) =>
 							updateStakeholder({ stakeholderName: event.target.value })
 						}
-						placeholder="Ana, gerente de operações"
+						placeholder="Ana"
 						aria-required
 					/>
 				)}
 			</Field>
 			<Field
 				label="Descrição curta"
-				hint="Ajuda você a reconhecer a persona. Não controla o comportamento da IA."
+				hint="O estudante vê esta frase antes da conversa, e a persona também a conhece."
 			>
 				{(id) => (
 					<Input
