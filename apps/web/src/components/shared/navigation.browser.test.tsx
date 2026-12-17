@@ -7,7 +7,7 @@ import { RehearsalViewSwitch } from "@/components/rehearsal/rehearsal-view-switc
 import { RehearsalWorkspaceLayout } from "@/components/rehearsal/rehearsal-workspace-layout";
 import { createRehearsalActivityWorkspace } from "@/lib/rehearsal-activity-workspace";
 import type { RehearsalWorkspaceView } from "@/lib/rehearsal-workspace-view";
-import { ChoiceCard, ChoiceGroup } from "./choice-group";
+import { ChoiceCard, ChoiceCheck, ChoiceGroup } from "./choice-group";
 import { Pagination } from "./pagination";
 
 function Pages() {
@@ -33,23 +33,26 @@ it("keeps pagination inside the result set", async () => {
 	await expect.element(prev).toBeDisabled();
 });
 
-function Voices({ preview }: { preview: () => void }) {
-	const [voice, setVoice] = useState("a");
+function Voices({
+	preview,
+	initial = "a",
+}: {
+	preview: () => void;
+	initial?: string | null;
+}) {
+	const [voice, setVoice] = useState(initial);
 	return (
-		<ChoiceGroup
-			aria-label="Voz"
-			value={voice}
-			onValueChange={setVoice}
-			className="grid"
-		>
-			<ChoiceCard value="a" className="">
+		<ChoiceGroup aria-label="Voz" value={voice} onValueChange={setVoice}>
+			<ChoiceCard value="a">
 				Ana
+				<ChoiceCheck />
 			</ChoiceCard>
 			<button type="button" onClick={preview}>
 				Ouvir
 			</button>
-			<ChoiceCard value="b" className="">
+			<ChoiceCard value="b">
 				Bia
+				<ChoiceCheck />
 			</ChoiceCard>
 		</ChoiceGroup>
 	);
@@ -68,6 +71,21 @@ it("keeps playback independent of keyboard selection", async () => {
 	await screen.getByRole("button", { name: "Ouvir" }).click();
 	expect(preview).toHaveBeenCalledOnce();
 	await expect.element(bia).toBeChecked();
+});
+
+it("selects no card for an unset value and marks only the chosen card", async () => {
+	const screen = await render(<Voices preview={() => {}} initial={null} />);
+	const ana = screen.getByRole("radio", { name: "Ana" });
+	const bia = screen.getByRole("radio", { name: "Bia" });
+	await expect.element(ana).not.toBeChecked();
+	await expect.element(bia).not.toBeChecked();
+	expect(ana.element().querySelector("svg")).toBeNull();
+
+	await bia.click();
+	await expect.element(bia).toBeChecked();
+	await expect.element(bia).toHaveAttribute("data-checked");
+	expect(bia.element().querySelector("svg")).not.toBeNull();
+	expect(ana.element().querySelector("svg")).toBeNull();
 });
 
 function Workspace({

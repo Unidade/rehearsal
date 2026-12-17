@@ -1,6 +1,10 @@
 import type { RehearsalAssetCatalog } from "@rehearsal/shared/contracts/rehearsal-asset";
-import { Check, Mars, Search, UserRound, Venus } from "lucide-react";
-import { ChoiceCard, ChoiceGroup } from "@/components/shared/choice-group";
+import { Mars, Search, UserRound, Venus } from "lucide-react";
+import {
+	ChoiceCard,
+	ChoiceCheck,
+	ChoiceGroup,
+} from "@/components/shared/choice-group";
 import { Input } from "@/components/ui/input";
 import { filterInstructorRoomAvatars } from "@/lib/instructor-room-avatar-filter";
 import { INSTRUCTOR_ROOM_DRAFT_COMMAND } from "@/lib/instructor-room-draft";
@@ -157,18 +161,12 @@ export function InstructorRoomAvatarChoices() {
 				className="grid max-h-[26rem] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2"
 			>
 				{visible.map((avatar) => {
-					const isSelected = avatar.id === selectedAvatarId;
 					const GenderIcon = AVATAR_GENDER_ICON[avatar.gender];
 					return (
 						<ChoiceCard
 							key={avatar.id}
 							value={avatar.id}
-							className={cn(
-								"rounded-xl border p-3 text-left transition-colors focus-visible:ring-3 focus-visible:ring-ring/40",
-								isSelected
-									? "border-foreground bg-secondary"
-									: "border-border hover:bg-secondary/60",
-							)}
+							className="rounded-xl border border-border p-3 transition-colors hover:bg-secondary/60 data-checked:border-foreground data-checked:bg-secondary"
 						>
 							<span className="flex items-center gap-2 text-sm font-medium">
 								<GenderIcon
@@ -177,7 +175,7 @@ export function InstructorRoomAvatarChoices() {
 									role="img"
 								/>
 								<span className="min-w-0 flex-1">{avatar.label}</span>
-								{isSelected ? <Check className="size-3.5 shrink-0" /> : null}
+								<ChoiceCheck />
 							</span>
 							{avatar.description ? (
 								<span className="mt-1 block pl-6 text-xs leading-5 text-muted-foreground">

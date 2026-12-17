@@ -1,6 +1,10 @@
 import type { SpeechProfile } from "@rehearsal/shared/contracts/rehearsal-asset";
-import { AudioLines, Check, Play, Square } from "lucide-react";
-import { ChoiceCard, ChoiceGroup } from "@/components/shared/choice-group";
+import { AudioLines, Play, Square } from "lucide-react";
+import {
+	ChoiceCard,
+	ChoiceCheck,
+	ChoiceGroup,
+} from "@/components/shared/choice-group";
 import { Spinner } from "@/components/ui/spinner";
 import {
 	describeSpeechProfileGender,
@@ -48,7 +52,6 @@ export function InstructorRoomVoiceChoices({
 				className="grid gap-2 sm:grid-cols-2"
 			>
 				{speechProfiles.map((profile) => {
-					const selected = profile.id === selectedSpeechProfileId;
 					const active = isSpeechProfilePreviewSampleActive(
 						playback,
 						profile.id,
@@ -64,20 +67,15 @@ export function InstructorRoomVoiceChoices({
 					return (
 						<div
 							key={profile.id}
-							className={cn(
-								"relative flex items-center gap-3 rounded-xl border p-3 transition-colors",
-								selected
-									? "border-foreground bg-secondary"
-									: "border-border hover:bg-secondary/60",
-							)}
+							className="relative flex items-center gap-3 rounded-xl border border-border p-3 transition-colors hover:bg-secondary/60 has-data-checked:border-foreground has-data-checked:bg-secondary"
 						>
 							<ChoiceCard
 								value={profile.id}
-								className="min-w-0 flex-1 rounded-lg text-left after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-3 focus-visible:after:ring-ring/40"
+								className="flex-1 rounded-lg after:absolute after:inset-0 after:rounded-xl focus-visible:ring-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/40"
 							>
 								<span className="flex items-center gap-1.5 text-sm font-medium">
 									{profile.voiceName}
-									{selected ? <Check className="size-3.5" /> : null}
+									<ChoiceCheck />
 								</span>
 								<span className="mt-0.5 block text-xs text-muted-foreground">
 									{describeSpeechProfileLanguage(profile.locale)} ·{" "}

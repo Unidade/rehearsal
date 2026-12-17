@@ -1,14 +1,13 @@
-"use client";
-
 import { AlertDialog } from "@base-ui/react/alert-dialog";
-import type { FormEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /**
  * A modal confirmation for a destructive step. It replaces `window.confirm`,
  * which Chrome may suppress — answering `false` and dropping the click without
- * telling anyone.
+ * telling anyone. The body is a form, so a field in `children` confirms on
+ * Enter after browser validation.
  */
 export function ConfirmDialog({
 	open,
@@ -22,7 +21,6 @@ export function ConfirmDialog({
 	pendingLabel = "Salvando...",
 	onConfirm,
 	children,
-	asForm = false,
 	error,
 }: {
 	open: boolean;
@@ -37,11 +35,6 @@ export function ConfirmDialog({
 	onConfirm: () => void;
 	/** Extra detail rendered between the description and the actions. */
 	children?: ReactNode;
-	/**
-	 * Wraps the body in a form so a field inside `children` confirms on Enter
-	 * and browser validation runs before `onConfirm`.
-	 */
-	asForm?: boolean;
 	/** A failure from the confirmed action, shown without closing the dialog. */
 	error?: string | null;
 }) {
@@ -67,10 +60,11 @@ export function ConfirmDialog({
 					<AlertDialog.Description className="mt-2 text-sm leading-6 text-muted-foreground">
 						{description}
 					</AlertDialog.Description>
-					<Body
-						asForm={asForm}
+					<form
 						onSubmit={(event) => {
 							event.preventDefault();
+							// React bubbles through the portal into any form around the dialog.
+							event.stopPropagation();
 							onConfirm();
 						}}
 					>
@@ -91,30 +85,17 @@ export function ConfirmDialog({
 								{cancelLabel}
 							</Button>
 							<Button
-								type={asForm ? "submit" : "button"}
+								type="submit"
 								size="sm"
 								variant={destructive ? "destructive" : "default"}
 								disabled={pending}
-								onClick={asForm ? undefined : onConfirm}
 							>
 								{pending ? pendingLabel : confirmLabel}
 							</Button>
 						</div>
-					</Body>
+					</form>
 				</AlertDialog.Popup>
 			</AlertDialog.Portal>
 		</AlertDialog.Root>
 	);
-}
-
-function Body({
-	asForm,
-	onSubmit,
-	children,
-}: {
-	asForm: boolean;
-	onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-	children: ReactNode;
-}) {
-	return asForm ? <form onSubmit={onSubmit}>{children}</form> : children;
 }

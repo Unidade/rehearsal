@@ -1,6 +1,7 @@
 import { CalendarClock, Check, LayoutTemplate } from "lucide-react";
 import { useId, useState } from "react";
-import { TextField } from "@/components/shared/text-field";
+import { Field } from "@/components/ui/field";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Input } from "@/components/ui/input";
 import { INSTRUCTOR_ROOM_BEHAVIOR_PRESET_LABEL } from "@/lib/instructor-room-behavior-presets";
 import {
@@ -21,10 +22,6 @@ import {
 	useInstructorRoomAssets,
 	useInstructorRoomAuthoring,
 } from "./instructor-room-authoring-context";
-import {
-	HelpHint,
-	InstructorRoomDraftField,
-} from "./instructor-room-draft-fields";
 
 const INSTRUCTOR_ROOM_TEMPLATE_LOCALE_LABEL = {
 	"pt-BR": "Português",
@@ -54,23 +51,22 @@ export function InstructorRoomDetailsStep() {
 		<div className="space-y-6">
 			<div className="overflow-hidden rounded-2xl bg-muted/45 lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.75fr)]">
 				<div className="p-5 sm:p-7 lg:border-r lg:border-border">
-					<TextField
-						label="Nome da sala"
-						name="name"
-						value={draft.name}
-						onChange={(event) =>
-							updateRoomDetails({ name: event.target.value })
-						}
-						placeholder="Entrevista com gerente de operações"
-						aria-required
-						autoFocus
-						className="h-12 bg-background text-base"
-					/>
+					<Field label="Nome da sala">
+						<Input
+							name="name"
+							value={draft.name}
+							onValueChange={(name) => updateRoomDetails({ name })}
+							placeholder="Entrevista com gerente de operações"
+							aria-required
+							autoFocus
+							className="h-12 bg-background text-base"
+						/>
+					</Field>
 				</div>
 				<div className="min-w-0 space-y-6 border-t border-border p-5 sm:p-7 lg:border-t-0">
-					<InstructorRoomDraftField
+					<Field
 						label="Prazo final"
-						hint={`Fuso horário: ${draft.authoringTimezone}.`}
+						description={`Fuso horário: ${draft.authoringTimezone}.`}
 					>
 						<div className="relative min-w-0">
 							<CalendarClock className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -78,15 +74,15 @@ export function InstructorRoomDetailsStep() {
 								name="dueAt"
 								type="datetime-local"
 								value={draft.dueAtWallTime}
-								onChange={(event) =>
-									updateRoomDetails({ dueAtWallTime: event.target.value })
+								onValueChange={(dueAtWallTime) =>
+									updateRoomDetails({ dueAtWallTime })
 								}
 								aria-required
 								className="h-12 w-full min-w-0 bg-background pl-10 text-sm tracking-normal tabular-nums"
 							/>
 						</div>
-					</InstructorRoomDraftField>
-					<InstructorRoomDraftField label="Duração máxima da conversa">
+					</Field>
+					<Field label="Duração máxima da conversa">
 						<div className="relative">
 							<Input
 								name="conversationDurationMinutes"
@@ -94,10 +90,8 @@ export function InstructorRoomDetailsStep() {
 								min={1}
 								step={1}
 								value={draft.conversationDurationMinutes}
-								onChange={(event) =>
-									updateRoomDetails({
-										conversationDurationMinutes: event.target.value,
-									})
+								onValueChange={(conversationDurationMinutes) =>
+									updateRoomDetails({ conversationDurationMinutes })
 								}
 								aria-required
 								className="h-12 bg-background pr-20 text-base tabular-nums"
@@ -106,7 +100,7 @@ export function InstructorRoomDetailsStep() {
 								minutos
 							</span>
 						</div>
-					</InstructorRoomDraftField>
+					</Field>
 				</div>
 			</div>
 			<InstructorRoomTemplatePicker />

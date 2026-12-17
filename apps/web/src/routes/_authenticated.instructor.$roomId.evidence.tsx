@@ -24,9 +24,10 @@ import {
 	INSTRUCTOR_ACTIVITY_RESPONSE_JUDGMENT_LABEL,
 	InstructorActivityResponseGradeForm,
 } from "@/components/instructor/instructor-activity-response-grade-form";
-import { TextareaField } from "@/components/shared/text-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/textarea";
 import { requireRehearsalApiData } from "@/lib/api-client";
 import { requireRouteRehearsalApiData } from "@/lib/route-api-data";
 
@@ -247,16 +248,15 @@ function RehearsalReviewForm({
 	return (
 		<form onSubmit={submit} className="space-y-2 rounded-md border p-3">
 			<p className="text-sm font-medium">Parecer sobre a conversa</p>
-			<TextareaField
-				name="strengths"
-				label="O que o estudante fez bem"
-				defaultValue={review?.strengths ?? ""}
-			/>
-			<TextareaField
-				name="improvements"
-				label="O que pode melhorar"
-				defaultValue={review?.improvements ?? ""}
-			/>
+			<Field label="O que o estudante fez bem">
+				<Textarea name="strengths" defaultValue={review?.strengths ?? ""} />
+			</Field>
+			<Field label="O que pode melhorar">
+				<Textarea
+					name="improvements"
+					defaultValue={review?.improvements ?? ""}
+				/>
+			</Field>
 			<div className="flex items-center gap-2">
 				<Button type="submit" size="sm" disabled={saving}>
 					{saving

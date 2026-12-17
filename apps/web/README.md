@@ -18,13 +18,19 @@ Instructor drafts preserve Activity and option identities through editing and re
 
 `src/localization/` owns typed page dictionaries for `en` and `pt-BR`. The authenticated user's locale selects UI text, document language and `Intl` formatting; it does not alter route URLs or the Stakeholder's speech locale. Translation tokens identify role, page, element/state and intent, such as `studentDashboardPageTitle`. See [TanStack's i18n boundary](https://tanstack.com/router/latest/docs/guide/internationalization-i18n).
 
-Under `src/components/`, `ui/` owns native and Base UI primitives, token colors and focus styles. Use the CVA size and variant options on `Button` for actions. Router links keep anchor semantics with `buttonVariants`. Prefer native selects for short lists and native checkboxes for independent flags.
+Under `src/components/`, `ui/` wraps native elements and Base UI with the app's tokens, sizes and focus styles, `shared/` holds patterns built from them, and feature folders own state, copy and side effects. Actions use `Button`'s CVA variants; router links keep anchor semantics through `buttonVariants`.
 
-`shared/` combines primitives into controlled patterns. Room lists pass page state to `Pagination`. Avatar, environment and voice catalogs pass a single value to `ChoiceGroup`. Base UI handles arrow navigation between `ChoiceCard` radios. Voice playback is a separate button. Features own selection rules, translated copy and side effects. The rehearsal route controls Base UI Tabs, while the wizard uses an ordered list of steps because the authoring model determines reachability.
+Wrap each form control in `Field`:
 
-Instructor room and student lists share `EmptyState`. Voice previews, microphone setup and Start share a decorative `Spinner` that respects reduced motion. Keep one status or alert on the message itself. Settings errors, microphone retry and voice dock warnings keep their feature-specific actions. Lifecycle badges encode domain states. Waveforms and the boot progress display retain their own rendering. Room actions, draft exit and finalization use `ConfirmDialog`. Browser unload protection stays native.
+```tsx
+<Field label="Nome da sala" description="Visível para os estudantes." error={error}>
+  <Input value={name} onValueChange={setName} required />
+</Field>
+```
 
-Form fields compose [Base UI Field](https://base-ui.com/react/components/field) parts from `components/ui/field.tsx`: `Field`, `FieldLabel`, `FieldDescription` and `FieldError`. `Input`, `Textarea` and `NativeSelect` all render through Base UI's field control, so inside a `Field` they get a generated id, a label, and an `aria-describedby` that lists caller ids first, then the visible description and error. `components/shared/text-field.tsx` adds `TextField` and `TextareaField`, with `label`, `description` and `error` props in the style of Mantine. The caller decides validity: a non-empty `error` marks the control invalid until the caller clears it. Compose the parts directly for adornments or help beside the label. Use `NativeSelect` for short plain option lists. See the [component plan](../../docs/web-components.md).
+[Base UI Field](https://base-ui.com/react/components/field) labels the control and lists, in its `aria-describedby`, the control's own ids, then the description, then the error. A non-empty `error` marks the control invalid until the caller clears it. `help` adds a popover beside the label, `hideLabel` keeps the label for assistive technology only, and `disabled` disables the control. `Input`, `Textarea` and `NativeSelect` report `onValueChange(value)`; `NativeSelect` takes plain `<option>` children.
+
+A single choice among cards is a `ChoiceGroup` of `ChoiceCard` radios with arrow-key movement. Cards style their selected state with `data-checked:` and show `ChoiceCheck`. Room lists page with `Pagination`, empty lists show `EmptyState`, and pending work shows `Spinner`, which respects reduced motion. Put one status or alert role on the message itself. Room actions, draft exit and Finalize confirm with `ConfirmDialog`, whose body is a form, so a field inside it confirms on Enter. Browser unload protection stays native. The Rehearsal route controls Base UI Tabs; the Room wizard is an ordered list of steps, because the authoring model decides which are reachable.
 
 Mobile navigation uses the local `Sheet` wrapper over [Base UI Drawer](https://base-ui.com/react/components/drawer). Drawer owns focus trapping, gesture handling and scroll arbitration; the wrapper exposes Content/Full detents and an accessible handle. [Silk](https://silkhq.com/docs/sheet) is an interaction reference, not a runtime dependency.
 
@@ -51,7 +57,7 @@ Declared in `Dotenv.toml` and checked by `pnpm env:check`.
 pnpm exec playwright install chromium
 ```
 
-Run one project with `pnpm exec vitest run --project browser`.
+Run one project with `pnpm exec vitest run --project browser`. The browser project loads no stylesheet, so Base UI's unstyled inert layer covers dialog popups there: drive dialogs with focus and the keyboard.
 
 ### Local microphone feedback
 

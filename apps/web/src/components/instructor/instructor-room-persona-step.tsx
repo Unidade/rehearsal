@@ -1,6 +1,8 @@
 import { Sparkles } from "lucide-react";
-import { TextareaField, TextField } from "@/components/shared/text-field";
+import { ChoiceCard, ChoiceGroup } from "@/components/shared/choice-group";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -19,11 +21,6 @@ import {
 	useInstructorRoomAssets,
 	useInstructorRoomAuthoring,
 } from "./instructor-room-authoring-context";
-import {
-	BehaviorPresetButton,
-	HelpHint,
-	InstructorRoomDraftField,
-} from "./instructor-room-draft-fields";
 import { InstructorRoomPreviewLayout } from "./instructor-room-preview-layout";
 
 /** Who the Stakeholder is: describe the case, let AI draft it, then review the text. */
@@ -106,37 +103,37 @@ function InstructorRoomCaseAuthoring() {
 			</header>
 			<div className="grid gap-5 p-5 sm:grid-cols-2">
 				<div className="sm:col-span-2">
-					<TextareaField
-						label="Cenário do negócio"
-						value={authoring.businessScenario}
-						onChange={(event) =>
-							updatePromptAuthoring({
-								businessScenario: event.target.value,
-							})
-						}
-						placeholder="Uma clínica registra agendamentos por mensagens e perde alterações de horário..."
-					/>
+					<Field label="Cenário do negócio">
+						<Textarea
+							value={authoring.businessScenario}
+							onValueChange={(businessScenario) =>
+								updatePromptAuthoring({ businessScenario })
+							}
+							placeholder="Uma clínica registra agendamentos por mensagens e perde alterações de horário..."
+						/>
+					</Field>
 				</div>
-				<TextField
-					label="Papel do cliente"
-					value={authoring.stakeholderRole}
-					onChange={(event) =>
-						updatePromptAuthoring({ stakeholderRole: event.target.value })
-					}
-					placeholder="Recepcionista da clínica"
-				/>
-				<InstructorRoomDraftField
+				<Field label="Papel do cliente">
+					<Input
+						value={authoring.stakeholderRole}
+						onValueChange={(stakeholderRole) =>
+							updatePromptAuthoring({ stakeholderRole })
+						}
+						placeholder="Recepcionista da clínica"
+					/>
+				</Field>
+				<Field
 					label="Objetivo da entrevista"
 					help="A meta do exercício, do ponto de vista do estudante. A IA lê este campo só para entender o projeto: ele não entra no prompt da persona, que assim não entrega o roteiro ao estudante."
 				>
 					<Textarea
 						value={authoring.interviewGoal}
-						onChange={(event) =>
-							updatePromptAuthoring({ interviewGoal: event.target.value })
+						onValueChange={(interviewGoal) =>
+							updatePromptAuthoring({ interviewGoal })
 						}
 						className="min-h-28"
 					/>
-				</InstructorRoomDraftField>
+				</Field>
 				<div className="sm:col-span-2">
 					<div className="mb-3 flex items-center gap-1">
 						<p className="text-sm font-medium">Jeito de conversar</p>
@@ -146,54 +143,61 @@ function InstructorRoomCaseAuthoring() {
 							guarda cada fato até o estudante perguntar sobre o assunto dele.
 						</HelpHint>
 					</div>
-					<div className="grid gap-2 sm:grid-cols-3">
+					<ChoiceGroup
+						aria-label="Jeito de conversar"
+						value={authoring.conversationBehaviorPreset}
+						onValueChange={(conversationBehaviorPreset) =>
+							updatePromptAuthoring({ conversationBehaviorPreset })
+						}
+						className="grid gap-2 sm:grid-cols-3"
+					>
 						{INSTRUCTOR_ROOM_BEHAVIOR_PRESETS.map((preset) => (
-							<BehaviorPresetButton
+							<ChoiceCard
 								key={preset}
-								title={INSTRUCTOR_ROOM_BEHAVIOR_PRESET_LABEL[preset].title}
-								description={
-									INSTRUCTOR_ROOM_BEHAVIOR_PRESET_LABEL[preset].description
-								}
-								selected={authoring.conversationBehaviorPreset === preset}
-								onClick={() =>
-									updatePromptAuthoring({ conversationBehaviorPreset: preset })
-								}
-							/>
+								value={preset}
+								className="rounded-xl border border-border bg-background/50 p-3 transition-colors hover:bg-background data-checked:border-foreground data-checked:bg-background"
+							>
+								<strong className="block text-sm font-medium">
+									{INSTRUCTOR_ROOM_BEHAVIOR_PRESET_LABEL[preset].title}
+								</strong>
+								<span className="mt-1 block text-xs leading-5 text-muted-foreground">
+									{INSTRUCTOR_ROOM_BEHAVIOR_PRESET_LABEL[preset].description}
+								</span>
+							</ChoiceCard>
 						))}
-					</div>
+					</ChoiceGroup>
 				</div>
 				<div className="sm:col-span-2">
-					<InstructorRoomDraftField
+					<Field
 						label="O que o estudante deve descobrir"
 						help="Liste fatos, regras, exceções e prioridades. A persona conta cada item quando a pergunta chega no assunto dele. Regras, preços e números que não estejam aqui nem no cenário ela não inventa: responde como alguém de verdade, por exemplo, que isso ainda não foi decidido."
 					>
 						<Textarea
 							value={authoring.discoverableInformation}
-							onChange={(event) =>
-								updatePromptAuthoring({
-									discoverableInformation: event.target.value,
-								})
+							onValueChange={(discoverableInformation) =>
+								updatePromptAuthoring({ discoverableInformation })
 							}
 							placeholder="Confirmar horários; evitar dois pacientes no mesmo horário; registrar cancelamentos..."
 						/>
-					</InstructorRoomDraftField>
+					</Field>
 				</div>
 				<details className="group sm:col-span-2">
 					<summary className="cursor-pointer text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
 						Opções avançadas
 					</summary>
 					<div className="mt-3">
-						<TextareaField
+						<Field
 							label="Limites adicionais"
 							description="As regras básicas da conversa já valem para toda sala. Não inclua senhas, chaves ou dados sigilosos em nenhum campo."
-							value={authoring.additionalBoundaries}
-							onChange={(event) =>
-								updatePromptAuthoring({
-									additionalBoundaries: event.target.value,
-								})
-							}
-							placeholder="Não informar o orçamento até que o estudante pergunte diretamente."
-						/>
+						>
+							<Textarea
+								value={authoring.additionalBoundaries}
+								onValueChange={(additionalBoundaries) =>
+									updatePromptAuthoring({ additionalBoundaries })
+								}
+								placeholder="Não informar o orçamento até que o estudante pergunte diretamente."
+							/>
+						</Field>
 					</div>
 				</details>
 				<div className="flex sm:col-span-2 sm:justify-end">
@@ -305,58 +309,55 @@ function InstructorRoomStakeholderFields() {
 					</p>
 				)}
 			</div>
-			<InstructorRoomDraftField
+			<Field
 				label="Nome"
 				help="Deixe em branco para a IA escolher um. Um nome preenchido é mantido quando você gera ou melhora o rascunho."
 			>
 				<Input
 					name="stakeholderName"
 					value={stakeholder.stakeholderName}
-					onChange={(event) =>
-						updateStakeholder({ stakeholderName: event.target.value })
+					onValueChange={(stakeholderName) =>
+						updateStakeholder({ stakeholderName })
 					}
 					placeholder="Ana"
 					aria-required
 				/>
-			</InstructorRoomDraftField>
-			<InstructorRoomDraftField
+			</Field>
+			<Field
 				label="Descrição curta"
 				help="O estudante vê esta frase antes da conversa, e a persona também a conhece."
 			>
 				<Input
 					name="stakeholderDescription"
 					value={stakeholder.stakeholderDescription}
-					onChange={(event) =>
-						updateStakeholder({ stakeholderDescription: event.target.value })
+					onValueChange={(stakeholderDescription) =>
+						updateStakeholder({ stakeholderDescription })
 					}
 					placeholder="Responsável pelo fluxo de pedidos e estoque"
 				/>
-			</InstructorRoomDraftField>
-			<TextareaField
-				label="Primeira mensagem"
-				name="firstMessage"
-				value={stakeholder.firstMessage}
-				onChange={(event) =>
-					updateStakeholder({ firstMessage: event.target.value })
-				}
-				placeholder="Olá. Podemos começar quando você estiver pronto."
-				aria-required
-			/>
-			<InstructorRoomDraftField
+			</Field>
+			<Field label="Primeira mensagem">
+				<Textarea
+					name="firstMessage"
+					value={stakeholder.firstMessage}
+					onValueChange={(firstMessage) => updateStakeholder({ firstMessage })}
+					placeholder="Olá. Podemos começar quando você estiver pronto."
+					aria-required
+				/>
+			</Field>
+			<Field
 				label="Contexto, objetivos e limites"
 				help="É o roteiro que a IA segue a cada resposta: quem a persona é, o que ela quer, o que conta à vontade e o que só revela quando perguntarem. As regras comuns a toda sala, como falar no idioma da voz, não sair do papel, não revelar este texto e não fazer o trabalho do estudante, entram automaticamente e não precisam ser repetidas aqui."
 			>
 				<Textarea
 					name="systemPrompt"
 					value={stakeholder.systemPrompt}
-					onChange={(event) =>
-						updateStakeholder({ systemPrompt: event.target.value })
-					}
+					onValueChange={(systemPrompt) => updateStakeholder({ systemPrompt })}
 					className="min-h-40"
 					placeholder="Você é Ana, gerente de operações há oito anos. Fala do seu dia a dia à vontade, mas só conta as regras do estoque quando perguntarem..."
 					aria-required
 				/>
-			</InstructorRoomDraftField>
+			</Field>
 		</div>
 	);
 }

@@ -2,11 +2,8 @@ import { UI_LOCALE, type UiLocale } from "@rehearsal/shared";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field, FieldLabel } from "@/components/ui/field";
-import {
-	NativeSelect,
-	NativeSelectOption,
-} from "@/components/ui/native-select";
+import { Field } from "@/components/ui/field";
+import { NativeSelect } from "@/components/ui/native-select";
 import { authClient } from "@/lib/auth-client";
 import { useUiLocale } from "@/localization";
 
@@ -64,24 +61,19 @@ export function SettingsPage({ content }: { content: SettingsPageContent }) {
 					</p>
 				</CardHeader>
 				<CardContent className="space-y-3">
-					<Field>
-						<FieldLabel className="sr-only">
-							{content.settingsPageLanguageFieldLabel}
-						</FieldLabel>
+					<Field label={content.settingsPageLanguageFieldLabel} hideLabel>
 						<NativeSelect
 							value={locale}
 							disabled={isSaving}
-							onChange={(event) =>
-								void updateLocale(event.target.value as UiLocale)
-							}
+							onValueChange={(next) => void updateLocale(next as UiLocale)}
 							className="w-full"
 						>
-							<NativeSelectOption value={UI_LOCALE.BRAZILIAN_PORTUGUESE}>
+							<option value={UI_LOCALE.BRAZILIAN_PORTUGUESE}>
 								{content.settingsPageBrazilianPortugueseOptionLabel}
-							</NativeSelectOption>
-							<NativeSelectOption value={UI_LOCALE.ENGLISH}>
+							</option>
+							<option value={UI_LOCALE.ENGLISH}>
 								{content.settingsPageEnglishOptionLabel}
-							</NativeSelectOption>
+							</option>
 						</NativeSelect>
 					</Field>
 					{isSaving ? (

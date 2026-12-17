@@ -6,13 +6,15 @@ import { cn } from "@/lib/utils";
 
 type NativeSelectProps = Omit<React.ComponentProps<"select">, "size"> & {
 	size?: "sm" | "default";
+	onValueChange?: (value: string) => void;
 };
 
 /**
  * shadcn's base-nova native select, rendered through Base UI's field control
- * so inside a `Field` it is labelled and described like `Input`. Use it for
- * short lists of plain options; the browser keeps its own picker, keyboard
- * and mobile behavior. `className` styles the wrapper, which sets the width.
+ * so inside a `Field` it is labelled and described like `Input`. Use it with
+ * plain `<option>` children for short lists; the browser keeps its own picker,
+ * keyboard and mobile behavior. `className` styles the wrapper, which sets the
+ * width.
  */
 function NativeSelect({
 	className,
@@ -32,7 +34,7 @@ function NativeSelect({
 				render={<select />}
 				data-slot="native-select"
 				data-size={size}
-				className="h-8 w-full min-w-0 appearance-none rounded-lg border border-input bg-transparent py-1 pr-8 pl-2.5 text-sm transition-colors outline-none select-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 data-[size=sm]:h-7 data-[size=sm]:rounded-[min(var(--radius-md),10px)] data-[size=sm]:py-0.5 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40"
+				className="h-8 w-full min-w-0 appearance-none rounded-lg border border-input bg-transparent py-1 pr-8 pl-2.5 text-sm transition-colors outline-none select-none selection:bg-primary selection:text-primary-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 *:bg-[Canvas] *:text-[CanvasText] data-[size=sm]:h-7 data-[size=sm]:rounded-[min(var(--radius-md),10px)] data-[size=sm]:py-0.5 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40"
 				// The control renders the select above, so its native props and
 				// events are the select's own.
 				{...(props as FieldPrimitive.Control.Props)}
@@ -46,30 +48,4 @@ function NativeSelect({
 	);
 }
 
-function NativeSelectOption({
-	className,
-	...props
-}: React.ComponentProps<"option">) {
-	return (
-		<option
-			data-slot="native-select-option"
-			className={cn("bg-[Canvas] text-[CanvasText]", className)}
-			{...props}
-		/>
-	);
-}
-
-function NativeSelectOptGroup({
-	className,
-	...props
-}: React.ComponentProps<"optgroup">) {
-	return (
-		<optgroup
-			data-slot="native-select-optgroup"
-			className={cn("bg-[Canvas] text-[CanvasText]", className)}
-			{...props}
-		/>
-	);
-}
-
-export { NativeSelect, NativeSelectOptGroup, NativeSelectOption };
+export { NativeSelect };

@@ -1,11 +1,8 @@
 import { AlertTriangle, Mic, MicOff, RotateCcw } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
-import {
-	NativeSelect,
-	NativeSelectOption,
-} from "@/components/ui/native-select";
+import { Field } from "@/components/ui/field";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 import type { MicrophoneCheck } from "@/hooks/useMicrophoneCheck";
 import { observeMicrophoneLevel } from "@/lib/microphone-level";
@@ -117,7 +114,6 @@ export function MicrophoneCheckPanel({
 	}, [check.track]);
 
 	const headingId = useId();
-	const capturedInputId = useId();
 	const selection = resolveRehearsalMicrophonePreviewSelection({
 		inputs: check.inputs,
 		requestedDeviceId: check.requestedDeviceId,
@@ -138,29 +134,28 @@ export function MicrophoneCheckPanel({
 				Microfone
 			</h2>
 
-			<Field className="mt-3">
-				<FieldLabel className="sr-only">Escolher microfone</FieldLabel>
+			<Field
+				label="Escolher microfone"
+				hideLabel
+				description={
+					capturedInputLabel ? (
+						<span className="block truncate">Usando: {capturedInputLabel}</span>
+					) : null
+				}
+				className="mt-3 gap-1.5"
+			>
 				<NativeSelect
 					value={selection.requestedValue}
-					onChange={(event) => check.select(event.target.value || null)}
-					aria-describedby={capturedInputLabel ? capturedInputId : undefined}
+					onValueChange={(value) => check.select(value || null)}
 					className="w-full"
 				>
 					{selection.choices.map((choice, position) => (
-						<NativeSelectOption key={choice.value} value={choice.value}>
+						<option key={choice.value} value={choice.value}>
 							{labelMicrophonePreviewChoice(choice, position)}
-						</NativeSelectOption>
+						</option>
 					))}
 				</NativeSelect>
 			</Field>
-			{capturedInputLabel ? (
-				<p
-					id={capturedInputId}
-					className="mt-1.5 truncate text-xs text-muted-foreground"
-				>
-					Usando: {capturedInputLabel}
-				</p>
-			) : null}
 
 			<div className="mt-3 flex items-center gap-2">
 				<MicrophonePreviewStatusIcon status={check.status} />

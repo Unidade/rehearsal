@@ -8,9 +8,10 @@ import {
 	Trash2,
 } from "lucide-react";
 import type { Dispatch, ReactNode } from "react";
-import { TextareaField, TextField } from "@/components/shared/text-field";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
 	createInstructorRoomActivityDraft,
 	INSTRUCTOR_ROOM_DRAFT_COMMAND,
@@ -188,14 +189,15 @@ function InstructorRoomActivityCard({
 				</div>
 			</header>
 			<div className="grid gap-5 p-5 sm:grid-cols-2">
-				<TextField
-					label="Título"
-					name={`activity-${activityId}-title`}
-					value={activity.title}
-					onChange={(event) => updateActivity({ title: event.target.value })}
-					placeholder="Prioridades do projeto"
-					required
-				/>
+				<Field label="Título">
+					<Input
+						name={`activity-${activityId}-title`}
+						value={activity.title}
+						onValueChange={(title) => updateActivity({ title })}
+						placeholder="Prioridades do projeto"
+						required
+					/>
+				</Field>
 				<label className="flex items-center gap-2 self-end pb-3 text-sm font-medium">
 					<input
 						type="checkbox"
@@ -207,14 +209,15 @@ function InstructorRoomActivityCard({
 					Obrigatória para finalizar a rehearsal
 				</label>
 				<div className="sm:col-span-2">
-					<TextareaField
-						label="Enunciado"
-						name={`activity-${activityId}-prompt`}
-						value={activity.prompt}
-						onChange={(event) => updateActivity({ prompt: event.target.value })}
-						placeholder="Qual requisito deve ser priorizado?"
-						required
-					/>
+					<Field label="Enunciado">
+						<Textarea
+							name={`activity-${activityId}-prompt`}
+							value={activity.prompt}
+							onValueChange={(prompt) => updateActivity({ prompt })}
+							placeholder="Qual requisito deve ser priorizado?"
+							required
+						/>
+					</Field>
 				</div>
 				{isChoice ? (
 					<fieldset className="sm:col-span-2">

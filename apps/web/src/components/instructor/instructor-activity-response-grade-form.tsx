@@ -5,12 +5,9 @@ import {
 import type { FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-	NativeSelect,
-	NativeSelectOption,
-} from "@/components/ui/native-select";
+import { NativeSelect } from "@/components/ui/native-select";
 
 export const INSTRUCTOR_ACTIVITY_RESPONSE_JUDGMENT_LABEL = {
 	[SUBMISSION_JUDGMENT.CORRECT]: "Correta",
@@ -36,20 +33,22 @@ export function InstructorActivityResponseGradeForm({
 }) {
 	return (
 		<form onSubmit={onSubmit} className="flex flex-wrap items-center gap-2">
-			<Field className="w-auto">
-				<FieldLabel className="sr-only">Avaliação</FieldLabel>
+			<Field label="Avaliação" hideLabel className="w-auto">
 				<NativeSelect name="judgment" defaultValue={defaultJudgment} size="sm">
 					{Object.entries(INSTRUCTOR_ACTIVITY_RESPONSE_JUDGMENT_LABEL).map(
 						([value, label]) => (
-							<NativeSelectOption key={value} value={value}>
+							<option key={value} value={value}>
 								{label}
-							</NativeSelectOption>
+							</option>
 						),
 					)}
 				</NativeSelect>
 			</Field>
-			<Field className="min-w-40 flex-1">
-				<FieldLabel className="sr-only">Comentário para o estudante</FieldLabel>
+			<Field
+				label="Comentário para o estudante"
+				hideLabel
+				className="min-w-40 flex-1"
+			>
 				<Input
 					name="message"
 					defaultValue={defaultMessage}

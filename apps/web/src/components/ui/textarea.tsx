@@ -7,7 +7,12 @@ import { cn } from "@/lib/utils";
  * A native textarea rendered through Base UI's field control, so inside a
  * `Field` it is labelled and described like `Input`.
  */
-function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
+function Textarea({
+	className,
+	...props
+}: React.ComponentProps<"textarea"> & {
+	onValueChange?: (value: string) => void;
+}) {
 	return (
 		<FieldPrimitive.Control
 			render={<textarea />}

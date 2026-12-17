@@ -1,41 +1,6 @@
 import { Popover } from "@base-ui/react/popover";
 import { CircleQuestionMark } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
-import { cn } from "@/lib/utils";
-
-/** Layout primitives shared by the Instructor Room draft sections. */
-
-export function BehaviorPresetButton({
-	title,
-	description,
-	selected,
-	onClick,
-}: {
-	title: string;
-	description: string;
-	selected: boolean;
-	onClick: () => void;
-}) {
-	return (
-		<button
-			type="button"
-			aria-pressed={selected}
-			onClick={onClick}
-			className={cn(
-				"flex flex-col items-start justify-start rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40",
-				selected
-					? "border-foreground bg-background"
-					: "border-border bg-background/50 hover:bg-background",
-			)}
-		>
-			<strong className="block text-sm font-medium">{title}</strong>
-			<span className="mt-1 block text-xs leading-5 text-muted-foreground">
-				{description}
-			</span>
-		</button>
-	);
-}
 
 /**
  * A help icon for what a label cannot say on its own. It opens on hover, focus
@@ -83,33 +48,5 @@ export function HelpHint({
 				</Popover.Positioner>
 			</Popover.Portal>
 		</Popover.Root>
-	);
-}
-
-/**
- * A draft field whose label may carry a help popover. Base UI's Field links
- * the label, the visible hint and the control placed in `children`, so the
- * control takes no id. Fields without help use the shared `TextField`.
- */
-export function InstructorRoomDraftField({
-	label,
-	hint,
-	help,
-	children,
-}: {
-	label: string;
-	hint?: string;
-	help?: ReactNode;
-	children: ReactNode;
-}) {
-	return (
-		<Field>
-			<div className="flex items-center gap-1">
-				<FieldLabel>{label}</FieldLabel>
-				{help ? <HelpHint topic={label}>{help}</HelpHint> : null}
-			</div>
-			{children}
-			{hint ? <FieldDescription>{hint}</FieldDescription> : null}
-		</Field>
 	);
 }
