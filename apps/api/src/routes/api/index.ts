@@ -1,4 +1,3 @@
-import FastifyRateLimit from '@fastify/rate-limit'
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import activityResponseRoutes from '../../modules/activity-responses/activity-response.routes.js'
 import conversationRoutes from '../../modules/conversations/conversation.routes.js'
@@ -12,18 +11,17 @@ import stakeholderPromptRoutes from '../../modules/stakeholder-prompts/stakehold
 import studentRoutes from '../../modules/students/student.routes.js'
 import userRoutes from '../../modules/users/user.routes.js'
 import { getHealthStatus } from '../../shared/http/health.js'
-import {
-  buildHttpRateLimitPluginOptions,
-  HTTP_RATE_LIMIT_EXEMPT_ROUTE_CONFIG,
-} from '../../transport/http-rate-limit.js'
+import { HTTP_RATE_LIMIT_EXEMPT_ROUTE_CONFIG } from '../../transport/http-rate-limit.js'
 
 /** One registration per domain module; each module owns its own endpoints. */
 const apiRoutes: FastifyPluginAsyncZod = async (fastify) => {
-  // Registered inside this route plugin, so only `/api` routes are counted:
-  // the SPA, its chunks, Rehearsal media and Better Auth's own routes never
-  // are. Its hook is route-level, so it runs after the authentication hook
-  // and can count a signed-in user by identity.
-  await fastify.register(FastifyRateLimit, buildHttpRateLimitPluginOptions(fastify))
+  const limitSignedInRequests = fastify.rateLimit()
+  fastify.addHook('onRequest', async (request, reply) => {
+    // The route config supplies its own policy or exempts the route.
+    if (request.routeOptions.config.rateLimit === undefined) {
+      await limitSignedInRequests.call(fastify, request, reply)
+    }
+  })
 
   fastify.get('/health', { config: HTTP_RATE_LIMIT_EXEMPT_ROUTE_CONFIG }, async (request, reply) => {
     const health = await getHealthStatus(fastify)

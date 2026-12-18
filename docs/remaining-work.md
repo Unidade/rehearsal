@@ -2,6 +2,10 @@
 
 Open engineering work and the checks automated tests cannot make.
 
+## Internal pilot security
+
+Follow the [internal pilot security checks](internal-pilot-security.md) on the running pilot. Check shared-address sign-in, event stream cleanup through Caddy, health probes and the private worker routes.
+
 ## Data model
 
 - Align email identity across Better Auth, provisioning and database uniqueness; verify case variants through account creation and sign-in.

@@ -5,6 +5,7 @@ import { StatusCodes } from 'http-status-codes'
 import { UserRoleSchema, type UserRole } from '@rehearsal/shared'
 import { BETTER_AUTH_CLIENT_ADDRESS_HEADER, createAuth, type Auth } from '../../auth/auth.js'
 import { HttpError } from '../../shared/http/http-error.js'
+import { createFailedSessionRateLimiter } from '../../transport/http-rate-limit.js'
 
 export type Actor = {
   userId: string
@@ -42,6 +43,7 @@ const authenticationPlugin: FastifyPluginAsync = async (fastify) => {
   const auth = createAuth(fastify.db, fastify.config.BETTER_AUTH_SECRET, fastify.config.PUBLIC_URL, {
     signInAttemptsPerMinute: fastify.config.API_RATE_LIMIT_SIGN_IN_ATTEMPTS_PER_MINUTE,
   })
+  const limitFailedSession = createFailedSessionRateLimiter(fastify)
 
   fastify.decorate('auth', auth)
   fastify.decorateRequest('actor')
@@ -78,7 +80,7 @@ const authenticationPlugin: FastifyPluginAsync = async (fastify) => {
     },
   })
 
-  fastify.addHook('onRequest', async (request) => {
+  fastify.addHook('onRequest', async (request, reply) => {
     const pathname = new URL(request.url, fastify.config.PUBLIC_URL).pathname
     if (!isSessionProtectedApiPath(pathname)) return
 
@@ -86,6 +88,7 @@ const authenticationPlugin: FastifyPluginAsync = async (fastify) => {
       headers: fromNodeHeaders(request.headers),
     })
     if (!session?.user.id) {
+      await limitFailedSession.call(fastify, request, reply)
       throw new HttpError(401, 'authentication required')
     }
 
@@ -99,5 +102,5 @@ const authenticationPlugin: FastifyPluginAsync = async (fastify) => {
 
 export default fp(authenticationPlugin, {
   name: 'authentication',
-  dependencies: ['@fastify/env', 'database'],
+  dependencies: ['@fastify/env', '@fastify/rate-limit', 'database'],
 })

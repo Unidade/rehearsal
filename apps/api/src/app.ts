@@ -9,6 +9,8 @@ import { EnvOptions } from './config/environment.js'
 import FastifyEnv from '@fastify/env'
 import fastifyStatic from '@fastify/static'
 import FastifyHelmet from '@fastify/helmet'
+import FastifyRateLimit from '@fastify/rate-limit'
+import { buildHttpRateLimitPluginOptions } from './transport/http-rate-limit.js'
 import {
   buildHttpSecurityHeaderOptions,
   REHEARSAL_PERMISSIONS_POLICY,
@@ -20,6 +22,7 @@ const app: FastifyPluginAsync<AppOptions> = async (
   opts
 ): Promise<void> => {
   await fastify.register(FastifyEnv, EnvOptions)
+  await fastify.register(FastifyRateLimit, buildHttpRateLimitPluginOptions(fastify))
   // First, so the headers are already on the reply when any later hook, such
   // as authentication, refuses the request.
   await fastify.register(FastifyHelmet, buildHttpSecurityHeaderOptions(fastify.config.LIVEKIT_URL))
