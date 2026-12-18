@@ -2,6 +2,10 @@
 
 Open engineering work and the checks automated tests cannot make.
 
+## Internal pilot security
+
+Follow the [Fastify security review](internal-pilot-security.md) to count requests with invalid or missing sessions and check event stream cleanup and deployment settings.
+
 ## Data model
 
 - Align email identity across Better Auth, provisioning and database uniqueness; verify case variants through account creation and sign-in.
