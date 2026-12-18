@@ -1,7 +1,6 @@
 import { normalizeIP, type RateLimitOptions, type RateLimitPluginOptions } from '@fastify/rate-limit'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
-import type { Actor } from '../plugins/app/authentication.js'
 import { HttpError } from '../shared/http/http-error.js'
 
 /**
@@ -31,22 +30,10 @@ export const HTTP_RATE_LIMIT_POLICY = {
 export type HttpRateLimitPolicy = (typeof HTTP_RATE_LIMIT_POLICY)[keyof typeof HTTP_RATE_LIMIT_POLICY]
 
 /**
- * Route config for requests no API policy may refuse: the health probe, the
- * Agent's token-authenticated worker calls, and the Rehearsal event stream,
- * whose `EventSource` never reconnects after a non-200 answer.
+ * Exempt from signed-in request limits: health, Agent worker calls and
+ * Rehearsal event streams. The stream route still requires a valid session.
  */
 export const HTTP_RATE_LIMIT_EXEMPT_ROUTE_CONFIG = { rateLimit: false } as const
-
-/**
- * A signed-in user is counted by identity, so Students sharing a university
- * address never share a budget. Only requests without an actor fall back to
- * the client address, which Fastify resolves under `TRUST_PROXY`. The limiter
- * runs after the authentication hook, so the actor is already known.
- */
-function resolveHttpRateLimitKey(request: FastifyRequest): string {
-  const actor: Actor | undefined = request.actor
-  return actor ? `actor:${actor.userId}` : `address:${normalizeIP(request.ip)}`
-}
 
 /** Thrown into the application error handler, which answers with the shared `{ message }` body. */
 function buildHttpRateLimitExceededError(_request: FastifyRequest, context: { after: string }) {
@@ -54,22 +41,27 @@ function buildHttpRateLimitExceededError(_request: FastifyRequest, context: { af
 }
 
 /**
- * The general API budget: every `/api` route registered after the plugin,
- * unless the route names a stricter policy or is exempt.
+ * The default budget counts signed-in users by identity. The API scope
+ * applies it after authentication. Explicit route policies inherit these
+ * options and use their own stores.
  */
 export function buildHttpRateLimitPluginOptions(fastify: FastifyInstance): RateLimitPluginOptions {
-  const { config } = fastify
   return {
-    global: true,
+    global: false,
     timeWindow: HTTP_RATE_LIMIT_WINDOW_MS,
     cache: HTTP_RATE_LIMIT_STORE_KEY_CAPACITY,
-    max: (request) =>
-      (request.actor as Actor | undefined)
-        ? config.API_RATE_LIMIT_AUTHENTICATED_PER_MINUTE
-        : config.API_RATE_LIMIT_ANONYMOUS_PER_MINUTE,
-    keyGenerator: resolveHttpRateLimitKey,
+    max: fastify.config.API_RATE_LIMIT_AUTHENTICATED_PER_MINUTE,
+    keyGenerator: (request) => request.actor.userId,
     errorResponseBuilder: buildHttpRateLimitExceededError,
   }
+}
+
+/** One address store for failed session checks across protected API routes. */
+export function createFailedSessionRateLimiter(fastify: FastifyInstance) {
+  return fastify.rateLimit({
+    max: fastify.config.API_RATE_LIMIT_ANONYMOUS_PER_MINUTE,
+    keyGenerator: (request) => normalizeIP(request.ip),
+  })
 }
 
 function resolveHttpRateLimitPolicyMaximum(fastify: FastifyInstance, policy: HttpRateLimitPolicy) {

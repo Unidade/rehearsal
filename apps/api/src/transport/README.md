@@ -49,14 +49,24 @@ returns 400 before the command writes to SQLite; response DTO roots may strip
 undeclared fields according to their contract. These policies are tested through
 HTTP injection in `test/routes/http-contract.test.ts`.
 
-`http-rate-limit.ts` owns the request quotas: the global `@fastify/rate-limit`
-options the `/api` route plugin registers, the per-route policies for
-provider-backed commands, and the exemption for health, event-stream and
-Agent routes. A quota counts by actor when the authentication hook resolved
-one, else by client address. Its refusal is an `HttpError` (429), so it goes
-through the application error handler and the `{ message }` body like any
-other guard, with `Retry-After` set by the plugin. `http-security-headers.ts`
-owns the Content-Security-Policy and Permissions-Policy registered in `app.ts`.
+`http-rate-limit.ts` configures `@fastify/rate-limit` with bounded, per-process
+stores and one-minute windows. Fastify registers the plugin in `app.ts` with
+automatic global limits disabled.
+
+- The authentication hook checks the browser session first. For a missing
+  or invalid session, it counts the request in one shared store keyed by
+  Fastify's client IP. IPv6 addresses in the same /64 share a count. By
+  default, the first 60 requests in a window return 401 and later requests
+  return 429. An invalid role returns 403.
+- After authentication, the `/api` hook counts ordinary requests by user ID
+  with a default of 120 per minute. Each provider-backed route uses its own
+  policy in place of that quota. Signed-in event streams, health checks and
+  Agent worker routes are exempt. Better Auth limits sign-in separately.
+
+When a Fastify quota is exceeded, the plugin sets `Retry-After` and throws
+an `HttpError` (429). The application error handler sends the JSON
+`{ message }` body. `http-security-headers.ts` owns the
+Content-Security-Policy and Permissions-Policy registered in `app.ts`.
 
 Transport may depend on domain modules; domain behavior must not depend on
 transport. The `<entity>.http.ts` mappers import only the `DomainHttpError`

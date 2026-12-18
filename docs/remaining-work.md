@@ -4,7 +4,7 @@ Open engineering work and the checks automated tests cannot make.
 
 ## Internal pilot security
 
-Follow the [Fastify security review](internal-pilot-security.md) to count requests with invalid or missing sessions and check event stream cleanup and deployment settings.
+Follow the [internal pilot security checks](internal-pilot-security.md) on the running pilot. Check shared-address sign-in, event stream cleanup through Caddy, health probes and the private worker routes.
 
 ## Data model
 

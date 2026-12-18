@@ -2,8 +2,6 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { afterEach, onTestFinished, test, vi } from 'vitest'
 import { hashPassword } from 'better-auth/crypto'
-import Fastify from 'fastify'
-import FastifyRateLimit from '@fastify/rate-limit'
 import { StatusCodes } from 'http-status-codes'
 import {
   REHEARSAL_LIFECYCLE_STATE,
@@ -13,9 +11,6 @@ import {
 } from '@rehearsal/shared'
 import { HttpErrorMessageResponseSchema } from '@rehearsal/shared/contracts/http-error'
 import { account, session, user } from '../../src/db/auth.schema'
-import { resolveFastifyTrustProxy } from '../../src/config/environment'
-import errorHandlerPlugin from '../../src/plugins/app/zz-error-handler'
-import { buildHttpRateLimitPluginOptions } from '../../src/transport/http-rate-limit'
 import { seedTestRehearsal, seedTestRoom } from '../helpers/rehearsal-domain-fixtures'
 import {
   buildRehearsalTestServer,
@@ -40,9 +35,10 @@ afterEach(() => {
 
 async function buildRateLimitedTestServer(
   limits: Partial<Record<(typeof RATE_LIMIT_ENVIRONMENT_KEYS)[number], number>>,
+  options: { trustProxy?: string } = {},
 ) {
   for (const [key, value] of Object.entries(limits)) process.env[key] = String(value)
-  const server = await buildRehearsalTestServer()
+  const server = await buildRehearsalTestServer(options)
   onTestFinished(() => server.closeRehearsalTestServer())
   return server.app
 }
@@ -248,52 +244,69 @@ test('health, worker, event-stream, auth and static requests are never throttled
   }
 })
 
-/** The plugin options alone, with the application's error handler. */
-async function buildRateLimitTransportApp(options: { trustProxy?: string; anonymousPerMinute: number }) {
-  const app = Fastify({ trustProxy: resolveFastifyTrustProxy(options.trustProxy) })
-  app.decorate('config', {
-    API_RATE_LIMIT_AUTHENTICATED_PER_MINUTE: 100,
-    API_RATE_LIMIT_ANONYMOUS_PER_MINUTE: options.anonymousPerMinute,
-  } as never)
-  app.decorateRequest('actor')
-  await app.register(errorHandlerPlugin)
-  await app.register(FastifyRateLimit, buildHttpRateLimitPluginOptions(app))
-  app.get('/api/probe', async () => ({ ok: true }))
-  await app.ready()
-  onTestFinished(() => app.close())
-  return app
+function listStudentRehearsals(
+  app: RehearsalTestApp,
+  remoteAddress: string,
+  headers: Record<string, string> = {},
+) {
+  return app.inject({ method: 'GET', url: '/api/student/rehearsals', remoteAddress, headers })
 }
 
-test('requests without an actor are counted per client address, normalizing IPv6 to its /64', async () => {
-  const app = await buildRateLimitTransportApp({ anonymousPerMinute: 1 })
-  const probe = (remoteAddress: string) => app.inject({ method: 'GET', url: '/api/probe', remoteAddress })
-  assert.equal((await probe('203.0.113.10')).statusCode, StatusCodes.OK)
-  assertRateLimitedResponse(await probe('203.0.113.10'))
-  assert.equal((await probe('203.0.113.11')).statusCode, StatusCodes.OK)
-  assert.equal((await probe('2001:db8::1')).statusCode, StatusCodes.OK)
-  assert.equal((await probe('2001:db8::2')).statusCode, StatusCodes.TOO_MANY_REQUESTS)
+test('missing and invalid sessions share an address limit independent of signed-in users', async () => {
+  const app = await buildRateLimitedTestServer({
+    API_RATE_LIMIT_ANONYMOUS_PER_MINUTE: 2,
+    API_RATE_LIMIT_AUTHENTICATED_PER_MINUTE: 1,
+  })
+  const first = await seedSignedInUser(app, USER_ROLE.STUDENT)
+  const second = await seedSignedInUser(app, USER_ROLE.STUDENT)
+  const address = '203.0.113.10'
+  const request = (headers?: Record<string, string>) => listStudentRehearsals(app, address, headers)
+
+  assert.equal((await request()).statusCode, StatusCodes.UNAUTHORIZED)
+  const invalidCookie = first.cookie
+    .split('; ')
+    .map((cookie) => cookie.replace(/=.*/, '=invalid'))
+    .join('; ')
+  assert.equal((await request({ cookie: invalidCookie })).statusCode, StatusCodes.UNAUTHORIZED)
+  assertRateLimitedResponse(await request())
+  assertRateLimitedResponse(await app.inject({
+    method: 'GET',
+    url: `/api/rehearsals/${randomUUID()}/events`,
+    remoteAddress: address,
+  }))
+  assert.equal((await listStudentRehearsals(app, '203.0.113.11')).statusCode, StatusCodes.UNAUTHORIZED)
+
+  assert.equal((await request({ cookie: first.cookie })).statusCode, StatusCodes.OK)
+  assertRateLimitedResponse(await request({ cookie: first.cookie }))
+  assert.equal((await request({ cookie: second.cookie })).statusCode, StatusCodes.OK)
+
+  advanceRateLimitClockPastWindow()
+  assert.equal((await request()).statusCode, StatusCodes.UNAUTHORIZED)
 })
 
-test('forwarded client addresses count only behind a trusted proxy hop', async () => {
-  const forward = (app: Awaited<ReturnType<typeof buildRateLimitTransportApp>>, forwardedFor: string) =>
-    app.inject({
-      method: 'GET',
-      url: '/api/probe',
-      remoteAddress: '172.18.0.5',
-      headers: { 'x-forwarded-for': forwardedFor },
-    })
+test('direct requests use the socket address and count IPv6 clients by /64', async () => {
+  const app = await buildRateLimitedTestServer({ API_RATE_LIMIT_ANONYMOUS_PER_MINUTE: 2 })
+  const request = (remoteAddress: string, forwardedFor: string) =>
+    listStudentRehearsals(app, remoteAddress, { 'x-forwarded-for': forwardedFor })
 
-  const direct = await buildRateLimitTransportApp({ anonymousPerMinute: 1 })
-  assert.equal((await forward(direct, '198.51.100.1')).statusCode, StatusCodes.OK)
-  // Untrusted: a client cannot pick a fresh bucket with a forged header.
-  assert.equal((await forward(direct, '198.51.100.2')).statusCode, StatusCodes.TOO_MANY_REQUESTS)
+  assert.equal((await request('2001:db8::1', '198.51.100.1')).statusCode, StatusCodes.UNAUTHORIZED)
+  assert.equal((await request('2001:db8::2', '198.51.100.2')).statusCode, StatusCodes.UNAUTHORIZED)
+  assertRateLimitedResponse(await request('2001:db8::3', '198.51.100.3'))
+  assert.equal((await request('2001:db8:0:1::1', '198.51.100.1')).statusCode, StatusCodes.UNAUTHORIZED)
+})
 
-  const proxied = await buildRateLimitTransportApp({ anonymousPerMinute: 1, trustProxy: '1' })
-  assert.equal((await forward(proxied, '198.51.100.1')).statusCode, StatusCodes.OK)
-  assert.equal((await forward(proxied, '198.51.100.2')).statusCode, StatusCodes.OK)
-  assert.equal((await forward(proxied, '198.51.100.1')).statusCode, StatusCodes.TOO_MANY_REQUESTS)
-  // Only the hop the proxy appended is believed, not the client's own prefix.
-  assert.equal((await forward(proxied, '198.51.100.9, 198.51.100.2')).statusCode, StatusCodes.TOO_MANY_REQUESTS)
+test('one trusted proxy hop supplies the client address, including the IPv6 /64', async () => {
+  const app = await buildRateLimitedTestServer(
+    { API_RATE_LIMIT_ANONYMOUS_PER_MINUTE: 2 },
+    { trustProxy: '1' },
+  )
+  const request = (forwardedFor: string) =>
+    listStudentRehearsals(app, '172.18.0.5', { 'x-forwarded-for': forwardedFor })
+
+  assert.equal((await request('2001:db8::1')).statusCode, StatusCodes.UNAUTHORIZED)
+  assert.equal((await request('2001:db8::2')).statusCode, StatusCodes.UNAUTHORIZED)
+  assertRateLimitedResponse(await request('198.51.100.9, 2001:db8::3'))
+  assert.equal((await request('2001:db8:0:1::1')).statusCode, StatusCodes.UNAUTHORIZED)
 })
 
 test('Better Auth limits sign-in per trusted client address, ignoring a client-sent address header', async () => {

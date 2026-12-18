@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { hashPassword } from 'better-auth/crypto'
 import { Result } from 'better-result'
 import Fastify from 'fastify'
-import { describe, expect, onTestFinished, test } from 'vitest'
+import { describe, expect, onTestFinished, test, vi } from 'vitest'
 import { ROOM_LIFECYCLE_STATE } from '@rehearsal/shared'
 import { account, user } from '../../src/db/auth.schema'
 import {
@@ -260,7 +260,7 @@ describe('Rehearsal live stream', () => {
 })
 
 describe('Rehearsal live stream route', () => {
-  async function openSignedInRehearsalLiveStream(
+  async function buildSignedInRehearsalStreamServer(
     timing: Partial<RehearsalLiveStreamTiming> = {},
   ) {
     const server = await buildRehearsalTestServer()
@@ -348,20 +348,23 @@ describe('Rehearsal live stream route', () => {
       .map((value) => value.split(';')[0])
       .join('; ')
     const address = await app.listen({ host: '127.0.0.1', port: 0 })
-    const response = await fetch(
-      `${address}/api/rehearsals/${rehearsalId}/events`,
-      { headers: { cookie } },
-    )
-    expect(response.status).toBe(200)
-    const reader = response.body!.getReader()
-    const decoder = new TextDecoder()
-    expect(decoder.decode((await reader.read()).value)).toContain(
-      'event: rehearsal-reconnected',
-    )
+    async function openStream(lastEventId?: string) {
+      const response = await fetch(
+        `${address}/api/rehearsals/${rehearsalId}/events`,
+        {
+          headers: { cookie, ...(lastEventId && { 'last-event-id': lastEventId }) },
+          signal: AbortSignal.timeout(10_000),
+        },
+      )
+      expect(response.status).toBe(200)
+      return response.body!.getReader()
+    }
+
     return {
       app,
       cookie,
-      reader,
+      rehearsalId,
+      openStream,
       async closeServer() {
         closed = true
         await server.closeRehearsalTestServer()
@@ -378,32 +381,93 @@ describe('Rehearsal live stream route', () => {
     }
   }
 
-  test('server shutdown ends an open stream instead of waiting for it', async () => {
-    const stream = await openSignedInRehearsalLiveStream()
+  async function readUntilEvent(
+    reader: ReadableStreamDefaultReader<Uint8Array>,
+    expected: string,
+  ) {
+    const decoder = new TextDecoder()
+    let text = ''
+    while (!text.includes(expected)) {
+      const { value, done } = await reader.read()
+      if (done) throw new Error(`Event stream ended before sending ${expected}`)
+      text += decoder.decode(value, { stream: true })
+    }
+    return text
+  }
 
-    await stream.closeServer()
+  test('closing one tab stops its polling and a reconnect replays missed events', async () => {
+    const { app, cookie, rehearsalId, openStream } = await buildSignedInRehearsalStreamServer({
+      pollIntervalMs: 20,
+    })
+    const registry = app.rehearsalLiveStreams
+    const open = registry.open.bind(registry)
+    const readFirstTab = vi.fn()
+    vi.spyOn(registry, 'open').mockImplementationOnce((options) => {
+      return open({
+        ...options,
+        readInvalidations: (cursor) => {
+          readFirstTab()
+          return options.readInvalidations(cursor)
+        },
+      })
+    })
 
-    await expect(
-      readUntilRehearsalLiveStreamEnds(stream.reader),
-    ).resolves.toBeUndefined()
+    const firstTab = await openStream()
+    const secondTab = await openStream()
+    const initialEvent = await readUntilEvent(firstTab, 'id: 0:1:0')
+    expect(initialEvent).toContain('event: rehearsal-reconnected')
+    await readUntilEvent(secondTab, 'id: 0:1:0')
+    expect(registry.activeCount).toBe(2)
+    await expect.poll(() => readFirstTab.mock.calls.length).toBeGreaterThan(0)
+
+    await firstTab.cancel()
+    await expect.poll(() => registry.activeCount).toBe(1)
+    const readsAtClose = readFirstTab.mock.calls.length
+
+    const start = await app.inject({
+      method: 'POST',
+      url: `/api/rehearsals/${rehearsalId}/start`,
+      headers: { cookie },
+      payload: { initialInteractionMode: 'text' },
+    })
+    expect(start.statusCode).toBe(201)
+    await readUntilEvent(secondTab, 'id: 0:2:0')
+    const reconnectedTab = await openStream('0:1:0')
+    const replay = await readUntilEvent(reconnectedTab, 'id: 0:2:0')
+    expect(replay).toContain('event: rehearsal-reconnected')
+    expect(registry.activeCount).toBe(2)
+    expect(readFirstTab).toHaveBeenCalledTimes(readsAtClose)
   })
 
-  test('sign-out ends an open stream at its next session revalidation', async () => {
-    const stream = await openSignedInRehearsalLiveStream({
+  test('server shutdown ends an open stream and removes it from the registry', async () => {
+    const server = await buildSignedInRehearsalStreamServer()
+    const reader = await server.openStream()
+    expect(server.app.rehearsalLiveStreams.activeCount).toBe(1)
+
+    await server.closeServer()
+
+    await expect(readUntilRehearsalLiveStreamEnds(reader)).resolves.toBeUndefined()
+    expect(server.app.rehearsalLiveStreams.activeCount).toBe(0)
+  })
+
+  test('sign-out ends both tabs at their next session revalidation', async () => {
+    const { app, cookie, openStream } = await buildSignedInRehearsalStreamServer({
       pollIntervalMs: 10,
       sessionRevalidationIntervalMs: 20,
     })
+    const firstTab = await openStream()
+    const secondTab = await openStream()
+    expect(app.rehearsalLiveStreams.activeCount).toBe(2)
 
-    const signOut = await stream.app.inject({
+    const signOut = await app.inject({
       method: 'POST',
       url: '/api/auth/sign-out',
-      headers: { cookie: stream.cookie, origin: 'http://localhost:5173' },
+      headers: { cookie, origin: 'http://localhost:5173' },
       payload: {},
     })
     expect(signOut.statusCode).toBe(200)
 
-    await expect(
-      readUntilRehearsalLiveStreamEnds(stream.reader),
-    ).resolves.toBeUndefined()
+    await Promise.all([firstTab, secondTab].map(readUntilRehearsalLiveStreamEnds))
+    expect(app.rehearsalLiveStreams.activeCount).toBe(0)
   })
 })

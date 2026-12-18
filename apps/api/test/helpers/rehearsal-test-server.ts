@@ -10,6 +10,7 @@ import {
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod'
 import serviceApp from '../../src/app'
+import { resolveFastifyTrustProxy } from '../../src/config/environment'
 import { IN_MEMORY_SQLITE_DATABASE_PATH } from '../../src/db/database'
 
 /**
@@ -95,7 +96,7 @@ async function acquireRehearsalDatabase(): Promise<Client> {
  * disposable in-memory SQLite database wiped clean for this server.
  */
 export async function buildRehearsalTestServer(
-  options: { webClientRoot?: string; databasePath?: string } = {},
+  options: { webClientRoot?: string; databasePath?: string; trustProxy?: string } = {},
 ): Promise<RehearsalTestServer> {
   for (const key of EXTERNAL_PROVIDER_ENV_KEYS) delete process.env[key]
   process.env.WEB_CLIENT_ROOT =
@@ -123,6 +124,7 @@ export async function buildRehearsalTestServer(
   const app = Fastify({
     logger: false,
     pluginTimeout: 0,
+    trustProxy: resolveFastifyTrustProxy(options.trustProxy),
   }).withTypeProvider<ZodTypeProvider>()
   app.setValidatorCompiler(validatorCompiler)
   app.setSerializerCompiler(serializerCompiler)

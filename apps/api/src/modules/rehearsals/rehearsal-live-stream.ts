@@ -161,6 +161,10 @@ export class RehearsalLiveStreamRegistry {
   timing: RehearsalLiveStreamTiming = { ...REHEARSAL_LIVE_STREAM_TIMING }
   readonly #openStreams = new Set<RehearsalLiveStream>()
 
+  get activeCount() {
+    return this.#openStreams.size
+  }
+
   open(options: Omit<RehearsalLiveStreamOptions, 'timing'>) {
     const stream = runRehearsalLiveStream({ ...options, timing: this.timing })
     this.#openStreams.add(stream)
