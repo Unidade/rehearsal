@@ -6,7 +6,7 @@ Start with [docs/README.md](docs/README.md). See the [architecture guide](docs/a
 
 - Use standalone pnpm and Node at the versions in [package.json](package.json). Leave Corepack disabled.
 - Check requested behavior and run relevant type checks, tests and builds. Lefthook runs `pnpm verify` before push.
-- Commit focused, working changes with their [documentation](docs/README.md#writing-docs). Omit co-author trailers.
+- Commit focused, working changes with their [documentation](docs/README.md#writing-docs). Omit co-author trailers and "Generated with" lines from commits and PRs.
 - `main` only merges verified commits: sign locally with a key registered on GitHub, or create the PR's commits through GitHub's `createCommitOnBranch` GraphQL API, which signs them.
 
 ## Code boundaries
