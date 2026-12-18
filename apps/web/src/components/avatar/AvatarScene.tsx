@@ -1,5 +1,10 @@
-import { createAvatarFrameBudget } from "@/lib/avatar-frame-budget";
-import { Canvas, useFrame } from "@react-three/fiber";
+import {
+	AVATAR_FRAME_QUALITY,
+	AVATAR_PACED_DRAW_INTERVAL_MS,
+	type AvatarFrameQuality,
+	createAvatarFrameBudget,
+} from "@/lib/avatar-frame-budget";
+import { Canvas, type Size, useFrame } from "@react-three/fiber";
 import { memo, Suspense, useMemo, useRef, useState } from "react";
 import { ScenePerf } from "@/devtools/ScenePerf";
 import type { AvatarLipsyncDriver } from "@/lib/lipsync";
@@ -20,16 +25,38 @@ const AVATAR_SCENE_CANVAS_RESIZE = {
 	debounce: { resize: 120, scroll: 50 },
 } as const;
 
-function PracticeFrameMonitor({
-	onChange,
+/**
+ * Draws the practice scene within its frame budget. The positive priority takes
+ * drawing over from the Canvas, so a skipped draw leaves animation, speech and
+ * the frame samples running on every display frame.
+ */
+function PracticeFrameRenderer({
+	sampleFrame,
+	quality,
+	onQualityChange,
 }: {
-	onChange: (reduced: boolean) => void;
+	sampleFrame: ReturnType<typeof createAvatarFrameBudget>;
+	quality: AvatarFrameQuality;
+	onQualityChange: (quality: AvatarFrameQuality) => void;
 }) {
-	const sample = useMemo(createAvatarFrameBudget, []);
-	useFrame((_, delta) => {
-		const next = sample(delta, document.visibilityState === "visible");
-		if (next !== undefined) onChange(next);
-	});
+	const lastDrawRef = useRef<{ at: number; size: Size } | null>(null);
+	useFrame(({ gl, scene, camera, size }, delta) => {
+		const next = sampleFrame(delta, document.visibilityState === "visible");
+		if (next !== quality) onQualityChange(next);
+
+		const now = performance.now();
+		const lastDraw = lastDrawRef.current;
+		// A resize clears the canvas, so it always draws.
+		if (
+			next === AVATAR_FRAME_QUALITY.PACED &&
+			lastDraw?.size === size &&
+			now - lastDraw.at < AVATAR_PACED_DRAW_INTERVAL_MS
+		) {
+			return;
+		}
+		lastDrawRef.current = { at: now, size };
+		gl.render(scene, camera);
+	}, 1);
 	return null;
 }
 
@@ -60,7 +87,10 @@ export const AvatarScene = memo(function AvatarScene({
 	/** The owner's current failure; clearing it retries with a fresh subtree. */
 	assetError: string | null;
 } & AvatarSceneReports) {
-	const [reducedResolution, setReducedResolution] = useState(false);
+	const [samplePracticeFrame] = useState(createAvatarFrameBudget);
+	const [practiceQuality, setPracticeQuality] = useState<AvatarFrameQuality>(
+		AVATAR_FRAME_QUALITY.FULL,
+	);
 	const sceneKey = createAvatarSceneKey(modelPath, backgroundImage);
 	const sceneKeyRef = useRef(sceneKey);
 	sceneKeyRef.current = sceneKey;
@@ -103,7 +133,11 @@ export const AvatarScene = memo(function AvatarScene({
 				 * instead of stretching it.
 				 */}
 				<Canvas
-					dpr={!framing && reducedResolution ? 0.65 : [1, 1.5]}
+					dpr={
+						!framing && practiceQuality !== AVATAR_FRAME_QUALITY.FULL
+							? 0.65
+							: [1, 1.5]
+					}
 					resize={AVATAR_SCENE_CANVAS_RESIZE}
 					className="[&_canvas]:object-cover"
 					camera={{
@@ -114,7 +148,11 @@ export const AvatarScene = memo(function AvatarScene({
 				>
 					<Suspense fallback={null} key={sceneKey}>
 						{!framing ? (
-							<PracticeFrameMonitor onChange={setReducedResolution} />
+							<PracticeFrameRenderer
+								sampleFrame={samplePracticeFrame}
+								quality={practiceQuality}
+								onQualityChange={setPracticeQuality}
+							/>
 						) : null}
 						<Experience
 							modelPath={modelPath}
