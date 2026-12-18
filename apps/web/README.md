@@ -69,6 +69,8 @@ Each preview request calls `getUserMedia` once. Success, failure, a device chang
 
 The setup panel owns a temporary capture until release. The live dock borrows LiveKit’s microphone publication and follows track restarts. Both meters use a 512-sample RMS window on the shared playback context, a −60 dBFS floor, immediate attack, and a 45 ms release. The history stops moving at silence. Reduced motion switches to a level bar. Neither analyser connects input to speakers. Only the runtime and SDK stop published tracks.
 
+In a live conversation both dock sizes announce a system mute when the published track is live and muted by the browser. The alert clears on recovery or explicit Student mute. Ordinary silence leaves the alert hidden. The browser test simulates native events on a silent Web Audio track. Physical input switching, permission revocation and visible meter latency still require device checks.
+
 The meter harness and its measurements are in [microphone feedback](../../docs/research/microphone-feedback.md).
 
 The inline audio error button in Conversa and Atividades invokes the same workspace retry command as the boot overlay. It replaces the failed live attempt without navigating away or discarding local Activity edits. After microphone denial, restore permission before retrying.
