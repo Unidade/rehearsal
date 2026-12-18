@@ -59,7 +59,7 @@ Declared in `Dotenv.toml` and checked by `pnpm env:check`.
 pnpm exec playwright install chromium
 ```
 
-Run one project with `pnpm exec vitest run --project browser`. The browser project loads no stylesheet, so Base UI's unstyled inert layer covers dialog popups there: drive dialogs with focus and the keyboard.
+Run one project with `pnpm exec vitest run --project browser`. The browser project loads no stylesheet by default, so Base UI's unstyled inert layer covers dialog popups there: drive dialogs with focus and the keyboard. A test that checks what CSS shows or hides imports `@/styles.css` and sets its viewport.
 
 ### Local microphone feedback
 
@@ -69,7 +69,7 @@ Each preview request calls `getUserMedia` once. Success, failure, a device chang
 
 The setup panel owns a temporary capture until release. The live dock borrows LiveKit’s microphone publication and follows track restarts. Both meters use a 512-sample RMS window on the shared playback context, a −60 dBFS floor, immediate attack, and a 45 ms release. The history stops moving at silence. Reduced motion switches to a level bar. Neither analyser connects input to speakers. Only the runtime and SDK stop published tracks.
 
-In a live conversation both dock sizes announce a system mute when the published track is live and muted by the browser. The alert clears on recovery or explicit Student mute. Ordinary silence leaves the alert hidden. The browser test simulates native events on a silent Web Audio track. Physical input switching, permission revocation and visible meter latency still require device checks.
+In a live conversation both dock sizes announce a system mute when the published track is live and muted by the browser. The alert clears on recovery or explicit Student mute. Ordinary silence leaves the alert hidden. The browser test simulates native events on a silent Web Audio track, at phone width with the app's styles. Physical input switching, permission revocation and visible meter latency still require device checks.
 
 The meter harness and its measurements are in [microphone feedback](../../docs/research/microphone-feedback.md).
 

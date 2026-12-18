@@ -1,8 +1,17 @@
 import { expect, it } from "vitest";
+import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { REHEARSAL_MICROPHONE_SYSTEM_MUTE_HINT } from "@/lib/rehearsal-microphone-system-mute";
 import { useAudioStore } from "@/stores/audio-store";
 import { VoiceDock } from "./voice-dock";
+import "@/styles.css";
+
+/** Lets React render whatever an event scheduled before absence is asserted. */
+async function nextPaint() {
+	for (let frame = 0; frame < 2; frame++) {
+		await new Promise((resolve) => requestAnimationFrame(resolve));
+	}
+}
 
 it.each([false, true])(
 	"announces system mute on the published microphone (compact %s)",
@@ -22,6 +31,9 @@ it.each([false, true])(
 			track.dispatchEvent(new Event(muted ? "mute" : "unmute"));
 		}
 		try {
+			// Phone width: the compact dock hides its waveform here, so the alert
+			// is the only sign of a system mute.
+			await page.viewport(390, 844);
 			systemMute(true);
 			useAudioStore.setState({
 				microphoneTrack: track,
@@ -45,6 +57,7 @@ it.each([false, true])(
 			await expect.element(alert).not.toBeInTheDocument();
 			systemMute(false);
 			systemMute(true);
+			await nextPaint();
 			await expect.element(alert).not.toBeInTheDocument();
 		} finally {
 			useAudioStore.setState(previous);
