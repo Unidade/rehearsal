@@ -59,6 +59,23 @@ Fish's cold first-audio path spends **968 ms** reaching its first text-send call
 
 Deepgram SDK delivery after the raw EndOfTurn message averages **0.32 ms**. Its 821 ms finalization wait includes streaming transport, provider endpointing, transcript finalization, and delivery. Speech is supplied at 20 ms wall-clock intervals through the actual Flux SDK stream, followed by three seconds of silence. The first 1.7 s of the checked-in Portuguese fixture ends approximately 123 ms into a pause; this is an input-frame boundary metric, not an acoustically exact end-of-speech timestamp. Deepgram additionally buffers frames into 50 ms chunks in the installed plugin.
 
+## Sustained browser conversation
+
+`verify-live-turn.mjs --turns=30` held one 30-turn voice conversation on the isolated smoke stack with real providers. Headless Chromium with software rendering injected the same 1.7 s Portuguese clip each turn, after the previous reply was stored and output had been quiet for 1.2 s. The output boundary is the audio thread: an AudioWorklet after LiveKit's gain node, because avatar rendering stalled the page's main thread for up to 2.2 s and hid whole short replies from main-thread meters.
+
+| Measure | Result |
+| --- | --- |
+| Clip end to reply output, browser | median 2,332 ms, min 2,051, max 5,647 (30 turns) |
+| Agent end of turn | median 501 ms, max 581 |
+| LLM first token | median 755 ms, max 857 |
+| TTS first byte | median 827 ms, max 3,761 |
+| Receiver, 36 samples | 0 packets lost, 0 concealed samples, jitter buffer 40–54 ms, playout 40–47 ms; no decode counter |
+| Evidence | 66 messages stored in order: greeting, 35 Student messages, 30 replies; append mean 47 ms, max 356; 0 failed, revoked or unsettled |
+
+LLM first-token time did not grow with the 30-turn history. The slow early turns matched TTS first-byte spikes of 1.7–3.8 s. Speech recognition ended 5 of the 30 Student turns at a short pause, storing the rest as a second Student message; the Agent cancelled its first reply and answered once.
+
+In an earlier 30-turn attempt, the Deepgram socket stopped answering after turn 17; the cause, provider or network, is unknown. The plugin pings every 30 s and waits 15 s for the pong, so a silent stall is detected 15–45 s late. Turn 18 fell inside that window: the Agent logged no end of turn, transcript or reply for it, and the Student got no notice. The SDK started a new connection 100 ms after the ping timed out; the run ended before a later turn could show whether that worked. The session summary's `recoverableProviderErrors` stayed empty, because the SDK logs a speech recognition retry as a warning without emitting an error event.
+
 ## Limits and interpretation
 
 - The application path is browser → LiveKit → Agent → DeepSeek, with Agent → Fish → LiveKit → browser for speech. Voice input also travels Agent → Deepgram; session admission and transcript persistence travel Agent → Fastify. These component measurements exercise the provider SDKs and local LiveKit transport in isolated rooms.
