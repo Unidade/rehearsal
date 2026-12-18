@@ -144,14 +144,14 @@ export function useRehearsalBoot(
 	});
 
 	const copy = selectPhaseCopy(phase, isVoiceEnabled);
+	// An asset error carries the loader's technical message, so the Student
+	// reads the phase's own copy instead.
 	const error =
-		phase === "asset-error"
-			? assetError
-			: phase === "session-error"
-				? sessionStartError
-				: phase === "audio-error" && liveAgentConnection.status === "failed"
-					? describeLiveAgentFailure(liveAgentConnection.failure.code)
-					: null;
+		phase === "session-error"
+			? sessionStartError
+			: phase === "audio-error" && liveAgentConnection.status === "failed"
+				? describeLiveAgentFailure(liveAgentConnection.failure.code)
+				: null;
 
 	// One object per distinct state, so `memo` consumers such as the stage
 	// skip renders of their parent that change nothing here.

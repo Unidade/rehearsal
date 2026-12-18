@@ -2,6 +2,7 @@ import { AlertTriangle, Hand, Loader2, Plug } from "lucide-react";
 import { memo } from "react";
 import { Button } from "@/components/ui/button";
 import type { RehearsalBootState } from "@/hooks/useRehearsalBoot";
+import { cn } from "@/lib/utils";
 
 export const RehearsalBootOverlay = memo(function RehearsalBootOverlay({
 	boot,
@@ -10,7 +11,7 @@ export const RehearsalBootOverlay = memo(function RehearsalBootOverlay({
 }: {
 	boot: RehearsalBootState;
 	onRetry: () => void;
-	/** Inside the live card: the icon and title only. */
+	/** Inside the live card: the icon and title only, in a row below `lg`. */
 	compact?: boolean;
 }) {
 	if (!boot.isOverlayVisible) return null;
@@ -33,18 +34,17 @@ export const RehearsalBootOverlay = memo(function RehearsalBootOverlay({
 			aria-live="polite"
 			className={
 				compact
-					? "absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-background/85 px-3 text-center backdrop-blur-sm"
-					: "absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-background/85 px-6 text-center backdrop-blur-sm"
+					? "absolute inset-0 z-20 flex items-center justify-center gap-3 bg-background/85 px-4 text-center backdrop-blur-sm lg:flex-col lg:gap-2 lg:px-3"
+					: "absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-background/85 px-6 text-center backdrop-blur-sm lg:gap-4"
 			}
 		>
 			<Icon
-				className={
-					isError
-						? "size-8 text-destructive"
-						: boot.phase === "awaiting-gesture"
-							? "size-8 text-primary"
-							: "size-8 animate-spin text-primary"
-				}
+				className={cn(
+					"shrink-0",
+					compact ? "size-5 lg:size-8" : "size-6 lg:size-8",
+					isError ? "text-destructive" : "text-primary",
+					!isError && boot.phase !== "awaiting-gesture" && "animate-spin",
+				)}
 				strokeWidth={1.75}
 				aria-hidden="true"
 			/>
@@ -65,7 +65,11 @@ export const RehearsalBootOverlay = memo(function RehearsalBootOverlay({
 				)}
 			</div>
 			{isError ? (
-				<Button size="sm" className="mt-1 rounded-full px-5" onClick={onRetry}>
+				<Button
+					size="sm"
+					className={cn("shrink-0 rounded-full px-5", !compact && "mt-1")}
+					onClick={onRetry}
+				>
 					Tentar novamente
 				</Button>
 			) : null}

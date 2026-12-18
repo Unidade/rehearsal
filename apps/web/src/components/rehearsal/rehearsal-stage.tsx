@@ -7,6 +7,7 @@ import { useAudioStore } from "@/stores/audio-store";
 import { useAvatarStore } from "@/stores/avatar-store";
 import { cn } from "@/lib/utils";
 import { RehearsalBootOverlay } from "./boot-overlay";
+import { RehearsalLiveAgentRecovery } from "./live-agent-recovery";
 import { VoiceDock } from "./voice-dock";
 
 /**
@@ -34,7 +35,10 @@ function RehearsalPracticeAvatarScene() {
 	);
 }
 
-/** How the stage shows: the large scene, or the live card beside the Activities. */
+/**
+ * How the stage shows: the large scene, or the live card by the Activities,
+ * which is a strip above them below `lg`.
+ */
 export const REHEARSAL_STAGE_PRESENTATION = {
 	STAGE: "stage",
 	CARD: "card",
@@ -85,7 +89,11 @@ export const RehearsalStage = memo(function RehearsalStage({
 			<div
 				className={cn(
 					"pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2",
-					isCard ? "p-2" : "pb-6",
+					isCard
+						? "p-2 max-lg:inset-y-0 max-lg:items-end max-lg:justify-center max-lg:px-4"
+						: "pb-6",
+					// Below `lg` the dock would cover the overlay's message and retry.
+					boot.isOverlayVisible && "max-lg:hidden",
 				)}
 			>
 				{boot.phase === "awaiting-gesture" ? (
@@ -104,10 +112,10 @@ export const RehearsalStage = memo(function RehearsalStage({
 						<StageGesture boot={boot} />
 					)
 				) : boot.phase === "audio-error" ? (
-					<RehearsalStageLiveAgentRecovery
+					<RehearsalLiveAgentRecovery
 						boot={boot}
 						onRetry={onRetry}
-						compact={isCard}
+						placement={isCard ? "card" : "dock"}
 					/>
 				) : boot.isVoiceEnabled ? (
 					<VoiceDock
@@ -122,50 +130,6 @@ export const RehearsalStage = memo(function RehearsalStage({
 		</div>
 	);
 });
-
-/**
- * The explicit retry for a failed live conversation, in both presentations:
- * it replaces the dead attempt in place, so no presentation leaves the Student
- * reloading the page to get the Stakeholder back. The click still reaches the
- * window, where it doubles as the gesture that resumes playback.
- */
-function RehearsalStageLiveAgentRecovery({
-	boot,
-	onRetry,
-	compact,
-}: {
-	boot: RehearsalBootState;
-	onRetry: () => void;
-	compact: boolean;
-}) {
-	return (
-		<div
-			className={cn(
-				"pointer-events-auto flex flex-col items-center",
-				compact ? "gap-1" : "gap-2",
-			)}
-		>
-			<p
-				role="alert"
-				className={cn(
-					"rounded-2xl bg-background/80 px-3 py-1 text-center text-muted-foreground backdrop-blur-sm",
-					compact
-						? "max-w-56 text-[10px] leading-3.5"
-						: "max-w-sm text-[11px] leading-4",
-				)}
-			>
-				{boot.error ?? boot.description}
-			</p>
-			<Button
-				size="sm"
-				className={cn("rounded-full", compact ? "h-7 px-3 text-xs" : "px-5")}
-				onClick={onRetry}
-			>
-				Tentar novamente
-			</Button>
-		</div>
-	);
-}
 
 /**
  * The live card's chrome: who is speaking and a way back to the

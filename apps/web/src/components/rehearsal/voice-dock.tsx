@@ -2,12 +2,8 @@ import { Mic, MicOff } from "lucide-react";
 import { memo } from "react";
 import { LiveWaveform } from "@/components/ui/live-waveform";
 import type { RehearsalBootPhase } from "@/hooks/useRehearsalBoot";
-import { useRehearsalMicrophoneSystemMute } from "@/hooks/useRehearsalMicrophoneSystemMute";
-import {
-	isRehearsalMicrophoneSystemMuteHintVisible,
-	REHEARSAL_MICROPHONE_SYSTEM_MUTE_HINT,
-} from "@/lib/rehearsal-microphone-system-mute";
 import { useAudioStore } from "@/stores/audio-store";
+import { RehearsalMicrophoneSystemMuteAlert } from "./microphone-system-mute-alert";
 
 /**
  * One label and one dot per boot phase — no phase left to guesswork.
@@ -72,13 +68,6 @@ export const VoiceDock = memo(function VoiceDock({
 	const toggleMute = useAudioStore((s) => s.toggleMute);
 	const isMicReady = useAudioStore((s) => s.isMicReady);
 	const mockStream = useAudioStore((s) => s.userMediaStream);
-	const isMicrophoneSystemMuted =
-		useRehearsalMicrophoneSystemMute(microphoneTrack);
-	const isSystemMuteHintVisible = isRehearsalMicrophoneSystemMuteHintVisible({
-		phase,
-		isUserMuted: isMuted,
-		isSystemMuted: isMicrophoneSystemMuted,
-	});
 
 	const isReadOnly = phase === "read-only";
 	const isLive = phase === "live";
@@ -122,23 +111,10 @@ export const VoiceDock = memo(function VoiceDock({
 				</p>
 			) : null}
 
-			{/*
-			 * The system (a hardware switch, another app, a call) can silence the
-			 * published track while the button still reads "on". Both sizes show
-			 * it: the compact card has no waveform on phones to give it away.
-			 */}
-			{isSystemMuteHintVisible ? (
-				<p
-					role="alert"
-					className={`rounded-2xl border border-destructive/40 bg-background/85 px-3 py-1 text-center text-destructive backdrop-blur-sm ${
-						compact
-							? "max-w-56 text-[10px] leading-3.5"
-							: "max-w-xs text-[11px] leading-4"
-					}`}
-				>
-					{REHEARSAL_MICROPHONE_SYSTEM_MUTE_HINT}
-				</p>
-			) : null}
+			<RehearsalMicrophoneSystemMuteAlert
+				phase={phase}
+				placement={compact ? "card" : "dock"}
+			/>
 
 			<div
 				className={
@@ -163,9 +139,7 @@ export const VoiceDock = memo(function VoiceDock({
 				) : null}
 				<div
 					aria-hidden="true"
-					className={
-						compact ? "relative hidden w-12 sm:block" : "relative w-32 sm:w-40"
-					}
+					className={compact ? "relative w-12" : "relative w-32 sm:w-40"}
 				>
 					<LiveWaveform
 						track={
