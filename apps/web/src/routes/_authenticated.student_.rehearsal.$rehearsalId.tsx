@@ -17,6 +17,7 @@ import {
 	RehearsalActivitiesPane,
 } from "@/components/rehearsal/activity-workspace/activities-pane";
 import { useRehearsalActivityWorkspace } from "@/components/rehearsal/activity-workspace/use-rehearsal-activity-workspace";
+import { RehearsalMicrophoneSystemMuteAlert } from "@/components/rehearsal/microphone-system-mute-alert";
 import { RehearsalHeader } from "@/components/rehearsal/rehearsal-header";
 import { RehearsalOnboarding } from "@/components/rehearsal/rehearsal-onboarding";
 import {
@@ -207,6 +208,10 @@ function RehearsalWorkspaceRoute({
 					actions={viewSwitch}
 				/>
 			</RehearsalRenderProbe>
+			<RehearsalMicrophoneSystemMuteAlert
+				phase={boot.phase}
+				placement="banner"
+			/>
 			<RehearsalWorkspaceLayout
 				view={view}
 				transcript={

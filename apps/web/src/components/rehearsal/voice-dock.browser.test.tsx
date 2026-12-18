@@ -2,7 +2,9 @@ import { expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { REHEARSAL_MICROPHONE_SYSTEM_MUTE_HINT } from "@/lib/rehearsal-microphone-system-mute";
+import type { RehearsalWorkspaceView } from "@/lib/rehearsal-workspace-view";
 import { useAudioStore } from "@/stores/audio-store";
+import { RehearsalMicrophoneSystemMuteAlert } from "./microphone-system-mute-alert";
 import { VoiceDock } from "./voice-dock";
 import "@/styles.css";
 
@@ -13,9 +15,32 @@ async function nextPaint() {
 	}
 }
 
-it.each([false, true])(
-	"announces system mute on the published microphone (compact %s)",
-	async (compact) => {
+/** The banner and the dock on the stage that `styles.css` sizes per view. */
+function Workspace({ view }: { view: RehearsalWorkspaceView }) {
+	return (
+		<div className="flex h-dvh flex-col">
+			<RehearsalMicrophoneSystemMuteAlert phase="live" placement="banner" />
+			<div className="rehearsal-workspace" data-view={view}>
+				<div data-area="stage">
+					<div className="relative h-full overflow-hidden">
+						<div className="absolute inset-x-0 bottom-0 p-2">
+							<VoiceDock phase="live" compact={view === "atividades"} />
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	);
+}
+
+it.each([
+	{ view: "conversa", width: 390 },
+	{ view: "conversa", width: 1280 },
+	{ view: "atividades", width: 390 },
+	{ view: "atividades", width: 1280 },
+] as const)(
+	"announces system mute on the published microphone once, uncut ($view at $width px)",
+	async ({ view, width }) => {
 		const previous = useAudioStore.getState();
 		const context = new AudioContext();
 		const track = context
@@ -31,20 +56,24 @@ it.each([false, true])(
 			track.dispatchEvent(new Event(muted ? "mute" : "unmute"));
 		}
 		try {
-			// Phone width: the compact dock hides its waveform here, so the alert
-			// is the only sign of a system mute.
-			await page.viewport(390, 844);
+			await page.viewport(width, 700);
 			systemMute(true);
 			useAudioStore.setState({
 				microphoneTrack: track,
 				isMuted: false,
 				isMicReady: true,
 			});
-			const screen = await render(<VoiceDock phase="live" compact={compact} />);
+			const screen = await render(<Workspace view={view} />);
 			const alert = screen.getByRole("alert");
 			await expect
 				.element(alert)
 				.toHaveTextContent(REHEARSAL_MICROPHONE_SYSTEM_MUTE_HINT);
+			// The stage clips what does not fit, so every pixel must show.
+			await expect.element(alert).toBeInViewport({ ratio: 1 });
+			// Below `lg` it must also stay off the stage, clear of the avatar.
+			expect(alert.element().closest('[data-area="stage"]') === null).toBe(
+				width < 1024,
+			);
 			systemMute(false);
 			await expect.element(alert).not.toBeInTheDocument();
 			systemMute(true);
