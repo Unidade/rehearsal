@@ -95,7 +95,7 @@ Invitation -> Interview brief and device check -> Iniciar entrevista -> Assets r
 Workspace:
 
 - The timer and phase stay visible during conversation and Activity work.
-- While Live, if the system silences the published microphone (a hardware switch, another app, a call), the voice dock and the compact live card show a recovery hint. It follows the track's native `muted` state, not a level threshold, and hides when the Student mutes, the system unmutes, the track is replaced, or voice ends.
+- While Live, if the system silences the published microphone (a hardware switch, another app, a call), a recovery hint shows above the voice dock on desktop and in a banner under the header on smaller screens. It follows the track's native `muted` state, not a level threshold, and hides when the Student mutes, the system unmutes, the track is replaced, or voice ends.
 - At conversation end, voice and chat lock immediately while the transcript and Activities remain available.
 - Finalizing during conversation requires confirming that interaction ends and responses lock permanently.
 - Completed, Expired, and Archived Rehearsals reopen the same workspace read-only, with the feedback the Student may see.
