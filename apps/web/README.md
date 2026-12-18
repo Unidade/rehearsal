@@ -2,6 +2,8 @@
 
 The web application is the browser client for Rehearsal: a client-only single-page app built with Vite and TanStack Router. Fastify owns authentication, authorization, domain behavior, AI orchestration, and SQLite persistence.
 
+Vite bundles Geist, Playfair Display, Roboto Slab and Source Code Pro from Fontsource. Keep font requests on the app origin so they work under the production content security policy.
+
 The browser always calls its own origin. Fastify serves the built SPA beside `/api`; under `pnpm dev`, Vite serves it on port 5173 and proxies `/api` and `/assets` to the API on 3001, whose `apps/api/.env` sets `PUBLIC_URL` to the Vite origin.
 
 ## Structure
