@@ -13,6 +13,7 @@
     "format:check": "biome format .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "verify:stt-stall": "node scripts/verify-stt-stall.ts",
     "verify:livekit-output": "dotenvx run --strict --no-exec -q --ignore=MISSING_ENV_FILE -f .env.local -f .env -f ../../.env -fk ../../.env.keys -- node scripts/verify-livekit-output.ts",
     "dev": "dotenvx run --strict --no-exec -q --ignore=MISSING_ENV_FILE -f .env.local -f .env -f ../../.env -fk ../../.env.keys -- node src/main.ts dev",
     "start": "dotenvx run --strict --no-exec -q --ignore=MISSING_ENV_FILE -f .env.local -f .env -f ../../.env -fk ../../.env.keys -- node src/main.ts start",
@@ -24,10 +25,12 @@
   "devDependencies": {
     "@biomejs/biome": "catalog:",
     "@types/node": "catalog:",
+    "@types/ws": "8.18.1",
     "livekit-server-sdk": "2.19.1",
     "oxlint": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "ws": "8.21.3"
   },
   "dependencies": {
     "@livekit/agents": "^1.12.1",

@@ -54,6 +54,11 @@ import { readLiveAgentRuntimePackages } from './live-agent-runtime.ts';
 import { LIVE_AGENT_ROOM_OUTPUT_OPTIONS } from './live-agent-session-options.ts';
 import { createLiveAgentSpeechPipeline } from './live-agent-speech-pipeline.ts';
 import { createSessionMetrics } from './session-metrics.ts';
+import {
+  createSttDiagnostics,
+  installSttRequestObserver,
+  observeSttLogLine,
+} from './live-agent-stt-diagnostics.ts';
 import { installLiveAgentLogRedaction } from './live-agent-log-redaction.ts';
 import { installUncaughtExceptionGuard } from './tts-queue-race.ts';
 
@@ -66,7 +71,8 @@ import { installUncaughtExceptionGuard } from './tts-queue-race.ts';
 // Doing it that way rather than in code keeps one loader per plane and makes
 // the layering visible in package.json, where the API's is too.
 // Each job process loads this module too, so its SDK log lines are covered.
-installLiveAgentLogRedaction(process.stdout);
+installSttRequestObserver();
+installLiveAgentLogRedaction(process.stdout, observeSttLogLine);
 assertLiveAgentStartupEnvironment();
 installUncaughtExceptionGuard();
 
@@ -296,9 +302,11 @@ export default defineAgent({
       console.error(`rehearsal ${context.rehearsalId}: could not record the Agent runtime`);
     });
 
+    const sttDiagnostics = createSttDiagnostics(context.liveSessionId);
     let speechPipeline;
     try {
       speechPipeline = createLiveAgentSpeechPipeline(setup.pipeline, {
+        diagnostics: sttDiagnostics,
         vad: ctx.proc.userData.vad as silero.VAD,
         // The session environment check above has already refused the job if
         // the key is missing.
@@ -313,6 +321,13 @@ export default defineAgent({
       return;
     }
     const session = new voice.AgentSession(speechPipeline.sessionOptions);
+
+    session.on(voice.AgentSessionEventTypes.UserInputTranscribed, ({ isFinal, transcript }) => {
+      if (isFinal && transcript.trim()) sttDiagnostics.finalTranscript();
+    });
+    session.on(voice.AgentSessionEventTypes.UserTranscriptionTimeout, ({ speechDuration }) => {
+      sttDiagnostics.transcriptionTimeout(speechDuration);
+    });
 
     const persistedItemIds = new Set<string>();
     let authoredOpeningRequested = false;
@@ -431,6 +446,7 @@ export default defineAgent({
           profileVersion: setup.profileVersion,
           failure: attemptFailure ?? null,
           ...sessionMetrics.summarize(),
+          sttTransport: sttDiagnostics.stop(),
         }),
       );
     });

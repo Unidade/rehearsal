@@ -8,6 +8,19 @@ import {
 } from '@rehearsal/shared/contracts/live-agent';
 import { createLiveAgentDeepSeekLanguageModel } from './live-agent-language-model.ts';
 
+import type { createSttDiagnostics } from './live-agent-stt-diagnostics.ts';
+
+type SttDiagnostics = ReturnType<typeof createSttDiagnostics>;
+
+export class ObservedFlux extends deepgram.STTv2 {
+  diagnostics?: SttDiagnostics;
+
+  override stream(options?: Parameters<deepgram.STTv2['stream']>[0]) {
+    const create = () => super.stream(options);
+    return this.diagnostics ? this.diagnostics.openStream(create) : create();
+  }
+}
+
 type LiveAgentProviderConnection = LiveAgentSpeechPipeline['llm']['connection'];
 
 function toLiveKitConnectOptions(connection: LiveAgentProviderConnection): APIConnectOptions {
@@ -18,10 +31,14 @@ function toLiveKitConnectOptions(connection: LiveAgentProviderConnection): APICo
   };
 }
 
-function createLiveAgentSpeechToText(stt: LiveAgentSpeechPipeline['stt'], locale: LiveAgentSpeechPipeline['locale']) {
+function createLiveAgentSpeechToText(
+  stt: LiveAgentSpeechPipeline['stt'],
+  locale: LiveAgentSpeechPipeline['locale'],
+  diagnostics?: SttDiagnostics,
+) {
   switch (stt.provider) {
-    case LIVE_AGENT_SPEECH_PROVIDER.DEEPGRAM:
-      return new deepgram.STTv2({
+    case LIVE_AGENT_SPEECH_PROVIDER.DEEPGRAM: {
+      const flux = new ObservedFlux({
         model: stt.model,
         // Flux v2 does not send `language` to Deepgram. The multilingual
         // endpoint accepts `language_hint`, exposed by the plugin as this
@@ -29,6 +46,9 @@ function createLiveAgentSpeechToText(stt: LiveAgentSpeechPipeline['stt'], locale
         languageHint: [stt.languageHint],
         language: locale,
       });
+      if (diagnostics) flux.diagnostics = diagnostics;
+      return flux;
+    }
   }
 }
 
@@ -43,7 +63,9 @@ function createLiveAgentLanguageModel(
       return createLiveAgentDeepSeekLanguageModel({
         model: llm.model,
         apiKey: credentials.deepSeekApiKey,
-        ...(llm.maxCompletionTokens === null ? {} : { maxCompletionTokens: llm.maxCompletionTokens }),
+        ...(llm.maxCompletionTokens === null
+          ? {}
+          : { maxCompletionTokens: llm.maxCompletionTokens }),
       });
   }
 }
@@ -66,7 +88,11 @@ export interface LiveAgentSpeechPipelineCredentials {
  */
 export function createLiveAgentSpeechPipeline(
   pipeline: LiveAgentSpeechPipeline,
-  options: { vad: silero.VAD; credentials: LiveAgentSpeechPipelineCredentials },
+  options: {
+    diagnostics?: SttDiagnostics;
+    vad: silero.VAD;
+    credentials: LiveAgentSpeechPipelineCredentials;
+  },
 ) {
   return {
     llm: createLiveAgentLanguageModel(pipeline.llm, options.credentials),
@@ -74,7 +100,9 @@ export function createLiveAgentSpeechPipeline(
       // Loaded in `prewarm`, so this is a reference to an already-resident
       // model rather than a load.
       vad: options.vad,
-      stt: createLiveAgentSpeechToText(pipeline.stt, pipeline.locale),
+      // Diagnostic event only. This does not cancel speech or change retry budgets.
+      transcriptionTimeout: 5000,
+      stt: createLiveAgentSpeechToText(pipeline.stt, pipeline.locale, options.diagnostics),
       tts: createLiveAgentTextToSpeech(pipeline.tts),
       turnHandling: {
         turnDetection: pipeline.turnHandling.turnDetection,

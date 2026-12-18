@@ -13,3 +13,23 @@ Use the live session UUID as the attempt trace key. Browser events stay in the l
 Only compare elapsed intervals on the same clock. Clock subtraction across services cannot isolate one-way transit, decoder delay or inference. Use the [deployment smoke run](deployment.md) for a browser-clock output boundary. The [API registry](../apps/api/README.md#runtime-observability) records coarse latency distributions. Process restart resets it.
 
 The default has no collector dependency. For retained history, a restricted log pipeline can aggregate the bounded service, stage, route and outcome fields. Keep identifiers out of metric labels. OpenTelemetry with an optional Collector and Tempo would add parent/child spans. Prometheus and Grafana would provide historical rates and alerts, and Loki would provide log search. Deploying those services requires access controls, retention limits and a bounded nonblocking exporter. The worker already replaces the LiveKit Agents `lk.pii.*` fields in its JSON log, and the browser SDK redacts its access token in the console; review other third-party logs before export. None is required to hold a conversation.
+
+## Investigating gaps in speech recognition
+
+Filter Agent JSON output by the browser's `liveSessionId`. Use the same Compose project and file options as the running deployment. This example follows the default project for one attempt in a restricted terminal.
+
+```sh
+pnpm compose logs --no-log-prefix --since 30m --follow agent |
+  jq --unbuffered -Rc --arg id "$LIVE_SESSION_ID" '
+    fromjson? | select(.liveSessionId == $id) |
+    if .sttTransport then {liveSessionId, sttTransport}
+    else select((.stage // "") | startswith("stt_")) end'
+```
+
+1. Pair `stt_connecting` and `stt_socket_open` by connection number. The optional DNS lookup, TCP connect and TLS handshake times are cumulative milliseconds from request creation. The open event includes the provider request UUID when supplied. An HTTP refusal produces `stt_upgrade_rejected`. Look for a bounded transport error on `stt_socket_closed`. Normal shutdown also closes sockets.
+2. `stt_transcription_timeout` means LiveKit detected speech and waited five seconds after speech ended without a nonempty final transcript. Echo cancellation or deliberately withheld input can also produce this event. It does not trigger a retry. `sinceFinalMs` is null until the first final.
+3. Check `sinceReadMs`, `sinceWriteMs`, `bufferedBytes` and `peakDelayMs`. The Agent samples socket byte counters once a second and at diagnostic events. Counts include handshake and control traffic. A long read gap with recent writes, low buffering and little timer delay is consistent with a silent peer or network path. Writes alone cannot prove delivery. Growing buffers suggest backpressure. A large peak timer delay warrants checking worker CPU and scheduling. The peak covers the connection lifetime.
+4. `stt_heartbeat_timeout` records the plugin's missed pong. `stt_retry` records the SDK retry decision, attempt and scheduled delay. Check the next upgrade and `stt_final_after_retry`. The latter measures time from the first outstanding retry to a subsequent final, including any Student silence. It cannot prove that an earlier utterance was recovered.
+5. The session summary's `sttTransport` counts connections, successful upgrades, heartbeat timeouts, retries, transcription timeouts, finals and retry episodes followed by a final. `awaitingFinalAfterRetry` flags an unresolved episode at shutdown. `latestSocket` preserves the last connection counters even if shutdown precedes socket closure. Keep these counts separate from `recoverableProviderErrors`, which covers SDK error events. The SDK suppresses those events while retrying.
+
+The warning counters depend on the installed SDK's JSON warning names and level. Pretty development logging bypasses the stdout hook. After SDK changes run `pnpm --filter @rehearsal/agent verify:stt-stall`. The loopback server accepts synthetic silence, withholds the first pong and sends a synthetic transcript on reconnect. The test waits for the real heartbeat deadline and needs no API keys. It checks the instrumentation without contacting a provider.
