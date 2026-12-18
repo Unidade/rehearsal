@@ -139,9 +139,7 @@ export const VoiceDock = memo(function VoiceDock({
 				) : null}
 				<div
 					aria-hidden="true"
-					className={
-						compact ? "relative hidden w-12 sm:block" : "relative w-32 sm:w-40"
-					}
+					className={compact ? "relative w-12" : "relative w-32 sm:w-40"}
 				>
 					<LiveWaveform
 						track={

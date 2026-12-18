@@ -7,20 +7,17 @@ import {
 } from "@/lib/rehearsal-microphone-system-mute";
 import { cn } from "@/lib/utils";
 import { useAudioStore } from "@/stores/audio-store";
+import {
+	RehearsalConversationBanner,
+	type RehearsalConversationProblemPlacement,
+} from "./conversation-banner";
 
 const DOCK_BUBBLE =
 	"rounded-2xl border border-destructive/40 bg-background/85 px-3 py-1 text-center text-destructive backdrop-blur-sm max-lg:hidden";
 
-/**
- * Below `lg` the stage has no room: the message would cover the Stakeholder's
- * face, and the live card would clip it. The banner under the header replaces
- * both bubbles there. CSS picks one, so assistive technology never gets two.
- */
-const PLACEMENT = {
-	dock: cn(DOCK_BUBBLE, "max-w-xs text-[11px] leading-4"),
-	card: cn(DOCK_BUBBLE, "max-w-56 text-[10px] leading-3.5"),
-	banner:
-		"flex shrink-0 gap-2.5 border-b border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm leading-5 lg:hidden",
+const BUBBLE_SIZE = {
+	dock: "max-w-xs text-[11px] leading-4",
+	card: "max-w-56 text-[10px] leading-3.5",
 } as const;
 
 /**
@@ -32,7 +29,7 @@ export function RehearsalMicrophoneSystemMuteAlert({
 	placement,
 }: {
 	phase: RehearsalBootPhase;
-	placement: keyof typeof PLACEMENT;
+	placement: RehearsalConversationProblemPlacement;
 }) {
 	const isUserMuted = useAudioStore((s) => s.isMuted);
 	const microphoneTrack = useAudioStore((s) => s.microphoneTrack);
@@ -46,14 +43,12 @@ export function RehearsalMicrophoneSystemMuteAlert({
 	)
 		return null;
 
-	return (
-		<p role="alert" className={PLACEMENT[placement]}>
-			{placement === "banner" ? (
-				<MicOff
-					className="mt-0.5 size-4 shrink-0 text-destructive"
-					aria-hidden
-				/>
-			) : null}
+	return placement === "banner" ? (
+		<RehearsalConversationBanner icon={MicOff}>
+			{REHEARSAL_MICROPHONE_SYSTEM_MUTE_HINT}
+		</RehearsalConversationBanner>
+	) : (
+		<p role="alert" className={cn(DOCK_BUBBLE, BUBBLE_SIZE[placement])}>
 			{REHEARSAL_MICROPHONE_SYSTEM_MUTE_HINT}
 		</p>
 	);

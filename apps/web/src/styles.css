@@ -249,11 +249,12 @@ code {
 /*
  * Atividades takes the screen. The transcript stays mounted but leaves the
  * layout: `visibility` keeps its scroll position, `content-visibility` skips
- * its rendering work. The stage becomes the floating live card.
+ * its rendering work. The stage becomes a strip with its own row, so it never
+ * covers an answer or the Finalize bar.
  */
 .rehearsal-workspace[data-view="atividades"] {
-  grid-template-rows: minmax(0, 1fr);
-  grid-template-areas: "activities";
+  grid-template-rows: clamp(4rem, 10dvh, 6rem) minmax(0, 1fr);
+  grid-template-areas: "stage" "activities";
 }
 
 .rehearsal-workspace[data-view="atividades"] > [data-area="transcript"] {
@@ -262,21 +263,6 @@ code {
   visibility: hidden;
   content-visibility: hidden;
   pointer-events: none;
-}
-
-.rehearsal-workspace[data-view="atividades"] > [data-area="stage"] {
-  position: fixed;
-  right: 0.75rem;
-  /* Above the Finalize bar, which is about 4.5rem tall on a phone. */
-  bottom: calc(5.25rem + env(safe-area-inset-bottom));
-  z-index: 30;
-  width: 7.5rem;
-  aspect-ratio: 3 / 4;
-  overflow: hidden;
-  border-radius: 1rem;
-  box-shadow:
-    0 12px 32px -12px color-mix(in oklch, var(--foreground) 45%, transparent),
-    0 0 0 1px color-mix(in oklch, var(--foreground) 10%, transparent);
 }
 
 /* Desktop: a resizable side column beside the main area. */
@@ -305,13 +291,7 @@ code {
   }
 
   .rehearsal-workspace[data-view="atividades"] > [data-area="stage"] {
-    position: relative;
-    right: auto;
-    bottom: auto;
-    width: auto;
     aspect-ratio: 4 / 3;
-    border-radius: 0;
-    box-shadow: none;
   }
 }
 

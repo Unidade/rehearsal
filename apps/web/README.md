@@ -73,7 +73,7 @@ In a live conversation the voice dock announces a system mute when the published
 
 The meter harness and its measurements are in [microphone feedback](../../docs/research/microphone-feedback.md).
 
-The inline audio error button in Conversa and Atividades invokes the same workspace retry command as the boot overlay. It replaces the failed live attempt without navigating away or discarding local Activity edits. After microphone denial, restore permission before retrying.
+The inline audio error button in Conversa and Atividades invokes the same workspace retry command as the boot overlay. Below `lg` it sits in the banner under the header. It replaces the failed live attempt without navigating away or discarding local Activity edits. After microphone denial, restore permission before retrying.
 
 ### Practice rendering
 

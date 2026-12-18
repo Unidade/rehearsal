@@ -47,7 +47,7 @@ export const RehearsalActivitiesPane = memo(function RehearsalActivitiesPane({
 					readOnly={readOnly}
 				/>
 				<div className="min-h-0 overflow-y-auto overscroll-contain">
-					<div className="mx-auto max-w-3xl space-y-4 px-4 pt-5 pb-48 sm:px-6 lg:pb-8">
+					<div className="mx-auto max-w-3xl space-y-4 px-4 pt-5 pb-8 sm:px-6">
 						<header>
 							<h2
 								id={REHEARSAL_ACTIVITIES_PANE_HEADING_ID}

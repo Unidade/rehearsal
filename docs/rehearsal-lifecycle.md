@@ -100,7 +100,7 @@ Workspace:
 - Finalizing during conversation requires confirming that interaction ends and responses lock permanently.
 - Completed, Expired, and Archived Rehearsals reopen the same workspace read-only, with the feedback the Student may see.
 
-Conversa and Atividades (Alt+1, Alt+2) are two layouts of one mounted workspace, so switching never reconnects voice or reloads the scene. A read-only Rehearsal opens Atividades on its feedback. See [web presentation ownership](../apps/web/README.md#presentation-ownership).
+Conversa and Atividades (Alt+1, Alt+2) are two layouts of one mounted workspace, so switching never reconnects voice or reloads the scene. On smaller screens Atividades keeps the Stakeholder in a strip above the answers, in its own row, so it never covers them. A read-only Rehearsal opens Atividades on its feedback. See [web presentation ownership](../apps/web/README.md#presentation-ownership).
 
 ## Deferred
 
