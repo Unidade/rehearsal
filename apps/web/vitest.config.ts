@@ -1,4 +1,5 @@
 import { fileURLToPath, URL } from "node:url";
+import tailwindcss from "@tailwindcss/vite";
 import { playwright } from "@vitest/browser-playwright";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
@@ -27,7 +28,8 @@ export default defineConfig({
 				// descriptions, focus and keyboard behavior are checked as a browser
 				// computes them. Install it once with
 				// `pnpm --filter @rehearsal/web exec playwright install chromium`.
-				plugins: [viteReact()],
+				// Tailwind compiles `styles.css` for the tests that import it.
+				plugins: [viteReact(), tailwindcss()],
 				// Vite scans entries only when it re-bundles dependencies. Forcing
 				// that each run means a newly imported package is bundled before
 				// the run instead of mid-run, where already loaded modules would
