@@ -11,7 +11,7 @@ Read the [project README](../README.md), the [architecture guide](architecture.m
 
 ## Research
 
-Design rationale and reproducible measurements of their own workloads, not deployment guarantees: [role-play prompting](research/role-play-agent-prompting.md), [LiveAgent performance](research/live-agent-performance/README.md), [voice activity detection](research/voice-activity-detection.md), [microphone feedback](research/microphone-feedback.md), [avatar speech animation](research/avatar-speech-animation.md), [avatar viseme transfer](research/avatar-viseme-transfer/README.md).
+Design rationale and reproducible measurements of their own workloads, not deployment guarantees: [role-play prompting](research/role-play-agent-prompting.md), [LiveAgent performance](research/live-agent-performance/README.md), [voice activity detection](research/voice-activity-detection.md), [microphone feedback](research/microphone-feedback.md), [avatar speech animation](research/avatar-speech-animation.md), [avatar rendering on slow devices](research/avatar-slow-rendering.md), [avatar viseme transfer](research/avatar-viseme-transfer/README.md).
 
 ## Writing docs
 

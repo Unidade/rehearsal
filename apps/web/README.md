@@ -75,4 +75,10 @@ The inline audio error button in Conversa and Atividades invokes the same worksp
 
 ### Practice rendering
 
-The practice canvas follows its own visible frame times. When at least 12 of 16 frames exceed 40 ms, it reduces WebGL pixel ratio to 0.65. It restores normal resolution after 240 consecutive frames below 22 ms. Hidden intervals and pauses over a second reset the sample. The policy trades detail for rendering time on slow devices. Instructor preview framing, the microphone canvas and transcript resolution are independent.
+The practice scene samples its own visible frame times and gives up quality one step at a time. A step down needs at least 12 of 16 frames over 40 ms.
+
+1. Full: the display's pixel ratio, capped at 1.5.
+2. Reduced: pixel ratio 0.65.
+3. Paced: also at most about 10 draws per second. Animation, speech and frame sampling still run on every display frame, and a resize always draws.
+
+240 consecutive frames below 22 ms restore one step, and each recovery doubles that wait up to 3,840 frames, so a device that is fast only at the cheaper step settles there. Hidden intervals and pauses over a second reset the sample. Pacing trades smooth motion for a responsive page on slow devices; [the measurements](../../docs/research/avatar-slow-rendering.md) show why resolution alone is not enough, and a measurable gain under software rendering. Expect an improvement on other slow devices, not a guaranteed frame rate or reply time. Instructor preview framing, the microphone canvas and transcript resolution are independent.

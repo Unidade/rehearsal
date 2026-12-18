@@ -24,6 +24,7 @@ Automated tests use fakes for LiveKit, providers and devices. Validate these bou
 - Author, edit, and publish a Room in a browser through the draft editor, including Activity reordering, a validation failure that keeps the draft, and AI generation while fields are being edited or the voice changes.
 - Mount the authoring preview beside a practice scene in a real browser: change and break preview assets, unmount either scene, and confirm the other keeps its configuration, readiness, and speech.
 - Review a completed Rehearsal while its Student has the workspace open in a browser, and confirm the per-response feedback and the "Parecer do instrutor" card appear without a reload. Review one still in progress and confirm the Student sees nothing until it is read-only, and that the dashboard's "feedback disponível" link then lands on the card.
+- Hold a voice conversation on a phone and on a low-end GPU. Confirm which [practice rendering step](../apps/web/README.md#practice-rendering) each settles at, that it does not alternate, and that paced lip movement is acceptable.
 - Exercise Sheet interactions on mobile browsers with screen readers, software keyboards, text zoom, reduced motion, detent gestures, and rotation.
 - Exercise durable acquisition with independent API processes against a file database before claiming multi-process concurrency validation.
 - Evaluate Stakeholder role-play against the deployment provider with human review; the [prompting research](research/role-play-agent-prompting.md) is a design input, not evidence of effectiveness.
