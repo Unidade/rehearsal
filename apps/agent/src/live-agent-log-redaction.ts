@@ -37,11 +37,18 @@ export function redactLiveAgentLogLine(line: string): string {
 }
 
 /** Redacts each write to `stream`; the SDK writes one JSON record per call. */
-export function installLiveAgentLogRedaction(stream: { write: (...args: never[]) => boolean }) {
+export function installLiveAgentLogRedaction(
+  stream: { write: (...args: never[]) => boolean },
+  observe?: (line: string) => void,
+) {
   const write = stream.write.bind(stream) as (chunk: unknown, ...rest: unknown[]) => boolean;
   stream.write = ((chunk: unknown, ...rest: unknown[]) => {
     const isText = typeof chunk === 'string' || Buffer.isBuffer(chunk);
-    if (!isText || !chunk.includes(LIVE_AGENT_PII_MARKER)) return write(chunk, ...rest);
-    return write(redactLiveAgentLogLine(chunk.toString()), ...rest);
+    if (!isText) return write(chunk, ...rest);
+    const output = chunk.includes(LIVE_AGENT_PII_MARKER)
+      ? redactLiveAgentLogLine(chunk.toString())
+      : chunk;
+    observe?.(output.toString());
+    return write(output, ...rest);
   }) as typeof stream.write;
 }

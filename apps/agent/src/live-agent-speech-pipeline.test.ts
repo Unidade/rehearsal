@@ -41,6 +41,7 @@ describe('createLiveAgentSpeechPipeline', () => {
     expect(pipeline.llm.model).toBe('deepseek-flash');
     expect(pipeline.sessionOptions.stt.model).toBe('flux-general-multi');
     expect(pipeline.sessionOptions.vad).toBe(residentVoiceActivityDetector);
+    expect(pipeline.sessionOptions.transcriptionTimeout).toBe(5000);
     expect(pipeline.sessionOptions.turnHandling).toEqual({
       turnDetection: 'stt',
       interruption: { mode: 'vad' },

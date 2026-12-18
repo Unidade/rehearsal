@@ -56,6 +56,8 @@ latency for provider stages and transcript appends, appends by outcome (stored,
 revoked, failed, skipped), recoverable provider errors by stage and code, turns
 unwritten at close, and the failure's correlation id when there was one. It
 contains no transcript text or provider messages.
+The `sttTransport` summary also counts Flux connection attempts, missed heartbeats,
+SDK retries and subsequent final transcripts. See [speech recognition diagnostics](../../docs/live-diagnostics.md#investigating-gaps-in-speech-recognition) for the event fields and offline fault test.
 
 ## Running it
 
